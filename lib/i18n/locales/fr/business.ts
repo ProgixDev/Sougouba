@@ -254,6 +254,41 @@ export const business = {
     body: 'Les clients ne la voient pas et vous ne recevez pas de nouvelles commandes tant que l’abonnement n’est pas réglé. Les commandes déjà reçues se poursuivent.',
     cta: 'Régler l’abonnement',
   },
+  /** `CatalogFilterSheet` — the merchant's own catalogue, narrowed. */
+  catalogFilters: {
+    title: 'Filtres',
+    clear: 'Tout effacer',
+    close: 'Fermer les filtres',
+    shelf: 'Rayon',
+    allShelves: 'Tous',
+    only: 'Afficher seulement',
+    lowStock: 'Les produits en stock faible',
+    discounted: 'Les produits en promotion',
+    applyCta: plural({
+      zero: 'Aucun produit',
+      one: 'Voir %{count} produit',
+      other: 'Voir %{count} produits',
+    }),
+    noMatch: 'Aucun produit ne correspond à ces filtres.',
+  },
+  /** `GettingStartedCard` — what a newly approved shop still has to do. */
+  gettingStarted: {
+    title: 'Pour démarrer',
+    progress: '%{done} sur %{total}',
+    doneA11y: '%{step} : terminé',
+    products: {
+      title: 'Ajoutez votre premier produit',
+      hint: 'Les clients ne peuvent rien commander tant que vos rayons sont vides.',
+    },
+    cover: {
+      title: 'Ajoutez une photo de couverture',
+      hint: 'Vérifiez aussi vos horaires d’ouverture.',
+    },
+    payouts: {
+      title: 'Configurez vos versements',
+      hint: 'Sans compte bancaire relié, vos ventes ne peuvent pas vous être versées.',
+    },
+  },
   dispute: {
     reply: 'Répondre au client',
     send: 'Envoyer la réponse',

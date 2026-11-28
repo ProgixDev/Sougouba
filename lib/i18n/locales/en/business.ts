@@ -247,6 +247,39 @@ export const business: Widen<typeof reference> = {
     body: 'Customers cannot see it and you receive no new orders until the subscription is paid. Orders you already received carry on.',
     cta: 'Pay the subscription',
   },
+  catalogFilters: {
+    title: 'Filters',
+    clear: 'Clear all',
+    close: 'Close the filters',
+    shelf: 'Shelf',
+    allShelves: 'All',
+    only: 'Show only',
+    lowStock: 'Products running low',
+    discounted: 'Discounted products',
+    applyCta: plural({
+      zero: 'No products',
+      one: 'Show %{count} product',
+      other: 'Show %{count} products',
+    }),
+    noMatch: 'No product matches these filters.',
+  },
+  gettingStarted: {
+    title: 'Getting started',
+    progress: '%{done} of %{total}',
+    doneA11y: '%{step}: done',
+    products: {
+      title: 'Add your first product',
+      hint: 'Customers cannot order anything while your shelves are empty.',
+    },
+    cover: {
+      title: 'Add a cover photo',
+      hint: 'Check your opening hours too.',
+    },
+    payouts: {
+      title: 'Set up your payouts',
+      hint: 'Without a linked bank account, your sales cannot be paid to you.',
+    },
+  },
   dispute: {
     reply: 'Reply to the customer',
     send: 'Send the reply',

@@ -4,7 +4,17 @@ import { useQuery } from '@tanstack/react-query';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Pressable, RefreshControl, SectionList, View } from 'react-native';
 
-import { CounterHeader, PendingApproval, onSlab } from '@/components/business';
+import {
+  CatalogFilterSheet,
+  CounterHeader,
+  LOW_STOCK_THRESHOLD,
+  PendingApproval,
+  catalogFilterCount,
+  catalogFilterQuery,
+  emptyCatalogFilters,
+  onSlab,
+  type CatalogFilters,
+} from '@/components/business';
 import { useT } from '@/lib/i18n/useT';
 import { SearchField } from '@/components/customer';
 import { Badge, CatalogImage, EmptyState, ListFooter, Reveal, Skeleton, Text } from '@/components/ui';
@@ -18,8 +28,6 @@ import { categoryIcons } from '@/lib/categoryIcons';
 import { useLocalized } from '@/lib/localized';
 import { formatCad } from '@/lib/format';
 import { dynamicRoutes, routes } from '@/lib/routes';
-
-const LOW_STOCK_THRESHOLD = 20;
 
 interface CatalogSection {
   id: string;
@@ -44,13 +52,29 @@ export default function BusinessCatalogScreen() {
     categoriesApi.getCategories().then(setCategories).catch(() => undefined);
   }, []);
 
-  // The shelves, in the shop's section order, a page at a time; the search
-  // runs in the database over every product, not over what has loaded.
+  const [filters, setFilters] = useState<CatalogFilters>(emptyCatalogFilters);
+  const [sheetOpen, setSheetOpen] = useState(false);
+  // What the sheet's button counts. Tracked separately from `filters` so the
+  // count updates as the draft changes, without applying anything.
+  const [draftFilters, setDraftFilters] = useState<CatalogFilters>(emptyCatalogFilters);
+
+  // The shelves, in the shop's section order, a page at a time; the search and
+  // the filters run in the database over every product, not over what has loaded.
   const shelves = usePagedList(
-    ['products', 'mine', vendor?.id, term],
-    (offset, limit) => productsApi.getMyProductsPage({ q: term, sort: 'section' }, offset, limit),
+    ['products', 'mine', vendor?.id, term, filters],
+    (offset, limit) =>
+      productsApi.getMyProductsPage({ q: term, sort: 'section', ...catalogFilterQuery(filters) }, offset, limit),
     { enabled: !!vendor, pageSize: 50 }
   );
+  // The sheet's button counts what its draft would show — one row asked for,
+  // just for the total, and only while the sheet is open.
+  const draftCount = useQuery({
+    queryKey: ['products', 'mine', vendor?.id, 'count', term, draftFilters],
+    queryFn: () => productsApi.getMyProductsPage({ q: term, ...catalogFilterQuery(draftFilters) }, 0, 1),
+    enabled: !!vendor && sheetOpen,
+  });
+  const draftResultCount = draftCount.data?.total ?? shelves.total;
+  const filterCount = catalogFilterCount(filters);
   // The header's counts are the whole shop's: one row asked for, for the totals.
   const counts = useQuery({
     queryKey: ['products', 'mine', vendor?.id, 'counts'],
@@ -158,6 +182,8 @@ export default function BusinessCatalogScreen() {
           value={query}
           onChangeText={setQuery}
           placeholder={t('business.catalog.searchPlaceholder')}
+          onFilterPress={() => setSheetOpen(true)}
+          activeFilterCount={filterCount}
         />
       </CounterHeader>
 
@@ -192,17 +218,26 @@ export default function BusinessCatalogScreen() {
             </View>
           )}
           ListEmptyComponent={
-            <EmptyState
-              icon={PackagePlus}
-              title={query ? t('business.catalogEmpty.noResults') : t('business.catalogEmpty.emptyTitle')}
-              description={
-                query
-                  ? t('business.catalogEmpty.noMatch')
-                  : t('business.catalogEmpty.addFirst')
-              }
-              actionLabel={query ? undefined : t('business.catalog.addProduct')}
-              onAction={query ? undefined : () => router.push(routes.businessProductNew)}
-            />
+            // Three different empty lists: nothing matches the filters (which
+            // can be lifted from here), nothing matches the search, and a
+            // catalogue with nothing in it yet.
+            filterCount > 0 ? (
+              <EmptyState
+                icon={PackagePlus}
+                title={t('business.catalogEmpty.noResults')}
+                description={t('business.catalogFilters.noMatch')}
+                actionLabel={t('business.catalogFilters.clear')}
+                onAction={() => setFilters(emptyCatalogFilters)}
+              />
+            ) : (
+              <EmptyState
+                icon={PackagePlus}
+                title={query ? t('business.catalogEmpty.noResults') : t('business.catalogEmpty.emptyTitle')}
+                description={query ? t('business.catalogEmpty.noMatch') : t('business.catalogEmpty.addFirst')}
+                actionLabel={query ? undefined : t('business.catalog.addProduct')}
+                onAction={query ? undefined : () => router.push(routes.businessProductNew)}
+              />
+            )
           }
           renderItem={({ item: product, index }) => {
             const lowStock = product.isAvailable && product.stockQty <= LOW_STOCK_THRESHOLD;
@@ -256,6 +291,21 @@ export default function BusinessCatalogScreen() {
           }}
         />
       )}
+
+      {vendor ? (
+        <CatalogFilterSheet
+          visible={sheetOpen}
+          filters={filters}
+          vendor={vendor}
+          resultCount={draftResultCount}
+          onDraftChange={setDraftFilters}
+          onApply={(next) => {
+            setFilters(next);
+            setSheetOpen(false);
+          }}
+          onClose={() => setSheetOpen(false)}
+        />
+      ) : null}
     </View>
   );
 }

@@ -7,6 +7,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import {
   CounterHeader,
   DayStrip,
+  GettingStartedCard,
   OrderQueueCard,
   PendingApproval,
   SlabMetric,
@@ -19,6 +20,7 @@ import { usePlatformPlan } from '@/data/queries';
 import type { ID, Order, Product } from '@/data/types';
 import { useThemeColors } from '@/hooks/useColorScheme';
 import { useOwnerVendor } from '@/hooks/useOwnerVendor';
+import { useShopSetup } from '@/hooks/useShopSetup';
 import { useVendorRecentOrders } from '@/hooks/useVendorRecentOrders';
 import { useTabBarInset } from '@/hooks/useTabBarInset';
 import { comparePeriods } from '@/lib/analytics';
@@ -37,8 +39,9 @@ export default function BusinessDashboardScreen() {
   const t = useT();
   const tabBarInset = useTabBarInset();
   const colors = useThemeColors();
-  const { vendor, loading: vendorLoading, missing, pending, onHold } = useOwnerVendor();
+  const { vendor, loading: vendorLoading, missing, pending, onHold, accepted } = useOwnerVendor();
   const plan = usePlatformPlan();
+  const { steps: setupSteps, reload: reloadSetup } = useShopSetup(vendor, accepted);
 
   // Two weeks of orders: this week and the one before, for the comparison.
   const recent = useVendorRecentOrders(14);
@@ -84,9 +87,9 @@ export default function BusinessDashboardScreen() {
 
   const onRefresh = useCallback(async () => {
     setRefreshing(true);
-    await load();
+    await Promise.all([load(), reloadSetup()]);
     setRefreshing(false);
-  }, [load]);
+  }, [load, reloadSetup]);
 
   const advance = useCallback(
     async (order: Order) => {
@@ -159,6 +162,13 @@ export default function BusinessDashboardScreen() {
           <View className="mt-5">
             <SubscriptionHoldBanner />
           </View>
+        ) : null}
+
+        {/* Above the queue, which stays empty until these are done: a shop with no product has nothing to order. */}
+        {setupSteps ? (
+          <Reveal className="mt-5">
+            <GettingStartedCard steps={setupSteps} />
+          </Reveal>
         ) : null}
 
         {busy ? (

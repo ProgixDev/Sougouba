@@ -191,9 +191,11 @@ export function FilterSheet({
 
 /* The rows below live at module scope on purpose: declared inside the sheet they
    would be a fresh component type on every keystroke of the draft, remounting
-   each Switch mid-interaction. */
+   each Switch mid-interaction. Three of them are exported: the merchant's
+   catalogue sheet (`components/business/CatalogFilterSheet.tsx`) is built from
+   the same rows, so the two sheets cannot drift apart. */
 
-function Group({ title, children }: { title: string; children: React.ReactNode }) {
+export function Group({ title, children }: { title: string; children: React.ReactNode }) {
   return (
     <View className="gap-3">
       <Text variant="label" tone="muted">
@@ -229,7 +231,7 @@ function OptionRow({
   );
 }
 
-function ToggleRow({
+export function ToggleRow({
   label,
   value,
   onValueChange,
@@ -254,7 +256,7 @@ function ToggleRow({
   );
 }
 
-function SelectChip({
+export function SelectChip({
   label,
   selected,
   onPress,
