@@ -1,10 +1,11 @@
 import * as WebBrowser from 'expo-web-browser';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 
 import { couriersApi } from '@/data/api';
 import type { PayoutStatus } from '@/data/api/couriers';
 import { ApiError } from '@/data/http';
 import { useT } from '@/lib/i18n/useT';
+import { askUntilChanged, finishedStripeForm } from '@/lib/payoutOnboarding';
 
 /**
  * Where the courier's money is going, read as one of four states.
@@ -54,16 +55,30 @@ export function useCourierPayouts(active: boolean): CourierPayouts {
   const [settingUp, setSettingUp] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const reload = useCallback(async () => {
-    if (!active) return;
+  const mounted = useRef(true);
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
+
+  /** Reads the account and what is owed, shows both, and says which state it found. */
+  const refresh = useCallback(async (): Promise<PayoutState> => {
     // Read independently: a deploy with no Stripe key still knows what is owed.
     const [status, owed] = await Promise.allSettled([
       couriersApi.getPayoutStatus(),
       couriersApi.getPendingPayout(),
     ]);
-    setState(status.status === 'fulfilled' ? toState(status.value) : 'unavailable');
+    const next = status.status === 'fulfilled' ? toState(status.value) : 'unavailable';
+    setState(next);
     if (owed.status === 'fulfilled') setPending({ cad: owed.value.pendingCad, runs: owed.value.runCount });
-  }, [active]);
+    return next;
+  }, []);
+
+  const reload = useCallback(async () => {
+    if (active) await refresh();
+  }, [active, refresh]);
 
   useEffect(() => {
     void reload();
@@ -77,16 +92,28 @@ export function useCourierPayouts(active: boolean): CourierPayouts {
       const url = await couriersApi.startPayoutOnboarding();
       // An auth session rather than a plain in-app browser: it closes by itself
       // when the API's return route redirects to `sougouba://payouts-return`.
-      await WebBrowser.openAuthSessionAsync(url, couriersApi.PAYOUT_RETURN_URL);
+      const result = await WebBrowser.openAuthSessionAsync(url, couriersApi.PAYOUT_RETURN_URL);
       // Whatever the browser reported — done, closed early, link expired —
       // Stripe is the one that knows how far the courier got.
-      await reload();
+      const found = await refresh();
+      // …but it does not know at once: see the same lines in `useMerchantPayouts`.
+      // A form Stripe itself sent the browser back from is `review`, and the
+      // question is asked again until the answer moves.
+      if (found === 'setup' && finishedStripeForm(result)) {
+        setState('review');
+        const settled = await askUntilChanged(
+          () => couriersApi.getPayoutStatus().then(toState, () => 'unavailable' as const),
+          'setup',
+          () => !mounted.current
+        );
+        if (mounted.current) setState(settled);
+      }
     } catch (cause) {
       setError(cause instanceof ApiError ? cause.message : t('common.genericError'));
     } finally {
       setSettingUp(false);
     }
-  }, [settingUp, reload, t]);
+  }, [settingUp, refresh, t]);
 
   return {
     state,
