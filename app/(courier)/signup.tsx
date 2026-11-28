@@ -6,8 +6,9 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { CourierSignupForm, type CourierSignupFormProps, type CourierSignupValues } from '@/components/courier';
 import { useT } from '@/lib/i18n/useT';
 import { BackHeader, Skeleton, Text } from '@/components/ui';
-import { couriersApi } from '@/data/api';
+import { authApi, couriersApi } from '@/data/api';
 import type { CourierApplicationFile } from '@/data/api/couriers';
+import { mediaImageType } from '@/data/api/media';
 import { coordinatesFor } from '@/lib/postalGeo';
 import { routes } from '@/lib/routes';
 import { isMotorised, type CourierIdentityInput } from '@/lib/validation/courier';
@@ -55,6 +56,8 @@ export default function CourierSignupScreen() {
     if (!file || file.status !== 'changes_requested') return undefined;
     return {
       identity: {
+        // The portrait already on the file: shown back, and sent again only if replaced.
+        photo: file.photoUrl ?? '',
         fullName: file.fullName,
         phone: file.phone,
         city: file.city as CourierIdentityInput['city'],
@@ -88,10 +91,16 @@ export default function CourierSignupScreen() {
     // that was not picked again is simply not named: the one on file stays.
     const upload = (kind: couriersApi.CourierDocumentKind, picked: typeof documents.idDocument) =>
       picked ? couriersApi.uploadApplicationDocument(kind, picked) : Promise.resolve(undefined);
-    const [idDocumentPath, licenceDocumentPath, insuranceDocumentPath] = await Promise.all([
+    const [idDocumentPath, licenceDocumentPath, insuranceDocumentPath, photoUrl] = await Promise.all([
       upload('id', documents.idDocument),
       upload('licence', motorised ? documents.licenceDocument : null),
       upload('insurance', motorised ? documents.insuranceDocument : null),
+      // A path is the portrait already on the file; only a photo just picked
+      // goes up — the way a shopper's profile photo does, into the account's
+      // own folder. `PhotoField` refused any format the API would at the pick.
+      typeof identity.photo === 'string'
+        ? Promise.resolve(undefined)
+        : authApi.uploadAvatar(identity.photo, mediaImageType(identity.photo)!),
     ]);
 
     await (correcting ? couriersApi.resubmitApplication : couriersApi.submitApplication)({
@@ -110,6 +119,7 @@ export default function CourierSignupScreen() {
             },
           }
         : {}),
+      ...(photoUrl ? { photoUrl } : {}),
       city: identity.city,
       postalCode: identity.postalCode,
       // The postal code is the only location the form asks for, and a courier

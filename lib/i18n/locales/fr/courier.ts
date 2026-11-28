@@ -176,6 +176,12 @@ export const courier = {
     offlineBody: 'Passez en ligne pour recevoir des propositions de course.',
     demoCode: 'Course de démonstration — code du client : %{code}',
   },
+  /** The courier's portrait — the Profile tab, the registration form and the first-steps card. */
+  photo: {
+    choose: 'Choisir ma photo',
+    label: 'Votre photo',
+    hint: 'Un portrait net, visage dégagé. Le client la voit quand vous livrez.',
+  },
   /** `CourierSetupCard` — what a newly approved courier still has to do before a first run. */
   gettingStarted: {
     title: 'Avant votre première course',
@@ -186,6 +192,10 @@ export const courier = {
     payouts: {
       title: 'Configurez vos versements',
       hint: 'Sans compte bancaire relié, vos gains ne peuvent pas vous être versés.',
+    },
+    photo: {
+      title: 'Ajoutez votre photo',
+      hint: 'Le client voit qui lui apporte sa commande.',
     },
     notifications: {
       title: 'Autorisez les notifications',

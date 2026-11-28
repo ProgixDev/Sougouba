@@ -12,13 +12,14 @@ import {
 import type { PostgrestError } from '@supabase/supabase-js';
 
 import { REGISTRATION_DOCUMENT_TYPES } from '../catalog/dto/vendor.dto.js';
-import { COURIER_DOCUMENTS_BUCKET, removeReplaced } from '../catalog/media-paths.js';
+import { assertMediaPath, COURIER_DOCUMENTS_BUCKET, removeReplaced } from '../catalog/media-paths.js';
 import type { Db } from '../db/client.js';
 import { camelize, snakeize } from '../db/case.js';
 import { DB } from '../db/db.module.js';
 import { unwrap, unwrapRpc } from '../db/unwrap.js';
 import { hydrateOrders } from '../orders/order-view.js';
 import { GeoService } from '../geo/geo.service.js';
+import { AVATARS_BUCKET } from '../me/me.service.js';
 import type {
   ApplyCourierInput,
   CourierDocumentUploadInput,
@@ -111,6 +112,9 @@ export class CouriersService {
       this.db.from('couriers').select('id').eq('user_id', userId).maybeSingle()
     );
     if (existing) throw new ConflictException('This account already has a courier file');
+    // Refused before anything is written: a portrait that is not this
+    // account's own upload must not cost them a file that then exists without it.
+    if (input.photoUrl) assertMediaPath(input.photoUrl, AVATARS_BUCKET, userId, 'photoUrl');
 
     // The base is the courier's declared home area — the origin a dispatch
     // offer is ranked from until they go on shift and send a real position.
@@ -152,7 +156,25 @@ export class CouriersService {
       }
     );
 
+    if (input.photoUrl) await this.setPhoto(userId, courierId, input.photoUrl);
     return this.byId(courierId);
+  }
+
+  /**
+   * The courier's portrait, in the two places it is read from: the courier
+   * file, which is what a shopper is shown on the tracking screen, and the
+   * account, which is what the back office and the courier's own app show.
+   * One photo — so the face an administrator approved is the face a customer
+   * opens the door to.
+   *
+   * Outside `courier_apply`'s transaction, deliberately: the file is complete
+   * without it, and a portrait is the one part a courier can add afterwards.
+   */
+  private async setPhoto(userId: string, courierId: string, path: string | null) {
+    await unwrap(this.db.from('couriers').update({ photo_url: path }).eq('id', courierId));
+    await unwrap(
+      this.db.from('profiles').update({ avatar_url: path, updated_at: new Date().toISOString() }).eq('id', userId)
+    );
   }
 
   /**
@@ -178,11 +200,13 @@ export class CouriersService {
       vehicle: string;
       plate: string | null;
       licenceNumber: string | null;
+      /** A path in the public avatars bucket — the form shows it back in a correction. */
+      photoUrl: string | null;
     } | null>(
       this.db
         .from('couriers')
         .select(
-          'id, status, statusReason:status_reason, fullName:full_name, phone, city, postalCode:postal_code, vehicle, plate, licenceNumber:licence_number'
+          'id, status, statusReason:status_reason, fullName:full_name, phone, city, postalCode:postal_code, vehicle, plate, licenceNumber:licence_number, photoUrl:photo_url'
         )
         .eq('user_id', userId)
         .maybeSingle()
@@ -230,6 +254,7 @@ export class CouriersService {
    * behind is a lesser problem than a correction that fails for it.
    */
   async reapply(userId: string, input: ApplyCourierInput) {
+    if (input.photoUrl) assertMediaPath(input.photoUrl, AVATARS_BUCKET, userId, 'photoUrl');
     const { lat, lng } = await this.geo.coordinatesFor(input.postalCode, input.city);
 
     const result = await unwrapRpc<{ id: string; replaced: string[] }>(
@@ -263,6 +288,8 @@ export class CouriersService {
     );
 
     await removeReplaced(this.db, COURIER_DOCUMENTS_BUCKET, result.replaced, this.logger);
+    // Only when a new portrait was sent: the one on the file stays otherwise.
+    if (input.photoUrl) await this.setPhoto(userId, result.id, input.photoUrl);
     return this.byId(result.id);
   }
 
@@ -303,10 +330,21 @@ export class CouriersService {
 
   async update(userId: string, patch: UpdateCourierInput) {
     const courierId = await this.courierIdFor(userId);
-    // Cast: `snakeize` returns an open record, and the generated Update type
-    // is a closed set of columns. The patch is already validated by
-    // `UpdateCourierInput`, which is the narrower guarantee of the two.
-    await unwrap(this.db.from('couriers').update(snakeize(patch) as never).eq('id', courierId));
+    const { photoUrl, ...rest } = patch;
+
+    // The portrait is a reference, like a shop's cover: it used to be saved as
+    // whatever string arrived, so a courier could point their face at any
+    // file — or any address. It must be this account's own upload now
+    // (`POST /me/avatar-upload`), and `''` removes it.
+    const photo = photoUrl === undefined ? undefined : assertMediaPath(photoUrl, AVATARS_BUCKET, userId, 'photoUrl') || null;
+
+    if (Object.keys(rest).length > 0) {
+      // Cast: `snakeize` returns an open record, and the generated Update type
+      // is a closed set of columns. The patch is already validated by
+      // `UpdateCourierInput`, which is the narrower guarantee of the two.
+      await unwrap(this.db.from('couriers').update(snakeize(rest) as never).eq('id', courierId));
+    }
+    if (photo !== undefined) await this.setPhoto(userId, courierId, photo);
     return this.byId(courierId);
   }
 

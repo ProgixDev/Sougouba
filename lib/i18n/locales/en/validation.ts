@@ -63,6 +63,7 @@ export const validation: Widen<typeof reference> = {
     policyRequired: 'Policy number required',
     expiryFormat: 'Expiry as MM/YYYY',
     policyExpired: 'This policy has expired',
+    photoRequired: 'Add your photo',
     idDocumentRequired: 'Attach a photo ID',
     licenceDocumentRequired: 'Attach your driving licence',
     insuranceDocumentRequired: 'Attach the proof of insurance',

@@ -1,5 +1,6 @@
 import { z } from 'zod';
 
+import type { PickedImage } from '@/hooks/useImagePicker';
 import type { MessageKey } from '@/lib/i18n';
 
 import { citySchema, postalCodeSchema, refinePostalCodeCity } from './address';
@@ -18,8 +19,21 @@ import { pickedDocumentSchema } from './merchant';
  * requirements.
  */
 
+/**
+ * A portrait as the form holds it: the Storage path of one already saved (`''`
+ * for none), or a photo just picked and not uploaded yet — the same shape a
+ * shop's cover has (`PhotoValue`).
+ */
+export type CourierPhoto = string | PickedImage;
+
 export const courierIdentitySchema = z
   .object({
+    // Asked for with the name: it is who the customer opens the door to, and
+    // what an administrator sets beside the piece of ID. A correction opens
+    // with the one on file, which is why a path passes as well as a new photo.
+    photo: z
+      .custom<CourierPhoto>((value) => typeof value === 'string' || (typeof value === 'object' && value !== null))
+      .refine((value) => value !== '', 'validation.courier.photoRequired'),
     fullName: z.string().trim().min(2, 'validation.fullName.required'),
     phone: z
       .string()

@@ -1,6 +1,7 @@
 import { useFocusEffect } from 'expo-router';
 import {
   Bike,
+  Camera,
   Car,
   ChevronRight,
   Landmark,
@@ -25,6 +26,7 @@ import type { VehicleType } from '@/data/types';
 import { useThemeColors } from '@/hooks/useColorScheme';
 import { useCourierEarnings } from '@/hooks/useCourierEarnings';
 import { useCourierPayouts } from '@/hooks/useCourierPayouts';
+import { useCourierPhoto } from '@/hooks/useCourierPhoto';
 import { useCourierProfile } from '@/hooks/useCourierProfile';
 import { useDeleteAccount } from '@/hooks/useDeleteAccount';
 import { useSignOut } from '@/hooks/useSignOut';
@@ -32,11 +34,12 @@ import { useTabBarInset } from '@/hooks/useTabBarInset';
 import { formatCad, formatMonthYear, formatRating } from '@/lib/format';
 import { formatDistance } from '@/lib/geo';
 import { useT } from '@/lib/i18n/useT';
+import { mediaUrl } from '@/lib/media';
 import { VEHICLE_KEYS } from '@/lib/validation/courier';
 import { useSessionStore } from '@/store/useSessionStore';
 import { useThemeStore } from '@/store/useThemeStore';
 import { shadows } from '@/theme/shadows';
-import { mustard } from '@/theme/tokens';
+import { mustard, neutral } from '@/theme/tokens';
 
 const VEHICLE_ICONS: Record<VehicleType, typeof Bike> = {
   bike: Bike,
@@ -72,6 +75,7 @@ export default function CourierProfileScreen() {
   const isDark = preference === 'dark';
 
   const { courier, loading, gate, reload } = useCourierProfile();
+  const photo = useCourierPhoto(courier?.id, reload);
   // Summed by the database over the whole history.
   const { allTimeRuns, allTimeKm, allTimeCad } = useCourierEarnings(courier?.id);
   const allTime = { runCount: allTimeRuns, distanceKm: allTimeKm, earningsCad: allTimeCad };
@@ -109,12 +113,29 @@ export default function CourierProfileScreen() {
             rectangle, so it can overlap without covering anything. */}
         <CourierSlabSurface topPadding={16} bottomPadding={56}>
           <View className="items-center gap-3 px-5">
-            <View
-              className="rounded-full"
+            {/* The portrait is the control: touching it takes or chooses the
+                photo the customer is shown at the door. The camera badge says
+                so — an avatar alone does not look like something to press. */}
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={t('courier.photo.choose')}
+              disabled={photo.saving}
+              onPress={photo.pick}
+              className="rounded-full active:opacity-80"
               style={{ padding: 4, borderRadius: 999, backgroundColor: onCourierSlab.fill }}
             >
-              <Avatar uri={courier.photoUrl} fullName={courier.fullName} size={82} />
-            </View>
+              <Avatar uri={mediaUrl(courier.photoUrl) ?? undefined} fullName={courier.fullName} size={82} />
+              <View
+                className="absolute bottom-0 right-0 w-8 h-8 rounded-full items-center justify-center"
+                style={{ backgroundColor: onCourierSlab.accent }}
+              >
+                {photo.saving ? (
+                  <ActivityIndicator size="small" color={neutral[900]} />
+                ) : (
+                  <Camera size={16} color={neutral[900]} strokeWidth={2.2} />
+                )}
+              </View>
+            </Pressable>
 
             <View className="items-center gap-2.5">
               <Text variant="label" style={{ color: onCourierSlab.accent }} className="text-[10px]">

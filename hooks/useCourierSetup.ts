@@ -7,7 +7,7 @@ import { AppState, Linking } from 'react-native';
 import { useCourierPayouts } from '@/hooks/useCourierPayouts';
 import { syncPushRegistration } from '@/lib/push';
 
-export type CourierSetupStepKey = 'payouts' | 'notifications' | 'location';
+export type CourierSetupStepKey = 'payouts' | 'photo' | 'notifications' | 'location';
 
 export interface CourierSetupStep {
   key: CourierSetupStepKey;
@@ -27,7 +27,7 @@ export interface CourierSetup {
    */
   steps: CourierSetupStep[] | null;
   /** Asks the phone for the permission, or opens Settings when it no longer will. */
-  allow: (key: Exclude<CourierSetupStepKey, 'payouts'>) => Promise<void>;
+  allow: (key: 'notifications' | 'location') => Promise<void>;
   /** Opens Stripe's form for the payout account, then waits for Stripe's answer. */
   setUpPayouts: () => Promise<void>;
   settingUpPayouts: boolean;
@@ -50,6 +50,11 @@ interface Permission {
  * which lasts seconds — rings nowhere; and the phone's position, without which
  * the courier cannot go on shift. The merchant's counterpart is `useShopSetup`.
  *
+ * A fourth is about the customer rather than the courier: a portrait, so that
+ * whoever opens the door knows the face. A file sent from the current form
+ * already has one; it is asked for here of the couriers who registered before
+ * the form did (`hasPhoto`, read off the file by the screen).
+ *
  * The payout account is `useCourierPayouts`, the same hook the Profile tab
  * reads: this is a second place to start Stripe's form from, not a second
  * account of where it stands. It first sent the courier to the Profile tab,
@@ -63,7 +68,7 @@ interface Permission {
  * `active` is false until the file is approved: the API refuses to open a
  * payout account for one an administrator may still reject.
  */
-export function useCourierSetup(active: boolean): CourierSetup {
+export function useCourierSetup(active: boolean, hasPhoto: boolean): CourierSetup {
   const payouts = useCourierPayouts(active);
   const [notifications, setNotifications] = useState<Permission | null>(null);
   const [location, setLocation] = useState<Permission | null>(null);
@@ -109,7 +114,7 @@ export function useCourierSetup(active: boolean): CourierSetup {
   }, [reload]);
 
   const allow = useCallback(
-    async (key: Exclude<CourierSetupStepKey, 'payouts'>) => {
+    async (key: 'notifications' | 'location') => {
       const current =
         key === 'notifications' ? await Notifications.getPermissionsAsync() : await Location.getForegroundPermissionsAsync();
       if (current.granted) {
@@ -140,11 +145,12 @@ export function useCourierSetup(active: boolean): CourierSetup {
       // Left out when Stripe could not be asked, rather than guessed — sending
       // a courier to a form that cannot open is worse than not mentioning it.
       ...(payouts.state === 'unavailable' ? [] : [{ key: 'payouts' as const, done: payoutsDone, blocked: false }]),
+      { key: 'photo', done: hasPhoto, blocked: false },
       permission('notifications', notifications),
       permission('location', location),
     ];
     return list.every((step) => step.done) ? null : list;
-  }, [active, payouts.state, payoutsDone, notifications, location]);
+  }, [active, payouts.state, payoutsDone, hasPhoto, notifications, location]);
 
   return {
     steps,

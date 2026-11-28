@@ -76,6 +76,8 @@ export const couriers: Shape<typeof fr> = {
     },
     documents: {
       title: 'Attached documents',
+      photo: 'Courier’s photo',
+      photoAlt: 'Photo of {name}',
       id: 'Photo ID',
       licence: 'Driving licence',
       insurance: 'Proof of insurance',

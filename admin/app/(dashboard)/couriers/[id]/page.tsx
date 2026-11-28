@@ -14,6 +14,7 @@ import { useToast } from '@/components/Toast';
 import { getCourier, approveCourier, rejectCourier, requestCourierChanges, suspendCourier } from '@/lib/api/couriers';
 import { courierStatusMeta, VEHICLE_LABELS } from '@/lib/statusMeta';
 import { formatDate } from '@/lib/format';
+import { mediaUrl } from '@/lib/media';
 import { t, lazy, useLocale } from '@/lib/i18n';
 import type { AdminCourierDetail, CourierDocumentKind } from '@/lib/types';
 import { useAdmin } from '@/lib/permissions';
@@ -60,6 +61,8 @@ export default function CourierDetailPage() {
   }
 
   const meta = courierStatusMeta(courier.status);
+  // In a public bucket, unlike the papers below: no signed link, and it does not expire.
+  const portrait = mediaUrl(courier.photoUrl ?? courier.account.avatarUrl);
 
   async function handleApprove() {
     setBusy(true);
@@ -111,7 +114,10 @@ export default function CourierDetailPage() {
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
-            <Avatar name={courier.fullName} src={courier.account.avatarUrl} size={48} />
+            {/* The courier's own portrait first: it is the one a customer is shown.
+                The account's is the same photo, kept as the fallback for a file
+                whose portrait was saved before the two were written together. */}
+            <Avatar name={courier.fullName} src={courier.photoUrl ?? courier.account.avatarUrl} size={48} />
             <Text as="h1" variant="display">
               {courier.fullName}
             </Text>
@@ -199,6 +205,38 @@ export default function CourierDetailPage() {
               {t('couriers.detail.documents.title')}
             </Text>
             <ul className="flex flex-col divide-y divide-border rounded-xl border border-border">
+              {/* The portrait leads the list: it is what the reviewer sets beside
+                  the piece of ID, and what the customer is shown at the door.
+                  Large enough to compare a face — the header's is a thumbnail. */}
+              <li className="flex items-center justify-between gap-3 px-4 py-3">
+                <div className="flex items-center gap-3">
+                  {portrait && (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img
+                      src={portrait}
+                      alt={t('couriers.detail.documents.photoAlt', { name: courier.fullName })}
+                      className="h-20 w-20 shrink-0 rounded-xl bg-muted object-cover"
+                    />
+                  )}
+                  <Text variant="body" className="font-medium">
+                    {t('couriers.detail.documents.photo')}
+                  </Text>
+                </div>
+                {portrait ? (
+                  <a
+                    href={portrait}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1.5 text-sm font-semibold text-primary hover:underline"
+                  >
+                    {t('common.actions.open')} <ExternalLink size={14} />
+                  </a>
+                ) : (
+                  <Text variant="caption" tone="destructive" className="font-semibold">
+                    {t('couriers.detail.documents.missing')}
+                  </Text>
+                )}
+              </li>
               {expectedDocuments(courier.vehicle).map((kind) => {
                 const doc = courier.documents?.find((d) => d.kind === kind);
                 return (

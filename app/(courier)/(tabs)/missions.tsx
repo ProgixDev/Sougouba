@@ -11,6 +11,7 @@ import { couriersApi, ordersApi, vendorsApi } from '@/data/api';
 import type { Order, Vendor } from '@/data/types';
 import { useCourierEarnings } from '@/hooks/useCourierEarnings';
 import { useCourierProfile } from '@/hooks/useCourierProfile';
+import { useCourierPhoto } from '@/hooks/useCourierPhoto';
 import { useCourierSetup } from '@/hooks/useCourierSetup';
 import { useDeliveryProgress } from '@/hooks/useDeliveryProgress';
 import { useDispatchEngine } from '@/hooks/useDispatchEngine';
@@ -88,7 +89,8 @@ export default function MissionsScreen() {
   // profile — a loop that hit the API three times a second until it was rate-limited.
   const courierId = courier?.id;
   const courierApproved = courier?.status === 'approved';
-  const setup = useCourierSetup(courierApproved);
+  const setup = useCourierSetup(courierApproved, Boolean(courier?.photoUrl));
+  const photo = useCourierPhoto(courierId, reload);
 
   const loadRun = useCallback(async () => {
     if (!activeOrderId) {
@@ -253,7 +255,7 @@ export default function MissionsScreen() {
               busy={busy}
             />
           ) : !online && setup.steps ? (
-            <CourierSetupCard steps={setup.steps} setup={setup} />
+            <CourierSetupCard steps={setup.steps} setup={setup} photo={photo} />
           ) : (
             <IdleCard online={online} />
           )}

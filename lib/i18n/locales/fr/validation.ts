@@ -68,6 +68,7 @@ export const validation = {
     policyRequired: 'Numéro de police requis',
     expiryFormat: 'Échéance au format MM/AAAA',
     policyExpired: 'Cette police est échue',
+    photoRequired: 'Ajoutez votre photo',
     idDocumentRequired: 'Joignez une pièce d’identité',
     licenceDocumentRequired: 'Joignez votre permis de conduire',
     insuranceDocumentRequired: 'Joignez la preuve d’assurance',

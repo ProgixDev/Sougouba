@@ -173,6 +173,11 @@ export const courier: Widen<typeof reference> = {
     offlineBody: 'Go online to start receiving run offers.',
     demoCode: 'Demonstration run — customer code: %{code}',
   },
+  photo: {
+    choose: 'Choose my photo',
+    label: 'Your photo',
+    hint: 'A sharp portrait, face uncovered. The customer sees it when you deliver.',
+  },
   gettingStarted: {
     title: 'Before your first run',
     progress: '%{done} of %{total}',
@@ -181,6 +186,10 @@ export const courier: Widen<typeof reference> = {
     payouts: {
       title: 'Set up your payouts',
       hint: 'Without a linked bank account, your earnings cannot be paid to you.',
+    },
+    photo: {
+      title: 'Add your photo',
+      hint: 'The customer sees who is bringing their order.',
     },
     notifications: {
       title: 'Allow notifications',

@@ -75,6 +75,11 @@ export const applyCourierSchema = z
     idDocumentPath: documentPathSchema.optional(),
     licenceDocumentPath: documentPathSchema.optional(),
     insuranceDocumentPath: documentPathSchema.optional(),
+
+    // The courier's portrait: a path returned by `POST /me/avatar-upload`, in
+    // the account's own folder of the avatars bucket. Optional for the same
+    // reason as the documents — an older build of the app does not send one.
+    photoUrl: documentPathSchema.optional(),
   })
   .superRefine((values, ctx) => {
     refinePostalCodeCity(values, ctx);

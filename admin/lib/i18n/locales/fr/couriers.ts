@@ -75,6 +75,8 @@ export const couriers = {
     },
     documents: {
       title: 'Documents joints',
+      photo: 'Photo du livreur',
+      photoAlt: 'Photo de {name}',
       id: 'Pièce d’identité',
       licence: 'Permis de conduire',
       insurance: 'Preuve d’assurance',

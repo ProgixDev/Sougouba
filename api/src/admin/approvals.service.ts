@@ -447,7 +447,7 @@ export class ApprovalsService {
       .select(
         `id, fullName:full_name, phone, vehicle, plate, licenceNumber:licence_number, city,
          status, statusReason:status_reason, reviewedAt:reviewed_at, isOnline:is_online,
-         deliveryCount:delivery_count, joinedAt:joined_at,
+         deliveryCount:delivery_count, joinedAt:joined_at, photoUrl:photo_url,
          courier_insurance(insurerName:insurer_name, policyNumber:policy_number, insuranceExpiry:expiry),
          account:profiles!couriers_user_id_profiles_id_fk(avatarUrl:avatar_url)`,
         { count: 'exact' }
@@ -467,11 +467,12 @@ export class ApprovalsService {
         // Null for every bike courier by design — the card needs an empty
         // state, not a spinner.
         const ins = one<any>(r.courier_insurance);
-        const { courier_insurance: _drop, account, ...rest } = r;
+        const { courier_insurance: _drop, account, photoUrl, ...rest } = r;
         return {
           ...rest,
-          // The profile photo the courier set in the app, for the list's avatar.
-          avatarUrl: one<any>(account)?.avatarUrl ?? null,
+          // The courier's portrait, for the list's avatar: the one on the file —
+          // what a customer is shown — and the account's when the file has none.
+          avatarUrl: photoUrl ?? one<any>(account)?.avatarUrl ?? null,
           insurerName: ins?.insurerName ?? null,
           policyNumber: ins?.policyNumber ?? null,
           insuranceExpiry: ins?.insuranceExpiry ?? null,

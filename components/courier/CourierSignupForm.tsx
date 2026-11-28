@@ -5,6 +5,7 @@ import { Controller, useForm } from 'react-hook-form';
 import { KeyboardAvoidingView, Platform, Pressable, ScrollView, View } from 'react-native';
 
 import { DocumentField } from '@/components/business/DocumentField';
+import { PhotoField } from '@/components/business/PhotoField';
 import { Button, CitySelect, Input, Text } from '@/components/ui';
 import { useThemeColors } from '@/hooks/useColorScheme';
 import { i18nResolver } from '@/lib/validation/resolver';
@@ -82,7 +83,13 @@ export function CourierSignupForm({ defaultFullName, correction, onSubmit }: Cou
     resolver: i18nResolver(t, courierIdentitySchema),
     // Montréal rather than blank: it is where most of the fleet is, and the
     // selector shows the alternatives anyway.
-    defaultValues: correction?.identity ?? { fullName: defaultFullName ?? '', phone: '', city: 'Montréal', postalCode: '' },
+    defaultValues: correction?.identity ?? {
+      photo: '',
+      fullName: defaultFullName ?? '',
+      phone: '',
+      city: 'Montréal',
+      postalCode: '',
+    },
   });
   const vehicleForm = useForm<CourierVehicleValues>({
     resolver: i18nResolver(t, courierVehicleSchema),
@@ -150,6 +157,29 @@ export function CourierSignupForm({ defaultFullName, correction, onSubmit }: Cou
 
         {step === 0 ? (
           <View className="gap-4">
+            {/* First, with the name: the face the customer opens the door to,
+                and the one an administrator sets beside the piece of ID. Only
+                picked here — the screen uploads it when the file is sent. */}
+            <Controller
+              control={identityForm.control}
+              name="photo"
+              render={({ field: { onChange, value } }) => (
+                <View className="gap-1.5">
+                  <PhotoField
+                    label={t('courier.photo.label')}
+                    hint={t('courier.photo.hint')}
+                    value={value}
+                    onChange={onChange}
+                    shape="square"
+                  />
+                  {identityForm.formState.errors.photo?.message ? (
+                    <Text variant="caption" tone="destructive" className="text-[12px] px-1">
+                      {identityForm.formState.errors.photo.message}
+                    </Text>
+                  ) : null}
+                </View>
+              )}
+            />
             <Controller
               control={identityForm.control}
               name="fullName"

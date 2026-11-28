@@ -7,6 +7,7 @@ import type { Courier, VehicleType } from '@/data/types';
 import { useThemeColors } from '@/hooks/useColorScheme';
 import type { DeliveryPhase } from '@/hooks/useDeliveryProgress';
 import { formatRating } from '@/lib/format';
+import { mediaUrl } from '@/lib/media';
 import { mustard } from '@/theme/tokens';
 
 export interface CourierTrackingCardProps {
@@ -50,7 +51,7 @@ export function CourierTrackingCard({ courier, phase, etaMin, pin, onMessage, un
   return (
     <View className="rounded-[20px] bg-card p-4 gap-4">
       <View className="flex-row items-center gap-3.5">
-        <Avatar uri={courier.photoUrl} fullName={courier.fullName} size={52} />
+        <Avatar uri={mediaUrl(courier.photoUrl) ?? undefined} fullName={courier.fullName} size={52} />
 
         <View className="flex-1 gap-1">
           <Text variant="caption" weight="bold" className="text-[15px]" numberOfLines={1}>

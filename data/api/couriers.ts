@@ -172,6 +172,8 @@ export interface CourierApplicationFile {
   vehicle: VehicleType;
   plate: string | null;
   licenceNumber: string | null;
+  /** The portrait on the file, as a Storage path — shown back in a correction. */
+  photoUrl: string | null;
   insurance: CourierInsurance | null;
   documents: { id: boolean; licence: boolean; insurance: boolean };
 }

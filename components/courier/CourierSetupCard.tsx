@@ -1,4 +1,4 @@
-import { BellRing, Landmark, LocateFixed, type LucideIcon } from 'lucide-react-native';
+import { BellRing, Camera, Landmark, LocateFixed, type LucideIcon } from 'lucide-react-native';
 
 import { Checklist } from '@/components/ui';
 import type { CourierSetup, CourierSetupStep, CourierSetupStepKey } from '@/hooks/useCourierSetup';
@@ -6,6 +6,7 @@ import { useT } from '@/lib/i18n/useT';
 
 const ICONS: Record<CourierSetupStepKey, LucideIcon> = {
   payouts: Landmark,
+  photo: Camera,
   notifications: BellRing,
   location: LocateFixed,
 };
@@ -14,6 +15,8 @@ export interface CourierSetupCardProps {
   steps: CourierSetupStep[];
   /** The rest of `useCourierSetup`: what each row does when touched. */
   setup: Pick<CourierSetup, 'allow' | 'setUpPayouts' | 'settingUpPayouts' | 'payoutError'>;
+  /** `useCourierPhoto`: opens the camera or the library, and saves what comes back. */
+  photo: { pick: () => void; saving: boolean };
 }
 
 /**
@@ -22,14 +25,15 @@ export interface CourierSetupCardProps {
  * `Checklist`.
  *
  * None of its rows leads to another screen: each does the thing itself. The
- * payout row opens Stripe's form directly; the other two are the phone's
- * permissions, asked for there and then. A permission the phone has stopped
- * asking about says so, and the row opens Settings instead.
+ * payout row opens Stripe's form directly, the photo row opens the camera or
+ * the library, and the other two are the phone's permissions, asked for there
+ * and then. A permission the phone has stopped asking about says so, and the
+ * row opens Settings instead.
  *
  * Docked on the map in place of the "you are offline" line, never beside an
  * offer or a run: see the note on `MissionsScreen`.
  */
-export function CourierSetupCard({ steps, setup }: CourierSetupCardProps) {
+export function CourierSetupCard({ steps, setup, photo }: CourierSetupCardProps) {
   const t = useT();
   const done = steps.filter((step) => step.done).length;
 
@@ -54,7 +58,9 @@ export function CourierSetupCard({ steps, setup }: CourierSetupCardProps) {
                 busy: setup.settingUpPayouts,
                 error: setup.payoutError,
               }
-            : { onPress: () => void setup.allow(key) }),
+            : key === 'photo'
+              ? { onPress: photo.pick, busy: photo.saving }
+              : { onPress: () => void setup.allow(key) }),
         };
       })}
     />
