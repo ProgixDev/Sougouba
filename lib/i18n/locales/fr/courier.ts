@@ -176,6 +176,26 @@ export const courier = {
     offlineBody: 'Passez en ligne pour recevoir des propositions de course.',
     demoCode: 'Course de démonstration — code du client : %{code}',
   },
+  /** `CourierSetupCard` — what a newly approved courier still has to do before a first run. */
+  gettingStarted: {
+    title: 'Avant votre première course',
+    progress: '%{done} sur %{total}',
+    doneA11y: '%{step} : terminé',
+    /** A permission the phone has stopped asking about — the row opens its Settings. */
+    blockedHint: 'Refusée sur ce téléphone. Touchez pour ouvrir les réglages et l’autoriser.',
+    payouts: {
+      title: 'Configurez vos versements',
+      hint: 'Sans compte bancaire relié, vos gains ne peuvent pas vous être versés.',
+    },
+    notifications: {
+      title: 'Autorisez les notifications',
+      hint: 'Les offres de course arrivent par notification et ne restent que quelques secondes.',
+    },
+    location: {
+      title: 'Autorisez votre position',
+      hint: 'Elle sert à vous proposer les courses proches et à guider la livraison.',
+    },
+  },
   gateCopy: {
     completeBody: 'Il reste quelques informations avant de pouvoir livrer : vos coordonnées, votre véhicule et vos documents.',
     pendingTitle: 'Dossier en attente',

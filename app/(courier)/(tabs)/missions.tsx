@@ -3,7 +3,7 @@ import { Power } from 'lucide-react-native';
 import { useCallback, useEffect, useState } from 'react';
 import { StyleSheet, View, type LayoutChangeEvent } from 'react-native';
 
-import { CourierGate, CourierHeader, MissionSheet, OfferCard } from '@/components/courier';
+import { CourierGate, CourierHeader, CourierSetupCard, MissionSheet, OfferCard } from '@/components/courier';
 import { useT } from '@/lib/i18n/useT';
 import { DeliveryMap } from '@/components/map';
 import { Text } from '@/components/ui';
@@ -11,6 +11,7 @@ import { couriersApi, ordersApi, vendorsApi } from '@/data/api';
 import type { Order, Vendor } from '@/data/types';
 import { useCourierEarnings } from '@/hooks/useCourierEarnings';
 import { useCourierProfile } from '@/hooks/useCourierProfile';
+import { useCourierSetup } from '@/hooks/useCourierSetup';
 import { useDeliveryProgress } from '@/hooks/useDeliveryProgress';
 import { useDispatchEngine } from '@/hooks/useDispatchEngine';
 import { useOwnPosition } from '@/hooks/useOwnPosition';
@@ -30,6 +31,12 @@ import { useDispatchStore } from '@/store/useDispatchStore';
  * Exactly one of three things is docked at the bottom at any moment: an offer,
  * the run in progress, or a line explaining why neither. Two would be a
  * decision the courier has to make while driving.
+ *
+ * Off shift, that last line gives way to the first steps while any is left
+ * (`CourierSetupCard`): a courier who has just been approved lands here, and
+ * "you are offline" said nothing about the payout account or the permissions
+ * the job depends on. It never shows on shift — nothing to read while waiting
+ * for an offer — and never beside an offer or a run.
  */
 export default function MissionsScreen() {
   const t = useT();
@@ -81,6 +88,7 @@ export default function MissionsScreen() {
   // profile — a loop that hit the API three times a second until it was rate-limited.
   const courierId = courier?.id;
   const courierApproved = courier?.status === 'approved';
+  const setup = useCourierSetup(courierApproved);
 
   const loadRun = useCallback(async () => {
     if (!activeOrderId) {
@@ -244,6 +252,8 @@ export default function MissionsScreen() {
               onDecline={decline}
               busy={busy}
             />
+          ) : !online && setup.steps ? (
+            <CourierSetupCard steps={setup.steps} setup={setup} />
           ) : (
             <IdleCard online={online} />
           )}

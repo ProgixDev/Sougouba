@@ -1,5 +1,6 @@
 export { CourierGate } from './CourierGate';
 export { CourierHeader } from './CourierHeader';
+export { CourierSetupCard } from './CourierSetupCard';
 export { CourierSignupForm } from './CourierSignupForm';
 export {
   CourierSlab,

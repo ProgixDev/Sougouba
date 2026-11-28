@@ -173,6 +173,24 @@ export const courier: Widen<typeof reference> = {
     offlineBody: 'Go online to start receiving run offers.',
     demoCode: 'Demonstration run — customer code: %{code}',
   },
+  gettingStarted: {
+    title: 'Before your first run',
+    progress: '%{done} of %{total}',
+    doneA11y: '%{step}: done',
+    blockedHint: 'Refused on this phone. Tap to open Settings and allow it.',
+    payouts: {
+      title: 'Set up your payouts',
+      hint: 'Without a linked bank account, your earnings cannot be paid to you.',
+    },
+    notifications: {
+      title: 'Allow notifications',
+      hint: 'Run offers arrive as notifications and only stay for a few seconds.',
+    },
+    location: {
+      title: 'Allow your position',
+      hint: 'It is used to offer you nearby runs and to guide the delivery.',
+    },
+  },
   gateCopy: {
     completeBody: 'A few details are still missing before you can deliver: your contact details, your vehicle and your documents.',
     pendingTitle: 'File pending',

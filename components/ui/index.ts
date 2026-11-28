@@ -2,6 +2,8 @@ export { Text } from './Text';
 export { BackHeader } from './BackHeader';
 export { Button } from './Button';
 export { Card } from './Card';
+export { Checklist } from './Checklist';
+export type { ChecklistItem } from './Checklist';
 export { GlassSurface } from './GlassSurface';
 export { Input } from './Input';
 export { Chip } from './Chip';
