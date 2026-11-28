@@ -42,7 +42,7 @@ export default function BusinessCatalogScreen() {
   const t = useT();
   const L = useLocalized();
   const tabBarInset = useTabBarInset();
-  const { vendor, loading: vendorLoading, missing, pending, reload } = useOwnerVendor();
+  const { vendor, loading: vendorLoading, gate, reload } = useOwnerVendor();
 
   const [categories, setCategories] = useState<Category[]>([]);
   const [query, setQuery] = useState('');
@@ -145,8 +145,8 @@ export default function BusinessCatalogScreen() {
 
   // A shop that is filed but not cleared is as unusable as no shop at all,
   // and for the merchant it is a different sentence — see `PendingApproval`.
-  if (missing || pending) {
-    return <PendingApproval state={missing ? 'missing' : 'pending'} />;
+  if (gate) {
+    return <PendingApproval state={gate} />;
   }
 
   return (

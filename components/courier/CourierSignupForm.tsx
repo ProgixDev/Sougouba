@@ -15,6 +15,7 @@ import {
   courierIdentitySchema,
   courierVehicleSchema,
   isMotorised,
+  type CourierDocumentsOnFile,
   type CourierDocumentsValues,
   type CourierIdentityInput,
   type CourierIdentityValues,
@@ -29,6 +30,16 @@ export interface CourierSignupValues {
 
 export interface CourierSignupFormProps {
   defaultFullName?: string;
+  /**
+   * A file an administrator sent back: the answers it was sent with, and which
+   * papers it already carries. The form opens filled in, asks again only for a
+   * paper that is not on the file, and its button says "send again".
+   */
+  correction?: {
+    identity: CourierIdentityInput;
+    vehicle: CourierVehicleValues;
+    documents: CourierDocumentsOnFile;
+  };
   onSubmit: (values: CourierSignupValues) => Promise<void>;
 }
 
@@ -58,7 +69,7 @@ const LAST_STEP = STEP_KEYS.length - 1;
  * refuses to store; payouts are set up on Stripe's own form once the file is
  * approved (`useCourierPayouts`), so nobody types banking details into this app.
  */
-export function CourierSignupForm({ defaultFullName, onSubmit }: CourierSignupFormProps) {
+export function CourierSignupForm({ defaultFullName, correction, onSubmit }: CourierSignupFormProps) {
   const t = useT();
   const colors = useThemeColors();
   const [step, setStep] = useState(0);
@@ -71,11 +82,11 @@ export function CourierSignupForm({ defaultFullName, onSubmit }: CourierSignupFo
     resolver: i18nResolver(t, courierIdentitySchema),
     // Montréal rather than blank: it is where most of the fleet is, and the
     // selector shows the alternatives anyway.
-    defaultValues: { fullName: defaultFullName ?? '', phone: '', city: 'Montréal', postalCode: '' },
+    defaultValues: correction?.identity ?? { fullName: defaultFullName ?? '', phone: '', city: 'Montréal', postalCode: '' },
   });
   const vehicleForm = useForm<CourierVehicleValues>({
     resolver: i18nResolver(t, courierVehicleSchema),
-    defaultValues: {
+    defaultValues: correction?.vehicle ?? {
       vehicle: 'bike',
       plate: '',
       licenceNumber: '',
@@ -87,9 +98,10 @@ export function CourierSignupForm({ defaultFullName, onSubmit }: CourierSignupFo
   const chosenVehicle = vehicleForm.watch('vehicle');
   const motorised = isMotorised(chosenVehicle);
   // Rebuilt when the vehicle changes: what a bike must attach is not what a car must.
+  const onFile = correction?.documents;
   const documentsResolver = useMemo(
-    () => i18nResolver<CourierDocumentsValues>(t, courierDocumentsSchema(motorised)),
-    [t, motorised]
+    () => i18nResolver<CourierDocumentsValues>(t, courierDocumentsSchema(motorised, onFile)),
+    [t, motorised, onFile]
   );
   const documentsForm = useForm<CourierDocumentsValues>({
     resolver: documentsResolver,
@@ -344,11 +356,11 @@ export function CourierSignupForm({ defaultFullName, onSubmit }: CourierSignupFo
               render={({ field: { onChange, value } }) => (
                 <DocumentField
                   label={t('courier.signupForm.idDocument')}
-                  helperText={t('courier.signupForm.idDocumentHint')}
+                  helperText={t(onFile?.id ? 'courier.signupForm.documentOnFile' : 'courier.signupForm.idDocumentHint')}
                   value={value}
                   onChange={onChange}
                   error={documentsForm.formState.errors.idDocument?.message}
-                  required
+                  required={!onFile?.id}
                 />
               )}
             />
@@ -361,11 +373,13 @@ export function CourierSignupForm({ defaultFullName, onSubmit }: CourierSignupFo
                   render={({ field: { onChange, value } }) => (
                     <DocumentField
                       label={t('courier.signupForm.licenceDocument')}
-                      helperText={t('courier.signupForm.licenceDocumentHint')}
+                      helperText={t(
+                        onFile?.licence ? 'courier.signupForm.documentOnFile' : 'courier.signupForm.licenceDocumentHint'
+                      )}
                       value={value}
                       onChange={onChange}
                       error={documentsForm.formState.errors.licenceDocument?.message}
-                      required
+                      required={!onFile?.licence}
                     />
                   )}
                 />
@@ -375,11 +389,13 @@ export function CourierSignupForm({ defaultFullName, onSubmit }: CourierSignupFo
                   render={({ field: { onChange, value } }) => (
                     <DocumentField
                       label={t('courier.signupForm.insuranceDocument')}
-                      helperText={t('courier.signupForm.insuranceDocumentHint')}
+                      helperText={t(
+                        onFile?.insurance ? 'courier.signupForm.documentOnFile' : 'courier.signupForm.insuranceDocumentHint'
+                      )}
                       value={value}
                       onChange={onChange}
                       error={documentsForm.formState.errors.insuranceDocument?.message}
-                      required
+                      required={!onFile?.insurance}
                     />
                   )}
                 />
@@ -405,7 +421,11 @@ export function CourierSignupForm({ defaultFullName, onSubmit }: CourierSignupFo
 
         <View className="gap-2">
           <Button
-            label={step === LAST_STEP ? t('courier.signupForm.submit') : t('common.continue')}
+            label={
+              step === LAST_STEP
+                ? t(correction ? 'courier.signupForm.resubmit' : 'courier.signupForm.submit')
+                : t('common.continue')
+            }
             variant="primary"
             size="lg"
             fullWidth

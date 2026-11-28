@@ -300,6 +300,20 @@ export class AdminController {
     return this.approvals.decideVendor(adminId, id, 'suspended', requireReason(body));
   }
 
+  /**
+   * Sends the file back to its merchant with what has to be fixed. Neither a
+   * yes nor a no: the shop corrects it in the app and it returns to the queue.
+   */
+  @RequirePermission('vendors.decide')
+  @Post('vendors/:id/request-changes')
+  requestVendorChanges(
+    @CurrentUser() adminId: string,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body(new ZodValidationPipe(reviewDecisionSchema)) body: ReviewDecisionInput
+  ) {
+    return this.approvals.decideVendor(adminId, id, 'changes_requested', requireReason(body));
+  }
+
   @RequirePermission('couriers.view')
   @Get('couriers')
   couriers(@Query(new ZodValidationPipe(reviewQuerySchema)) query: ReviewQuery) {
@@ -340,6 +354,17 @@ export class AdminController {
     @Body(new ZodValidationPipe(reviewDecisionSchema)) body: ReviewDecisionInput
   ) {
     return this.approvals.decideCourier(adminId, id, 'suspended', requireReason(body));
+  }
+
+  /** The courier's counterpart of `requestVendorChanges`. */
+  @RequirePermission('couriers.decide')
+  @Post('couriers/:id/request-changes')
+  requestCourierChanges(
+    @CurrentUser() adminId: string,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body(new ZodValidationPipe(reviewDecisionSchema)) body: ReviewDecisionInput
+  ) {
+    return this.approvals.decideCourier(adminId, id, 'changes_requested', requireReason(body));
   }
 
   @RequirePermission('users.view')

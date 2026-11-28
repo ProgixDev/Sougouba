@@ -18,6 +18,8 @@ import type { AdminCourierListItem, AdminCourierStatus } from '@/lib/types';
 
 const TABS: { key: AdminCourierStatus; label: string }[] = lazy(() => ([
   { key: 'pending', label: translate('couriers.list.statuses.pending') },
+  // Sent back to the courier with something to fix: out of the queue until they resend it.
+  { key: 'changes_requested', label: translate('couriers.list.statuses.changes_requested') },
   { key: 'approved', label: translate('couriers.list.statuses.approved') },
   { key: 'suspended', label: translate('couriers.list.statuses.suspended') },
   // Terminal in the API, and invisible in the mock, which folded it into

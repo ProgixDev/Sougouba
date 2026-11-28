@@ -113,6 +113,10 @@ export const courier: Widen<typeof reference> = {
     payoutNote: 'Your earnings are paid by direct deposit. These details stay visible to you alone.',
     transit: 'Transit number (5 digits)',
     submit: 'Send my application',
+    resubmit: 'Send my file again',
+    correctionTitle: 'Correct my file',
+    correctionAsked: 'What Sougouba is asking',
+    documentOnFile: 'Already on file. Attach a new one only to replace it.',
     documentsIntro:
       'Sougouba checks these documents before approving your file. Only they can open them; nothing is shown to customers or shops.',
     idDocument: 'Photo ID',
@@ -175,6 +179,16 @@ export const courier: Widen<typeof reference> = {
     completeTitle: 'Complete your file',
     pendingBody:
       'Your file has been submitted. A Sougouba administrator must approve it before you can receive runs.',
+    changesTitle: 'Your file needs a correction',
+    changesBody:
+      'Sougouba has read your file and is asking for a correction before approving it. Everything else is kept: fix what is asked, then send it again.',
+    changesLabel: 'What is asked',
+    changesCta: 'Correct my file',
+    rejectedTitle: 'Your file was not accepted',
+    rejectedBody: 'Sougouba has reviewed your file and cannot accept it. This decision is final for this account.',
+    rejectedLabel: 'Reason',
+    noReason: 'No detail was given.',
+    contactSupport: 'Email support',
   },
   earningsEmpty: {
     lifetime: 'You have collected %{amount} since you started. Go online to add to that total.',

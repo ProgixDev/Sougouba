@@ -13,7 +13,7 @@ import {
   orderReference,
   type Locale,
 } from './messages.js';
-import { PushService, type PushContent } from './push.service.js';
+import { PushService, type PushContent, type PushMessage } from './push.service.js';
 
 interface OrderContext {
   id: string;
@@ -323,8 +323,9 @@ export class NotifyService {
   }
 
   /**
-   * The back office approved a shop or a courier. Only approvals are pushed:
-   * a refusal or a suspension deserves a reason a lock screen cannot carry.
+   * The back office approved a shop or a courier. A file sent back or refused
+   * is announced too (`applicationNeedsChanges`, `applicationRefused`), without
+   * its reason; a suspension is not — that one is said by a person.
    */
   async applicationApproved(
     kind: 'vendor' | 'courier',
@@ -363,6 +364,50 @@ export class NotifyService {
       await this.push.send([courier.userId], {
         content: (l) => applicationCopy.courierApproved({}, l),
         url: '/(courier)/(tabs)/missions',
+        channel: 'orders',
+      });
+    });
+  }
+
+  /**
+   * An administrator sent the file back with something to fix. The message
+   * says only that — what was asked is read in the app, on the screen the
+   * notification opens, where the file can be corrected and sent again.
+   */
+  async applicationNeedsChanges(kind: 'vendor' | 'courier', id: string): Promise<void> {
+    await this.toApplicant('applicationNeedsChanges', kind, id, (l) => applicationCopy.needsChanges({}, l));
+  }
+
+  /**
+   * The file was refused. It used to say nothing at all, on the grounds that a
+   * refusal deserves a reason a lock screen cannot carry — which left the
+   * applicant waiting on a decision already taken. The reason still does not
+   * travel: the message says the file was read, and the app shows the rest.
+   */
+  async applicationRefused(kind: 'vendor' | 'courier', id: string): Promise<void> {
+    await this.toApplicant('applicationRefused', kind, id, (l) => applicationCopy.refused({}, l));
+  }
+
+  /** The shop's owner or the courier, on the screen that states where their file stands. */
+  private async toApplicant(
+    what: string,
+    kind: 'vendor' | 'courier',
+    id: string,
+    content: PushMessage['content'],
+  ): Promise<void> {
+    await this.guard(what, async () => {
+      const row =
+        kind === 'vendor'
+          ? await unwrap<{ userId: string } | null>(
+              this.db.from('vendors').select('userId:owner_id').eq('id', id).maybeSingle(),
+            )
+          : await unwrap<{ userId: string } | null>(
+              this.db.from('couriers').select('userId:user_id').eq('id', id).maybeSingle(),
+            );
+      if (!row) return;
+      await this.push.send([row.userId], {
+        content,
+        url: kind === 'vendor' ? '/(business)/(tabs)/dashboard' : '/(courier)/(tabs)/missions',
         channel: 'orders',
       });
     });

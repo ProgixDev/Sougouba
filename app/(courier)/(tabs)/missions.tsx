@@ -34,7 +34,7 @@ import { useDispatchStore } from '@/store/useDispatchStore';
 export default function MissionsScreen() {
   const t = useT();
   const tabBarInset = useTabBarInset();
-  const { courier, loading, missing, pending, reload } = useCourierProfile();
+  const { courier, loading, gate, reload } = useCourierProfile();
 
   const online = useDispatchStore((s) => s.online);
   const offer = useDispatchStore((s) => s.offer);
@@ -168,8 +168,8 @@ export default function MissionsScreen() {
   }
 
   if (loading) return null;
-  if (missing || pending) {
-    return <CourierGate state={missing ? 'missing' : 'pending'} />;
+  if (gate) {
+    return <CourierGate state={gate} reason={courier?.statusReason} />;
   }
 
   // Something is always on the map: mid-run it is the run, otherwise where the

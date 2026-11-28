@@ -361,6 +361,37 @@ export const applicationCopy = {
         body: 'Go online to receive your first deliveries.',
       },
     )) as Copy<Record<string, never>>,
+
+  /**
+   * The file came back with something to fix, or was refused. Neither carries
+   * the administrator's words: what was asked, and why a file was turned
+   * down, are read in the app — a lock screen is somewhere other people look.
+   */
+  needsChanges: ((_, l) =>
+    pick(
+      l,
+      {
+        title: 'Votre dossier demande une correction',
+        body: 'Ouvrez Sougouba pour voir ce qui est à corriger, puis renvoyez-le.',
+      },
+      {
+        title: 'Your file needs a correction',
+        body: 'Open Sougouba to see what to fix, then send it again.',
+      },
+    )) as Copy<Record<string, never>>,
+
+  refused: ((_, l) =>
+    pick(
+      l,
+      {
+        title: 'Votre dossier a été examiné',
+        body: 'Ouvrez Sougouba pour lire la décision.',
+      },
+      {
+        title: 'Your file has been reviewed',
+        body: 'Open Sougouba to read the decision.',
+      },
+    )) as Copy<Record<string, never>>,
 };
 
 /** Courier-facing. */

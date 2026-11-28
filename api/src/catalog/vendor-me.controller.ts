@@ -27,6 +27,8 @@ import {
 } from './dto/product.dto.js';
 import {
   applyVendorSchema,
+  reapplyVendorSchema,
+  type ReapplyVendorInput,
   documentUploadSchema,
   sectionSchema,
   setHoursSchema,
@@ -70,6 +72,18 @@ export class VendorMeController {
     @Body(new ZodValidationPipe(documentUploadSchema)) body: DocumentUploadInput
   ) {
     return this.vendors.createDocumentUpload(userId, body);
+  }
+
+  /** The application as sent, where it stands, and what an administrator said about it. */
+  @Get('me/application')
+  application(@CurrentUser() userId: string) {
+    return this.vendors.application(userId);
+  }
+
+  /** Sends back an application an administrator asked to have corrected; it returns to the queue. */
+  @Put('me/application')
+  reapply(@CurrentUser() userId: string, @Body(new ZodValidationPipe(reapplyVendorSchema)) body: ReapplyVendorInput) {
+    return this.vendors.reapply(userId, body);
   }
 
   @Get('me')

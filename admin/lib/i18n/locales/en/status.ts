@@ -4,6 +4,7 @@ import type { status as fr } from '../fr/status';
 export const status: Shape<typeof fr> = {
   vendor: {
     pending: 'Pending',
+    changes_requested: 'Corrections requested',
     approved: 'Approved',
     suspended: 'Suspended',
     rejected: 'Rejected',

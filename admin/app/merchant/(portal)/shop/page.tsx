@@ -14,6 +14,7 @@ import { t, lazy, useLocale } from '@/lib/i18n';
 
 const STATUS_NOTE: Partial<Record<Shop['status'], string>> = lazy(() => ({
   pending: t('portal.shop.statusNote.pending'),
+  changes_requested: t('portal.shop.statusNote.changes_requested'),
   suspended: t('portal.shop.statusNote.suspended'),
   rejected: t('portal.shop.statusNote.rejected'),
   subscription_hold: t('portal.shop.statusNote.subscription_hold'),

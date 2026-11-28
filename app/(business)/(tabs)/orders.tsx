@@ -34,7 +34,7 @@ const FILTERS: Filter[] = [
 export default function BusinessOrdersScreen() {
   const t = useT();
   const tabBarInset = useTabBarInset();
-  const { vendor, loading: vendorLoading, missing, pending, onHold, reload } = useOwnerVendor();
+  const { vendor, loading: vendorLoading, gate, onHold, reload } = useOwnerVendor();
   const [filter, setFilter] = useState<Filter>('active');
   const [advancingId, setAdvancingId] = useState<ID | null>(null);
 
@@ -93,8 +93,8 @@ export default function BusinessOrdersScreen() {
 
   // A shop that is filed but not cleared is as unusable as no shop at all,
   // and for the merchant it is a different sentence — see `PendingApproval`.
-  if (missing || pending) {
-    return <PendingApproval state={missing ? 'missing' : 'pending'} />;
+  if (gate) {
+    return <PendingApproval state={gate} />;
   }
 
   return (

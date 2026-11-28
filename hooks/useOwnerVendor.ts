@@ -5,6 +5,13 @@ import { vendorsApi } from '@/data/api';
 import type { Vendor } from '@/data/types';
 import { useSessionStore } from '@/store/useSessionStore';
 
+/**
+ * What stands between a merchant account and its shop's screens. `missing` has
+ * never filed anything, `pending` is waiting on a human, `changes` was sent
+ * back with something to fix, `rejected` was turned down for good.
+ */
+export type ShopGateState = 'missing' | 'pending' | 'changes' | 'rejected';
+
 export interface OwnerVendorState {
   vendor: Vendor | null;
   loading: boolean;
@@ -22,7 +29,21 @@ export interface OwnerVendorState {
    * can be paid, and what was sold is still owed, either way.
    */
   accepted: boolean;
+  /**
+   * The screen to show instead of the shop's tabs, or null when the tabs are
+   * theirs to use. A suspended shop is not gated: it traded, and its orders
+   * and what it is owed are on those tabs.
+   */
+  gate: ShopGateState | null;
   reload: () => Promise<void>;
+}
+
+function gateFor(vendor: Vendor | null): ShopGateState | null {
+  if (!vendor) return 'missing';
+  if (vendor.status === 'pending') return 'pending';
+  if (vendor.status === 'changes_requested') return 'changes';
+  if (vendor.status === 'rejected') return 'rejected';
+  return null;
 }
 
 /**
@@ -90,6 +111,7 @@ export function useOwnerVendor(): OwnerVendorState {
     approved: !loading && vendor?.status === 'approved',
     onHold: !loading && vendor?.status === 'subscription_hold',
     accepted: !loading && (vendor?.status === 'approved' || vendor?.status === 'subscription_hold'),
+    gate: loading ? null : gateFor(vendor),
     reload,
   };
 }

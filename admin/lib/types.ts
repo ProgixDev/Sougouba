@@ -102,20 +102,19 @@ export interface AdminCourierIssue {
 }
 
 /**
- * The API models a **rejected** file as its own state; `data/types.ts`'s
- * `VendorStatus`/`CourierStatus` unions stop at `'suspended'` because the
- * mobile app has no back office and never needed the distinction — a shop was
- * either live or not.
+ * A file's status as the back office sees it. The same unions as the mobile
+ * app's now: `data/types.ts` used to stop at `'suspended'`, when the app had
+ * no reason to tell a refused application from a suspended shop, and these
+ * two widened it here. It tells them apart today — a refused applicant and
+ * one asked for corrections are shown different screens — so the aliases only
+ * keep the names this app already uses.
  *
- * Widened here rather than in `data/types.ts`, which is the Expo app's source
- * of truth and still entirely mock-driven; changing it would ripple through the
- * whole mobile codebase for no benefit there.
- *
- * The difference is real: rejected is terminal (a rejected file cannot be
- * approved later), suspended is reversible.
+ * The differences are real: rejected is terminal (a rejected file cannot be
+ * approved later), suspended is reversible, and `changes_requested` is a file
+ * waiting on its applicant rather than on an administrator.
  */
-export type AdminVendorStatus = VendorStatus | 'rejected';
-export type AdminCourierStatus = CourierStatus | 'rejected';
+export type AdminVendorStatus = VendorStatus;
+export type AdminCourierStatus = CourierStatus;
 
 /**
  * One row of `GET /admin/orders`.

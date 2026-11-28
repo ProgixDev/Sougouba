@@ -26,7 +26,7 @@ export interface MerchantSession {
    * the others. `subscription_hold` is approved but offline until the monthly
    * subscription is paid.
    */
-  vendorStatus: 'pending' | 'approved' | 'suspended' | 'rejected' | 'subscription_hold';
+  vendorStatus: 'pending' | 'changes_requested' | 'approved' | 'suspended' | 'rejected' | 'subscription_hold';
   contactName: string;
   email: string;
   signedInAt: string;

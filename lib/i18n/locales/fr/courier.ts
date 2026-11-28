@@ -114,6 +114,11 @@ export const courier = {
       'Vos gains sont versés par dépôt direct. Ces informations restent visibles de vous seul.',
     transit: 'Transit (5 chiffres)',
     submit: 'Envoyer mon dossier',
+    /** A file sent back for corrections, opened again with its answers. */
+    resubmit: 'Renvoyer mon dossier',
+    correctionTitle: 'Corriger mon dossier',
+    correctionAsked: 'Ce que Sougouba vous demande',
+    documentOnFile: 'Déjà au dossier. Joignez-en un nouveau seulement pour le remplacer.',
     /** Step 3 — the papers an administrator opens before approving the file. */
     documentsIntro:
       'Sougouba vérifie ces documents avant d’approuver votre dossier. Eux seuls y ont accès ; rien n’est montré aux clients ni aux commerces.',
@@ -177,6 +182,18 @@ export const courier = {
     completeTitle: 'Complétez votre dossier',
     pendingBody:
       'Votre dossier est déposé. Un administrateur Sougouba doit le valider avant que vous puissiez recevoir des courses.',
+    /** The file came back with something to fix — the administrator's message follows. */
+    changesTitle: 'Votre dossier est à corriger',
+    changesBody:
+      'Sougouba a lu votre dossier et vous demande une correction avant de l’approuver. Tout le reste est conservé : corrigez ce qui est demandé, puis renvoyez-le.',
+    changesLabel: 'Ce qui est demandé',
+    changesCta: 'Corriger mon dossier',
+    /** Final. The administrator's reason follows. */
+    rejectedTitle: 'Votre dossier n’a pas été retenu',
+    rejectedBody: 'Sougouba a examiné votre dossier et ne peut pas l’accepter. Cette décision est définitive pour ce compte.',
+    rejectedLabel: 'Motif',
+    noReason: 'Aucune précision n’a été donnée.',
+    contactSupport: 'Écrire au soutien',
   },
   earningsEmpty: {
     lifetime: 'Vous avez encaissé %{amount} depuis vos débuts. Passez en ligne pour ajouter à ce total.',

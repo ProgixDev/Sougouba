@@ -89,58 +89,77 @@ export const MAX_DOCUMENT_BYTES = 10 * 1024 * 1024;
  * `api/`'s `applyVendorSchema` holds the same rules; this copy exists
  * so errors land on the field as it is left rather than after a round trip.
  */
-export const shopDocumentsSchema = z
-  .object({
-    legalName: z.string().trim().min(2, 'validation.merchant.legalNameRequired'),
-    // The registraire prints it as 10 digits; people paste it with spaces.
-    neq: z
-      .string()
-      .trim()
-      .transform((v) => v.replace(/\s/g, ''))
-      .refine((v) => v === '' || /^\d{10}$/.test(v), 'validation.merchant.neqFormat'),
-    registrationProof: pickedDocumentSchema.nullable(),
-    // Revenu Québec prints them as `123456789 RT0001` and `1234567890 TQ0001`.
-    gstNumber: z
-      .string()
-      .trim()
-      .transform((v) => v.replace(/\s/g, '').toUpperCase())
-      .refine((v) => /^\d{9}RT\d{4}$/.test(v), 'validation.merchant.gstFormat'),
-    qstNumber: z
-      .string()
-      .trim()
-      .transform((v) => v.replace(/\s/g, '').toUpperCase())
-      .refine((v) => /^\d{10}TQ\d{4}$/.test(v), 'validation.merchant.qstFormat'),
-    // Every shop that sells food in Quebec holds one, grocery or restaurant.
-    mapaqNumber: z.string().trim().min(4, 'validation.merchant.mapaqRequired'),
-    /** Typed as `JJ/MM/AAAA`; handed on as `YYYY-MM-DD`. */
-    mapaqExpiry: z.string().trim(),
-    mapaqPermit: pickedDocumentSchema.nullable(),
-    contactName: z.string().trim().min(2, 'validation.merchant.contactRequired'),
-    contactPhone: z
-      .string()
-      .trim()
-      .min(10, 'validation.phone.required')
-      .regex(/^[\d\s()+.-]+$/, 'validation.phone.invalid'),
-    idDocument: pickedDocumentSchema.nullable(),
-  })
-  .superRefine((values, ctx) => {
-    if (!values.neq && !values.registrationProof) {
-      ctx.addIssue({ code: 'custom', path: ['neq'], message: 'validation.merchant.neqOrProof' });
-    }
-    const iso = parseDayMonthYear(values.mapaqExpiry);
-    if (!iso) {
-      ctx.addIssue({ code: 'custom', path: ['mapaqExpiry'], message: 'validation.merchant.mapaqExpiryFormat' });
-    } else if (iso <= todayIso()) {
-      ctx.addIssue({ code: 'custom', path: ['mapaqExpiry'], message: 'validation.merchant.mapaqExpired' });
-    }
-    if (!values.mapaqPermit) {
-      ctx.addIssue({ code: 'custom', path: ['mapaqPermit'], message: 'validation.merchant.mapaqPermitRequired' });
-    }
-    if (!values.idDocument) {
-      ctx.addIssue({ code: 'custom', path: ['idDocument'], message: 'validation.merchant.idRequired' });
-    }
-  })
-  .transform((values) => ({ ...values, mapaqExpiresOn: parseDayMonthYear(values.mapaqExpiry)! }));
+/**
+ * Which papers a file already carries. Only ever true for an application an
+ * administrator sent back to be corrected: what is on the file is not asked for
+ * again, and the server keeps whatever is not replaced.
+ */
+export interface ShopDocumentsOnFile {
+  id: boolean;
+  businessNumber: boolean;
+  mapaq: boolean;
+  bank: boolean;
+}
+
+const NOTHING_ON_FILE: ShopDocumentsOnFile = { id: false, businessNumber: false, mapaq: false, bank: false };
+
+export function shopDocumentsSchemaFor(onFile: ShopDocumentsOnFile = NOTHING_ON_FILE) {
+  return z
+    .object({
+      legalName: z.string().trim().min(2, 'validation.merchant.legalNameRequired'),
+      // The registraire prints it as 10 digits; people paste it with spaces.
+      neq: z
+        .string()
+        .trim()
+        .transform((v) => v.replace(/\s/g, ''))
+        .refine((v) => v === '' || /^\d{10}$/.test(v), 'validation.merchant.neqFormat'),
+      registrationProof: pickedDocumentSchema.nullable(),
+      // Revenu Québec prints them as `123456789 RT0001` and `1234567890 TQ0001`.
+      gstNumber: z
+        .string()
+        .trim()
+        .transform((v) => v.replace(/\s/g, '').toUpperCase())
+        .refine((v) => /^\d{9}RT\d{4}$/.test(v), 'validation.merchant.gstFormat'),
+      qstNumber: z
+        .string()
+        .trim()
+        .transform((v) => v.replace(/\s/g, '').toUpperCase())
+        .refine((v) => /^\d{10}TQ\d{4}$/.test(v), 'validation.merchant.qstFormat'),
+      // Every shop that sells food in Quebec holds one, grocery or restaurant.
+      mapaqNumber: z.string().trim().min(4, 'validation.merchant.mapaqRequired'),
+      /** Typed as `JJ/MM/AAAA`; handed on as `YYYY-MM-DD`. */
+      mapaqExpiry: z.string().trim(),
+      mapaqPermit: pickedDocumentSchema.nullable(),
+      contactName: z.string().trim().min(2, 'validation.merchant.contactRequired'),
+      contactPhone: z
+        .string()
+        .trim()
+        .min(10, 'validation.phone.required')
+        .regex(/^[\d\s()+.-]+$/, 'validation.phone.invalid'),
+      idDocument: pickedDocumentSchema.nullable(),
+    })
+    .superRefine((values, ctx) => {
+      if (!values.neq && !values.registrationProof && !onFile.businessNumber) {
+        ctx.addIssue({ code: 'custom', path: ['neq'], message: 'validation.merchant.neqOrProof' });
+      }
+      const iso = parseDayMonthYear(values.mapaqExpiry);
+      if (!iso) {
+        ctx.addIssue({ code: 'custom', path: ['mapaqExpiry'], message: 'validation.merchant.mapaqExpiryFormat' });
+      } else if (iso <= todayIso()) {
+        ctx.addIssue({ code: 'custom', path: ['mapaqExpiry'], message: 'validation.merchant.mapaqExpired' });
+      }
+      if (!values.mapaqPermit && !onFile.mapaq) {
+        ctx.addIssue({ code: 'custom', path: ['mapaqPermit'], message: 'validation.merchant.mapaqPermitRequired' });
+      }
+      if (!values.idDocument && !onFile.id) {
+        ctx.addIssue({ code: 'custom', path: ['idDocument'], message: 'validation.merchant.idRequired' });
+      }
+    })
+    .transform((values) => ({ ...values, mapaqExpiresOn: parseDayMonthYear(values.mapaqExpiry)! }));
+}
+
+/** A first application: nothing is on file, so every required paper is asked for. */
+export const shopDocumentsSchema = shopDocumentsSchemaFor();
 export type ShopDocumentsInput = z.input<typeof shopDocumentsSchema>;
 export type ShopDocumentsValues = z.infer<typeof shopDocumentsSchema>;
 
@@ -151,16 +170,20 @@ export type ShopDocumentsValues = z.infer<typeof shopDocumentsSchema>;
  * for a shop that may yet be rejected), or an official document from the bank
  * now.
  */
-export const shopPayoutSchema = z
-  .object({
-    payoutMethod: z.enum(['stripe', 'bank_document'], { message: 'validation.merchant.payoutRequired' }),
-    bankDocument: pickedDocumentSchema.nullable(),
-  })
-  .superRefine((values, ctx) => {
-    if (values.payoutMethod === 'bank_document' && !values.bankDocument) {
-      ctx.addIssue({ code: 'custom', path: ['bankDocument'], message: 'validation.merchant.bankDocumentRequired' });
-    }
-  });
+export function shopPayoutSchemaFor(onFile: ShopDocumentsOnFile = NOTHING_ON_FILE) {
+  return z
+    .object({
+      payoutMethod: z.enum(['stripe', 'bank_document'], { message: 'validation.merchant.payoutRequired' }),
+      bankDocument: pickedDocumentSchema.nullable(),
+    })
+    .superRefine((values, ctx) => {
+      if (values.payoutMethod === 'bank_document' && !values.bankDocument && !onFile.bank) {
+        ctx.addIssue({ code: 'custom', path: ['bankDocument'], message: 'validation.merchant.bankDocumentRequired' });
+      }
+    });
+}
+
+export const shopPayoutSchema = shopPayoutSchemaFor();
 export type ShopPayoutInput = z.input<typeof shopPayoutSchema>;
 export type ShopPayoutValues = z.infer<typeof shopPayoutSchema>;
 

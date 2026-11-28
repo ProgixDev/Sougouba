@@ -110,8 +110,20 @@ function isExpired(mmYyyy: string, now = new Date()): boolean {
  *
  * Picked here, uploaded only when the whole application is sent — the same
  * arrangement as a shop's documents (`pickedDocumentSchema`).
+ *
+ * `onFile` is for a file an administrator sent back to be corrected: a paper
+ * it already carries is not asked for again. The courier was told to fix one
+ * thing, and the server keeps whatever is not replaced.
  */
-export function courierDocumentsSchema(motorised: boolean) {
+export interface CourierDocumentsOnFile {
+  id: boolean;
+  licence: boolean;
+  insurance: boolean;
+}
+
+const NOTHING_ON_FILE: CourierDocumentsOnFile = { id: false, licence: false, insurance: false };
+
+export function courierDocumentsSchema(motorised: boolean, onFile: CourierDocumentsOnFile = NOTHING_ON_FILE) {
   return z
     .object({
       idDocument: pickedDocumentSchema.nullable(),
@@ -119,18 +131,18 @@ export function courierDocumentsSchema(motorised: boolean) {
       insuranceDocument: pickedDocumentSchema.nullable(),
     })
     .superRefine((values, ctx) => {
-      if (!values.idDocument) {
+      if (!values.idDocument && !onFile.id) {
         ctx.addIssue({ code: 'custom', path: ['idDocument'], message: 'validation.courier.idDocumentRequired' });
       }
       if (!motorised) return;
-      if (!values.licenceDocument) {
+      if (!values.licenceDocument && !onFile.licence) {
         ctx.addIssue({
           code: 'custom',
           path: ['licenceDocument'],
           message: 'validation.courier.licenceDocumentRequired',
         });
       }
-      if (!values.insuranceDocument) {
+      if (!values.insuranceDocument && !onFile.insurance) {
         ctx.addIssue({
           code: 'custom',
           path: ['insuranceDocument'],

@@ -2,7 +2,7 @@
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
-import { CheckCircle2, XCircle, Ban, MapPin, Phone, FileText, Star, ExternalLink, Landmark, CreditCard } from 'lucide-react';
+import { CheckCircle2, XCircle, Ban, MapPin, Phone, FileText, Star, ExternalLink, Landmark, CreditCard, PencilLine } from 'lucide-react';
 import { Breadcrumbs } from '@/components/layout/Breadcrumbs';
 import { Card } from '@/components/ui/Card';
 import { Text } from '@/components/ui/Text';
@@ -12,7 +12,7 @@ import { StatusBadge } from '@/components/data/StatusBadge';
 import { Skeleton } from '@/components/data/Skeleton';
 import { ConfirmDialog } from '@/components/ConfirmDialog';
 import { useToast } from '@/components/Toast';
-import { getVendor, approveVendor, rejectVendor, suspendVendor } from '@/lib/api/vendors';
+import { getVendor, approveVendor, rejectVendor, requestVendorChanges, suspendVendor } from '@/lib/api/vendors';
 import { getStatementUrl, listVendorStatements, statementMonth, type Statement } from '@/lib/api/statements';
 import { MERCHANT_ACCOUNT_LABELS, getMerchantAccountState, type MerchantAccountState } from '@/lib/api/payouts';
 import { vendorStatusMeta } from '@/lib/statusMeta';
@@ -28,7 +28,7 @@ export default function MerchantDetailPage() {
   const toast = useToast();
 
   const [vendor, setVendor] = useState<AdminVendorDetail | null | undefined>(undefined);
-  const [dialog, setDialog] = useState<'reject' | 'suspend' | null>(null);
+  const [dialog, setDialog] = useState<'changes' | 'reject' | 'suspend' | null>(null);
   const [busy, setBusy] = useState(false);
   // Null while unread or unavailable: the card is simply not shown.
   const [statements, setStatements] = useState<Statement[] | null>(null);
@@ -115,11 +115,24 @@ export default function MerchantDetailPage() {
    * and a shop pulled from the platform were indistinguishable afterwards.
    */
   async function handleDecision(reason?: string) {
-    const rejecting = dialog === 'reject';
+    // A third decision takes a reason too: sending the file back to be corrected.
+    const decision = dialog;
     setBusy(true);
     try {
-      await (rejecting ? rejectVendor(vendor!.id, reason ?? '') : suspendVendor(vendor!.id, reason ?? ''));
-      toast('info', t(rejecting ? 'merchants.detail.toasts.rejected' : 'merchants.detail.toasts.suspended', { name: vendor!.name }));
+      if (decision === 'changes') await requestVendorChanges(vendor!.id, reason ?? '');
+      else if (decision === 'reject') await rejectVendor(vendor!.id, reason ?? '');
+      else await suspendVendor(vendor!.id, reason ?? '');
+      toast(
+        'info',
+        t(
+          decision === 'changes'
+            ? 'merchants.detail.toasts.changesRequested'
+            : decision === 'reject'
+              ? 'merchants.detail.toasts.rejected'
+              : 'merchants.detail.toasts.suspended',
+          { name: vendor!.name }
+        )
+      );
     } catch (error) {
       toast('error', error instanceof Error ? error.message : t('merchants.detail.toasts.failed'));
     }
@@ -160,12 +173,19 @@ export default function MerchantDetailPage() {
         {can('vendors.decide') && (
         <div className="flex flex-wrap gap-2.5">
           {/* Not for a shop offline for its subscription: the payment brings it back, not an administrator. */}
-          {(vendor.status === 'pending' || vendor.status === 'suspended') && (
+          {(vendor.status === 'pending' || vendor.status === 'changes_requested' || vendor.status === 'suspended') && (
             <Button variant="primary" onClick={handleApprove} disabled={busy}>
               <CheckCircle2 size={16} /> {t('merchants.detail.actions.approve')}
             </Button>
           )}
+          {/* The answer for a file that is fixable: a blurred permit, a mistyped number. */}
           {vendor.status === 'pending' && (
+            <Button variant="outline" onClick={() => setDialog('changes')} disabled={busy}>
+              <PencilLine size={16} /> {t('merchants.detail.actions.requestChanges')}
+            </Button>
+          )}
+          {/* Also while it waits on the merchant: a correction that never comes still has to be closed. */}
+          {(vendor.status === 'pending' || vendor.status === 'changes_requested') && (
             <Button variant="destructive" onClick={() => setDialog('reject')} disabled={busy}>
               <XCircle size={16} /> {t('merchants.detail.actions.reject')}
             </Button>
@@ -198,15 +218,29 @@ export default function MerchantDetailPage() {
         )
       )}
 
-      {vendor.statusReason && (
-        <Card elevated={false} className="border-destructive/30 bg-destructive/5 p-4">
-          <Text variant="label" tone="destructive">
-            {t('merchants.detail.statusReason')}
+      {/* The same words mean three things: what is asked of the merchant, what
+          had been asked of a file that has since come back, or why a file was
+          closed. Only the last is the red of a decision against someone. */}
+      {vendor.statusReason && (vendor.status === 'changes_requested' || vendor.status === 'pending') ? (
+        <Card elevated={false} className="border-mustard-500/40 bg-mustard-50 p-4 dark:bg-mustard-950">
+          <Text variant="label">
+            {t(vendor.status === 'pending' ? 'merchants.detail.resubmitted' : 'merchants.detail.changesRequested')}
           </Text>
           <Text variant="body" className="mt-1">
             {vendor.statusReason}
           </Text>
         </Card>
+      ) : (
+        vendor.statusReason && (
+          <Card elevated={false} className="border-destructive/30 bg-destructive/5 p-4">
+            <Text variant="label" tone="destructive">
+              {t('merchants.detail.statusReason')}
+            </Text>
+            <Text variant="body" className="mt-1">
+              {vendor.statusReason}
+            </Text>
+          </Card>
+        )
       )}
 
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
@@ -355,16 +389,30 @@ export default function MerchantDetailPage() {
 
       <ConfirmDialog
         open={dialog !== null}
-        title={dialog === 'reject' ? t('merchants.detail.dialog.rejectTitle') : t('merchants.detail.dialog.suspendTitle')}
-        description={
-          dialog === 'reject'
-            ? t('merchants.detail.dialog.rejectDescription')
-            : t('merchants.detail.dialog.suspendDescription')
+        title={
+          dialog === 'changes'
+            ? t('merchants.detail.dialog.changesTitle')
+            : dialog === 'reject'
+              ? t('merchants.detail.dialog.rejectTitle')
+              : t('merchants.detail.dialog.suspendTitle')
         }
-        confirmLabel={dialog === 'reject' ? t('merchants.detail.actions.reject') : t('merchants.detail.actions.suspend')}
-        tone="destructive"
+        description={
+          dialog === 'changes'
+            ? t('merchants.detail.dialog.changesDescription')
+            : dialog === 'reject'
+              ? t('merchants.detail.dialog.rejectDescription')
+              : t('merchants.detail.dialog.suspendDescription')
+        }
+        confirmLabel={
+          dialog === 'changes'
+            ? t('merchants.detail.actions.requestChanges')
+            : dialog === 'reject'
+              ? t('merchants.detail.actions.reject')
+              : t('merchants.detail.actions.suspend')
+        }
+        tone={dialog === 'changes' ? 'primary' : 'destructive'}
         requireReason
-        reasonLabel={t('common.confirm.reason')}
+        reasonLabel={dialog === 'changes' ? t('merchants.detail.dialog.changesReason') : t('common.confirm.reason')}
         busy={busy}
         onConfirm={handleDecision}
         onCancel={() => setDialog(null)}

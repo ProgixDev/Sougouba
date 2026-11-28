@@ -1,12 +1,14 @@
 import { router } from 'expo-router';
+import { useEffect, useMemo, useState } from 'react';
 import { View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { ShopSignupForm, type ShopSignupValues } from '@/components/business';
+import { ShopSignupForm, type ShopSignupFormProps, type ShopSignupValues } from '@/components/business';
 import { useT } from '@/lib/i18n/useT';
-import { BackHeader, Text } from '@/components/ui';
+import { BackHeader, Skeleton, Text } from '@/components/ui';
 import { vendorsApi } from '@/data/api';
-import type { PickedDocument } from '@/lib/validation/merchant';
+import type { ShopApplicationFile } from '@/data/api/vendors';
+import type { PickedDocument, ShopAddressInput } from '@/lib/validation/merchant';
 import { coordinatesFor } from '@/lib/postalGeo';
 import { routes } from '@/lib/routes';
 import { useSessionStore } from '@/store/useSessionStore';
@@ -28,6 +30,57 @@ import { useSessionStore } from '@/store/useSessionStore';
 export default function ShopSignupScreen() {
   const t = useT();
   const user = useSessionStore((s) => s.user);
+  /** Undefined while it is being read; null for an account that has never registered a shop. */
+  const [file, setFile] = useState<ShopApplicationFile | null | undefined>(undefined);
+
+  // The same screen corrects an application an administrator sent back: it
+  // asks where the file stands before drawing anything. None is a first
+  // registration; `changes_requested` opens the form with the answers it was
+  // sent with, under the administrator's message, and sends it back to the queue.
+  useEffect(() => {
+    let active = true;
+    vendorsApi
+      .getShopApplication()
+      .then((found) => active && setFile(found ?? null))
+      // Unreadable is treated as "none": the form opens blank, and the API
+      // still refuses a second shop if there was one after all.
+      .catch(() => active && setFile(null));
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const correcting = file?.status === 'changes_requested';
+  const correction = useMemo<ShopSignupFormProps['correction']>(() => {
+    if (!file || file.status !== 'changes_requested') return undefined;
+    return {
+      identity: {
+        name: file.name,
+        vendorType: file.vendorType,
+        specialtyId: file.specialtyId ?? '',
+        isHalalCertified: file.isHalalCertified,
+      },
+      address: {
+        street: file.street,
+        city: file.city as ShopAddressInput['city'],
+        postalCode: file.postalCode,
+        deliveryEtaMin: String(file.deliveryEtaMin),
+      },
+      documents: {
+        legalName: file.legalName ?? '',
+        neq: file.neq ?? '',
+        gstNumber: file.gstNumber ?? '',
+        qstNumber: file.qstNumber ?? '',
+        mapaqNumber: file.mapaqNumber ?? '',
+        // Stored as `YYYY-MM-DD`; the form is typed in as `JJ/MM/AAAA`.
+        mapaqExpiry: file.mapaqExpiresOn ? file.mapaqExpiresOn.slice(0, 10).split('-').reverse().join('/') : '',
+        contactName: file.contactName ?? '',
+        contactPhone: file.contactPhone ?? '',
+      },
+      payoutMethod: file.payoutMethod ?? 'stripe',
+      onFile: file.documents,
+    };
+  }, [file]);
 
   async function submit(values: ShopSignupValues) {
     if (!user) return;
@@ -45,6 +98,47 @@ export default function ShopSignupScreen() {
       upload('mapaq', documents.mapaqPermit),
       upload('bank', payout.payoutMethod === 'bank_document' ? payout.bankDocument : null),
     ]);
+
+    const registration = {
+      legalName: documents.legalName,
+      ...(documents.neq ? { neq: documents.neq } : {}),
+      gstNumber: documents.gstNumber,
+      qstNumber: documents.qstNumber,
+      contactName: documents.contactName,
+      contactPhone: documents.contactPhone,
+      mapaqNumber: documents.mapaqNumber,
+      mapaqExpiresOn: documents.mapaqExpiresOn,
+      payoutMethod: payout.payoutMethod,
+      ...(businessNumberDocumentPath ? { businessNumberDocumentPath } : {}),
+      ...(bankDocumentPath ? { bankDocumentPath } : {}),
+    };
+
+    if (correcting) {
+      // A paper that was not picked again is simply not named: the one on the
+      // file stays. The shop's type is not sent — a correction cannot change it.
+      await vendorsApi.resubmitShopApplication({
+        name: values.identity.name,
+        specialtyId: values.identity.specialtyId,
+        isHalalCertified: values.identity.isHalalCertified,
+        address: {
+          id: `addr_${user.id}_shop`,
+          label: values.identity.name,
+          street,
+          city,
+          postalCode,
+          ...coordinatesFor(postalCode, city),
+          isDefault: true,
+        },
+        deliveryEtaMin: Number(deliveryEtaMin),
+        registration: {
+          ...registration,
+          ...(idDocumentPath ? { idDocumentPath } : {}),
+          ...(mapaqDocumentPath ? { mapaqDocumentPath } : {}),
+        },
+      });
+      router.replace(routes.businessSignupConfirmed);
+      return;
+    }
 
     await vendorsApi.submitShopApplication({
       ownerId: user.id,
@@ -66,20 +160,10 @@ export default function ShopSignupScreen() {
       },
       deliveryEtaMin: Number(deliveryEtaMin),
       registration: {
-        legalName: documents.legalName,
-        ...(documents.neq ? { neq: documents.neq } : {}),
-        gstNumber: documents.gstNumber,
-        qstNumber: documents.qstNumber,
-        contactName: documents.contactName,
-        contactPhone: documents.contactPhone,
-        mapaqNumber: documents.mapaqNumber,
-        mapaqExpiresOn: documents.mapaqExpiresOn,
-        payoutMethod: payout.payoutMethod,
+        ...registration,
         // Required by the schema, so present — narrowed for the compiler.
         idDocumentPath: idDocumentPath!,
         mapaqDocumentPath: mapaqDocumentPath!,
-        ...(businessNumberDocumentPath ? { businessNumberDocumentPath } : {}),
-        ...(bankDocumentPath ? { bankDocumentPath } : {}),
       },
     });
     router.replace(routes.businessSignupConfirmed);
@@ -87,13 +171,35 @@ export default function ShopSignupScreen() {
 
   return (
     <SafeAreaView className="flex-1 bg-background" edges={['top', 'bottom']}>
-      <BackHeader title={t('business.signup.title')} />
-      <View className="px-5 pb-1">
-        <Text variant="caption" tone="muted" className="text-[13px] leading-[19px]">
-            {t('business.signup.privacyNote')}
-        </Text>
-      </View>
-      <ShopSignupForm onSubmit={submit} />
+      <BackHeader title={correcting ? t('business.gate.correctionTitle') : t('business.signup.title')} />
+      {file === undefined ? (
+        <View className="px-5 pt-4 gap-3">
+          <Skeleton height={58} radius={16} />
+          <Skeleton height={58} radius={16} />
+          <Skeleton height={58} radius={16} />
+        </View>
+      ) : (
+        <>
+          {correcting ? (
+            // What was asked, kept in view while it is being answered.
+            <View className="mx-5 mb-1 rounded-2xl bg-card p-4 gap-1">
+              <Text variant="label" tone="muted" className="text-[10px]">
+                {t('business.gate.correctionAsked')}
+              </Text>
+              <Text variant="caption" className="text-[13px] leading-[19px]">
+                {file?.statusReason?.trim() || t('business.gate.noReason')}
+              </Text>
+            </View>
+          ) : (
+            <View className="px-5 pb-1">
+              <Text variant="caption" tone="muted" className="text-[13px] leading-[19px]">
+                {t('business.signup.privacyNote')}
+              </Text>
+            </View>
+          )}
+          <ShopSignupForm correction={correction} onSubmit={submit} />
+        </>
+      )}
     </SafeAreaView>
   );
 }

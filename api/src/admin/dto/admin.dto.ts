@@ -118,7 +118,7 @@ export type ReportCourierIssueInput = z.infer<typeof reportCourierIssueSchema>;
 
 // ── approval queues ─────────────────────────────────────────────────────────
 
-const applicationStatusSchema = z.enum(['pending', 'approved', 'suspended', 'rejected']);
+const applicationStatusSchema = z.enum(['pending', 'changes_requested', 'approved', 'suspended', 'rejected']);
 
 export const reviewQuerySchema = paginationSchema.extend({
   status: applicationStatusSchema.optional(),

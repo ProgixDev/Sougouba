@@ -2,6 +2,7 @@
 export const status = {
   vendor: {
     pending: 'En attente',
+    changes_requested: 'Corrections demandées',
     approved: 'Approuvé',
     suspended: 'Suspendu',
     rejected: 'Refusé',

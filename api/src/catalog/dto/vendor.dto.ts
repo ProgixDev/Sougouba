@@ -52,86 +52,115 @@ export type VendorQuery = z.infer<typeof vendorQuerySchema>;
  * is about text inputs, not about JSON, so the rules are ported and the string
  * coercion is not: `deliveryEtaMin` is a number here.
  */
-export const applyVendorSchema = z
-  .object({
-    name: z.string().trim().min(2, 'Nom de la boutique requis'),
-    vendorType: vendorTypeSchema,
-    /** An entry of `GET /specialties` for this `vendorType` — no longer free text. */
-    specialtyId: z.string().uuid('Choisissez une spécialité'),
-    isHalalCertified: z.boolean(),
+const vendorApplicationObject = z.object({
+  name: z.string().trim().min(2, 'Nom de la boutique requis'),
+  vendorType: vendorTypeSchema,
+  /** An entry of `GET /specialties` for this `vendorType` — no longer free text. */
+  specialtyId: z.string().uuid('Choisissez une spécialité'),
+  isHalalCertified: z.boolean(),
 
-    street: z.string().trim().min(4, 'Adresse requise'),
-    city: citySchema,
-    postalCode: postalCodeSchema,
-    deliveryEtaMin: z
-      .number()
-      .int('Délai en minutes')
-      .min(10, 'Entre 10 et 180 minutes')
-      .max(180, 'Entre 10 et 180 minutes'),
+  street: z.string().trim().min(4, 'Adresse requise'),
+  city: citySchema,
+  postalCode: postalCodeSchema,
+  deliveryEtaMin: z
+    .number()
+    .int('Délai en minutes')
+    .min(10, 'Entre 10 et 180 minutes')
+    .max(180, 'Entre 10 et 180 minutes'),
 
-    legalName: z.string().trim().min(2, 'Nom légal de l’entreprise requis'),
-    // The registraire prints it as 10 digits; people paste it with spaces.
-    // Optional on its own: the client accepts the NEQ *or* a proof of
-    // registration, and the refinement below insists on one of the two.
-    neq: z
-      .string()
-      .trim()
-      .transform((v) => v.replace(/\s/g, ''))
-      .refine((v) => v === '' || /^\d{10}$/.test(v), 'NEQ à 10 chiffres')
-      .transform((v) => v || undefined)
-      .optional(),
-    // Revenu Québec prints them as `123456789 RT0001` and `1234567890 TQ0001`.
-    gstNumber: z
-      .string()
-      .trim()
-      .transform((v) => v.replace(/\s/g, '').toUpperCase())
-      .refine((v) => /^\d{9}RT\d{4}$/.test(v), 'Numéro de TPS au format 123456789 RT0001'),
-    qstNumber: z
-      .string()
-      .trim()
-      .transform((v) => v.replace(/\s/g, '').toUpperCase())
-      .refine((v) => /^\d{10}TQ\d{4}$/.test(v), 'Numéro de TVQ au format 1234567890 TQ0001'),
-    contactName: z.string().trim().min(2, 'Nom du responsable requis'),
-    contactPhone: z
-      .string()
-      .trim()
-      .min(10, 'Téléphone requis')
-      .regex(/^[\d\s()+.-]+$/, 'Numéro de téléphone invalide'),
-    // Every shop that sells food in Quebec holds one, grocery or restaurant.
-    mapaqNumber: z.string().trim().min(4, 'Numéro de permis MAPAQ requis'),
-    mapaqExpiresOn: z.iso.date('Date d’expiration du permis MAPAQ invalide'),
+  legalName: z.string().trim().min(2, 'Nom légal de l’entreprise requis'),
+  // The registraire prints it as 10 digits; people paste it with spaces.
+  // Optional on its own: the client accepts the NEQ *or* a proof of
+  // registration, and the refinement below insists on one of the two.
+  neq: z
+    .string()
+    .trim()
+    .transform((v) => v.replace(/\s/g, ''))
+    .refine((v) => v === '' || /^\d{10}$/.test(v), 'NEQ à 10 chiffres')
+    .transform((v) => v || undefined)
+    .optional(),
+  // Revenu Québec prints them as `123456789 RT0001` and `1234567890 TQ0001`.
+  gstNumber: z
+    .string()
+    .trim()
+    .transform((v) => v.replace(/\s/g, '').toUpperCase())
+    .refine((v) => /^\d{9}RT\d{4}$/.test(v), 'Numéro de TPS au format 123456789 RT0001'),
+  qstNumber: z
+    .string()
+    .trim()
+    .transform((v) => v.replace(/\s/g, '').toUpperCase())
+    .refine((v) => /^\d{10}TQ\d{4}$/.test(v), 'Numéro de TVQ au format 1234567890 TQ0001'),
+  contactName: z.string().trim().min(2, 'Nom du responsable requis'),
+  contactPhone: z
+    .string()
+    .trim()
+    .min(10, 'Téléphone requis')
+    .regex(/^[\d\s()+.-]+$/, 'Numéro de téléphone invalide'),
+  // Every shop that sells food in Quebec holds one, grocery or restaurant.
+  mapaqNumber: z.string().trim().min(4, 'Numéro de permis MAPAQ requis'),
+  mapaqExpiresOn: z.iso.date('Date d’expiration du permis MAPAQ invalide'),
 
-    idDocumentPath: z.string().min(1, 'Pièce d’identité du dirigeant requise'),
-    businessNumberDocumentPath: z.string().min(1).optional(),
-    mapaqDocumentPath: z.string().min(1, 'Copie du permis MAPAQ requise'),
+  idDocumentPath: z.string().min(1, 'Pièce d’identité du dirigeant requise'),
+  businessNumberDocumentPath: z.string().min(1).optional(),
+  mapaqDocumentPath: z.string().min(1, 'Copie du permis MAPAQ requise'),
 
-    payoutMethod: z.enum(['stripe', 'bank_document'], { message: 'Choisissez comment recevoir vos paiements' }),
-    bankDocumentPath: z.string().min(1).optional(),
+  payoutMethod: z.enum(['stripe', 'bank_document'], { message: 'Choisissez comment recevoir vos paiements' }),
+  bankDocumentPath: z.string().min(1).optional(),
+});
+
+export const applyVendorSchema = vendorApplicationObject.superRefine((values, ctx) => {
+  refinePostalCodeCity(values, ctx);
+  if (!values.neq && !values.businessNumberDocumentPath) {
+    ctx.addIssue({
+      code: 'custom',
+      path: ['neq'],
+      message: 'Indiquez votre NEQ ou joignez une preuve d’immatriculation',
+    });
+  }
+  // Compared as ISO strings, which sort as dates. An expired permit is a file
+  // an administrator would send straight back.
+  if (values.mapaqExpiresOn <= new Date().toISOString().slice(0, 10)) {
+    ctx.addIssue({ code: 'custom', path: ['mapaqExpiresOn'], message: 'Le permis MAPAQ est expiré' });
+  }
+  if (values.payoutMethod === 'bank_document' && !values.bankDocumentPath) {
+    ctx.addIssue({
+      code: 'custom',
+      path: ['bankDocumentPath'],
+      message: 'Joignez un document officiel de votre banque',
+    });
+  }
+});
+
+export type ApplyVendorInput = z.infer<typeof applyVendorSchema>;
+
+/**
+ * The same application, sent again by a merchant an administrator asked to
+ * correct it (`PUT /vendors/me/application`).
+ *
+ * Two differences from the first time, and both are about not asking twice:
+ *
+ * - **The shop's type is not sent.** Its opening sections were written from it
+ *   at registration; a grocery that is really a restaurant is a new file.
+ * - **No document is required.** One already on the file stays unless a new
+ *   one replaces it — the merchant was asked to fix one thing. What the file
+ *   must carry in the end (ID, MAPAQ permit, NEQ or its proof, the bank letter
+ *   when that is how they are paid) is checked by `vendor_reapply`, on the
+ *   file as it will stand rather than on what this request happens to hold.
+ */
+export const reapplyVendorSchema = vendorApplicationObject
+  .omit({ vendorType: true })
+  .extend({
+    idDocumentPath: z.string().min(1).optional(),
+    mapaqDocumentPath: z.string().min(1).optional(),
   })
   .superRefine((values, ctx) => {
     refinePostalCodeCity(values, ctx);
-    if (!values.neq && !values.businessNumberDocumentPath) {
-      ctx.addIssue({
-        code: 'custom',
-        path: ['neq'],
-        message: 'Indiquez votre NEQ ou joignez une preuve d’immatriculation',
-      });
-    }
-    // Compared as ISO strings, which sort as dates. An expired permit is a file
-    // an administrator would send straight back.
     if (values.mapaqExpiresOn <= new Date().toISOString().slice(0, 10)) {
       ctx.addIssue({ code: 'custom', path: ['mapaqExpiresOn'], message: 'Le permis MAPAQ est expiré' });
     }
-    if (values.payoutMethod === 'bank_document' && !values.bankDocumentPath) {
-      ctx.addIssue({
-        code: 'custom',
-        path: ['bankDocumentPath'],
-        message: 'Joignez un document officiel de votre banque',
-      });
-    }
   });
 
-export type ApplyVendorInput = z.infer<typeof applyVendorSchema>;
+export type ReapplyVendorInput = z.infer<typeof reapplyVendorSchema>;
 
 /**
  * A request for somewhere to put one registration document.

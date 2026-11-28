@@ -1,7 +1,7 @@
 'use client';
 import { useEffect, useState } from 'react';
 import { useParams } from 'next/navigation';
-import { CheckCircle2, XCircle, Ban, Phone, Car, ShieldCheck, MapPin, ExternalLink } from 'lucide-react';
+import { CheckCircle2, XCircle, Ban, Phone, Car, ShieldCheck, MapPin, ExternalLink, PencilLine } from 'lucide-react';
 import { Breadcrumbs } from '@/components/layout/Breadcrumbs';
 import { Card } from '@/components/ui/Card';
 import { Text } from '@/components/ui/Text';
@@ -11,7 +11,7 @@ import { StatusBadge } from '@/components/data/StatusBadge';
 import { Skeleton } from '@/components/data/Skeleton';
 import { ConfirmDialog } from '@/components/ConfirmDialog';
 import { useToast } from '@/components/Toast';
-import { getCourier, approveCourier, rejectCourier, suspendCourier } from '@/lib/api/couriers';
+import { getCourier, approveCourier, rejectCourier, requestCourierChanges, suspendCourier } from '@/lib/api/couriers';
 import { courierStatusMeta, VEHICLE_LABELS } from '@/lib/statusMeta';
 import { formatDate } from '@/lib/format';
 import { t, lazy, useLocale } from '@/lib/i18n';
@@ -25,7 +25,7 @@ export default function CourierDetailPage() {
   const toast = useToast();
 
   const [courier, setCourier] = useState<AdminCourierDetail | null | undefined>(undefined);
-  const [dialog, setDialog] = useState<'reject' | 'suspend' | null>(null);
+  const [dialog, setDialog] = useState<'changes' | 'reject' | 'suspend' | null>(null);
   const [busy, setBusy] = useState(false);
 
   async function load() {
@@ -73,13 +73,29 @@ export default function CourierDetailPage() {
     load();
   }
 
-  /** Reject and suspend are distinct calls — see the merchant page for why. */
+  /**
+   * Three decisions that need a reason, three distinct calls — see the
+   * merchant page for why reject and suspend are not one. Asking for
+   * corrections is the third: the file goes back to the courier, open.
+   */
   async function handleDecision(reason?: string) {
-    const rejecting = dialog === 'reject';
+    const decision = dialog;
     setBusy(true);
     try {
-      await (rejecting ? rejectCourier(courier!.id, reason ?? '') : suspendCourier(courier!.id, reason ?? ''));
-      toast('info', t(rejecting ? 'couriers.detail.toasts.rejected' : 'couriers.detail.toasts.suspended', { name: courier!.fullName }));
+      if (decision === 'changes') await requestCourierChanges(courier!.id, reason ?? '');
+      else if (decision === 'reject') await rejectCourier(courier!.id, reason ?? '');
+      else await suspendCourier(courier!.id, reason ?? '');
+      toast(
+        'info',
+        t(
+          decision === 'changes'
+            ? 'couriers.detail.toasts.changesRequested'
+            : decision === 'reject'
+              ? 'couriers.detail.toasts.rejected'
+              : 'couriers.detail.toasts.suspended',
+          { name: courier!.fullName }
+        )
+      );
     } catch (error) {
       toast('error', error instanceof Error ? error.message : t('couriers.detail.toasts.failed'));
     }
@@ -112,7 +128,14 @@ export default function CourierDetailPage() {
               <CheckCircle2 size={16} /> {t('couriers.detail.actions.approve')}
             </Button>
           )}
+          {/* The answer for a file that is fixable: a blurred photo, a mistyped number. */}
           {courier.status === 'pending' && (
+            <Button variant="outline" onClick={() => setDialog('changes')} disabled={busy}>
+              <PencilLine size={16} /> {t('couriers.detail.actions.requestChanges')}
+            </Button>
+          )}
+          {/* Also while it waits on the courier: a correction that never comes still has to be closed. */}
+          {(courier.status === 'pending' || courier.status === 'changes_requested') && (
             <Button variant="destructive" onClick={() => setDialog('reject')} disabled={busy}>
               <XCircle size={16} /> {t('couriers.detail.actions.reject')}
             </Button>
@@ -126,7 +149,19 @@ export default function CourierDetailPage() {
         )}
       </div>
 
-      {courier.statusReason && (
+      {/* The same words mean three things: what is asked of the courier, what
+          had been asked of a file that has since come back, or why a file was
+          closed. Only the last is the red of a decision against someone. */}
+      {courier.statusReason && (courier.status === 'changes_requested' || courier.status === 'pending') ? (
+        <Card elevated={false} className="border-mustard-500/40 bg-mustard-50 p-4 dark:bg-mustard-950">
+          <Text variant="label">
+            {t(courier.status === 'pending' ? 'couriers.detail.resubmitted' : 'couriers.detail.changesRequested')}
+          </Text>
+          <Text variant="body" className="mt-1">
+            {courier.statusReason}
+          </Text>
+        </Card>
+      ) : courier.statusReason && (
         <Card elevated={false} className="border-destructive/30 bg-destructive/5 p-4">
           <Text variant="label" tone="destructive">
             {t('couriers.detail.statusReason')}
@@ -219,16 +254,30 @@ export default function CourierDetailPage() {
 
       <ConfirmDialog
         open={dialog !== null}
-        title={dialog === 'reject' ? t('couriers.detail.dialog.rejectTitle') : t('couriers.detail.dialog.suspendTitle')}
-        description={
-          dialog === 'reject'
-            ? t('couriers.detail.dialog.rejectDescription')
-            : t('couriers.detail.dialog.suspendDescription')
+        title={
+          dialog === 'changes'
+            ? t('couriers.detail.dialog.changesTitle')
+            : dialog === 'reject'
+              ? t('couriers.detail.dialog.rejectTitle')
+              : t('couriers.detail.dialog.suspendTitle')
         }
-        confirmLabel={dialog === 'reject' ? t('couriers.detail.actions.reject') : t('couriers.detail.actions.suspend')}
-        tone="destructive"
+        description={
+          dialog === 'changes'
+            ? t('couriers.detail.dialog.changesDescription')
+            : dialog === 'reject'
+              ? t('couriers.detail.dialog.rejectDescription')
+              : t('couriers.detail.dialog.suspendDescription')
+        }
+        confirmLabel={
+          dialog === 'changes'
+            ? t('couriers.detail.actions.requestChanges')
+            : dialog === 'reject'
+              ? t('couriers.detail.actions.reject')
+              : t('couriers.detail.actions.suspend')
+        }
+        tone={dialog === 'changes' ? 'primary' : 'destructive'}
         requireReason
-        reasonLabel={t('common.confirm.reason')}
+        reasonLabel={dialog === 'changes' ? t('couriers.detail.dialog.changesReason') : t('common.confirm.reason')}
         busy={busy}
         onConfirm={handleDecision}
         onCancel={() => setDialog(null)}

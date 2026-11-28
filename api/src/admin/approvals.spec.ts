@@ -47,10 +47,38 @@ describe('assertDecision', () => {
 
   it('has no path back to pending from anywhere', () => {
     // A decided file does not return to the queue; that would lose who decided
-    // it and why.
-    for (const from of ['approved', 'suspended', 'rejected'] as const) {
+    // it and why. A file sent back for corrections does return — but its
+    // applicant sends it, never an administrator.
+    for (const from of ['approved', 'suspended', 'rejected', 'changes_requested'] as const) {
       expect(ALLOWED_TRANSITIONS[from]).not.toContain('pending');
     }
+  });
+});
+
+describe('a file sent back for corrections', () => {
+  it('can only be asked of a file in the queue', () => {
+    expect(() => assertDecision('pending', 'changes_requested')).not.toThrow();
+    // A shop that trades is suspended, a refused file is closed: neither is
+    // "please fix this and send it again".
+    for (const from of ['approved', 'suspended', 'rejected'] as const) {
+      expect(() => assertDecision(from, 'changes_requested')).toThrow(BadRequestException);
+    }
+  });
+
+  it('can still be closed either way while it waits on its applicant', () => {
+    // Approved if the answer came by another road, refused if it never comes.
+    expect(() => assertDecision('changes_requested', 'approved')).not.toThrow();
+    expect(() => assertDecision('changes_requested', 'rejected')).not.toThrow();
+  });
+
+  it('cannot be asked twice, nor suspended', () => {
+    expect(() => assertDecision('changes_requested', 'changes_requested')).toThrow(BadRequestException);
+    expect(() => assertDecision('changes_requested', 'suspended')).toThrow(BadRequestException);
+  });
+
+  it('is the same for a shop', () => {
+    expect(() => assertDecision('pending', 'changes_requested', VENDOR_TRANSITIONS)).not.toThrow();
+    expect(() => assertDecision('subscription_hold', 'changes_requested', VENDOR_TRANSITIONS)).toThrow(BadRequestException);
   });
 });
 

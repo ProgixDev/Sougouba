@@ -47,6 +47,15 @@ export async function rejectVendor(id: ID, reason: string): Promise<void> {
   await apiPost(`/admin/vendors/${id}/reject`, { reason });
 }
 
+/**
+ * Neither a yes nor a no: the application goes back to the merchant with
+ * `reason` — what has to be fixed — and returns to the queue once they have
+ * corrected it in the app. Only for a file that is waiting.
+ */
+export async function requestVendorChanges(id: ID, reason: string): Promise<void> {
+  await apiPost(`/admin/vendors/${id}/request-changes`, { reason });
+}
+
 /** Reversible: a suspended shop can be approved again once the cause is resolved. */
 export async function suspendVendor(id: ID, reason: string): Promise<void> {
   await apiPost(`/admin/vendors/${id}/suspend`, { reason });

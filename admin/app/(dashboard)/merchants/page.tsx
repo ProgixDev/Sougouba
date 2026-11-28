@@ -19,6 +19,8 @@ import type { AdminVendorListItem, AdminVendorStatus } from '@/lib/types';
 
 const TABS: { key: AdminVendorStatus; label: string }[] = lazy(() => ([
   { key: 'pending', label: translate('merchants.list.statuses.pending') },
+  // Sent back to the merchant with something to fix: out of the queue until they resend it.
+  { key: 'changes_requested', label: translate('merchants.list.statuses.changes_requested') },
   { key: 'approved', label: translate('merchants.list.statuses.approved') },
   // Approved, but offline until the subscription is paid — beside the shops it will rejoin.
   { key: 'subscription_hold', label: translate('merchants.list.statuses.subscription_hold') },
@@ -152,6 +154,7 @@ export default function MerchantsPage() {
                 { label: translate('merchants.list.statuses.approved'), value: insights.byStatus.approved ?? 0 },
                 { label: translate('merchants.list.statuses.subscription_hold'), value: insights.byStatus.subscription_hold ?? 0 },
                 { label: translate('merchants.list.statuses.pending'), value: insights.byStatus.pending ?? 0 },
+                { label: translate('merchants.list.statuses.changes_requested'), value: insights.byStatus.changes_requested ?? 0 },
                 { label: translate('merchants.list.statuses.suspended'), value: insights.byStatus.suspended ?? 0 },
                 { label: translate('merchants.list.statuses.rejected'), value: insights.byStatus.rejected ?? 0 },
               ]}

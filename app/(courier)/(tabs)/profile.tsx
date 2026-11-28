@@ -71,7 +71,7 @@ export default function CourierProfileScreen() {
   const setPreference = useThemeStore((s) => s.setPreference);
   const isDark = preference === 'dark';
 
-  const { courier, loading, missing, pending, reload } = useCourierProfile();
+  const { courier, loading, gate, reload } = useCourierProfile();
   // Summed by the database over the whole history.
   const { allTimeRuns, allTimeKm, allTimeCad } = useCourierEarnings(courier?.id);
   const allTime = { runCount: allTimeRuns, distanceKm: allTimeKm, earningsCad: allTimeCad };
@@ -86,8 +86,8 @@ export default function CourierProfileScreen() {
   );
 
   if (loading) return null;
-  if (missing || pending) {
-    return <CourierGate state={missing ? 'missing' : 'pending'} />;
+  if (gate) {
+    return <CourierGate state={gate} reason={courier?.statusReason} />;
   }
   if (!courier) return null;
 

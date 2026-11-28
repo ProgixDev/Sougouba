@@ -80,6 +80,7 @@ export function MerchantSidebar({
 /** A shop that is not taking orders says so on every page, not only on its settings. */
 const STATUS: Partial<Record<MerchantSession['vendorStatus'], { label: string; tone: 'warning' | 'destructive' }>> = lazy(() => ({
   pending: { label: t('nav.merchant.statusPending'), tone: 'warning' },
+  changes_requested: { label: t('nav.merchant.statusChangesRequested'), tone: 'warning' },
   suspended: { label: t('nav.merchant.statusSuspended'), tone: 'destructive' },
   rejected: { label: t('nav.merchant.statusRejected'), tone: 'destructive' },
   subscription_hold: { label: t('nav.merchant.statusSubscriptionHold'), tone: 'destructive' },

@@ -6,6 +6,7 @@ export const couriers = {
     /** The tabs above the table. */
     statuses: {
       pending: 'En attente',
+      changes_requested: 'Corrections demandées',
       approved: 'Approuvés',
       suspended: 'Suspendus',
       rejected: 'Refusés',
@@ -48,16 +49,20 @@ export const couriers = {
     notFound: 'Livreur introuvable',
     actions: {
       approve: 'Approuver',
+      requestChanges: 'Demander des corrections',
       reject: 'Refuser',
       suspend: 'Suspendre',
     },
     toasts: {
       approved: '{name} a été approuvé.',
+      changesRequested: 'Le dossier de {name} lui a été renvoyé pour correction.',
       rejected: '{name} a été refusé.',
       suspended: '{name} a été suspendu.',
       failed: 'Décision impossible.',
     },
     statusReason: 'Motif du refus / de la suspension',
+    changesRequested: 'Corrections demandées — en attente du livreur',
+    resubmitted: 'Dossier corrigé et renvoyé — ce qui avait été demandé',
     file: {
       title: 'Dossier du livreur',
       phone: 'Téléphone',
@@ -85,7 +90,12 @@ export const couriers = {
     },
     dialog: {
       rejectTitle: 'Refuser ce livreur ?',
-      rejectDescription: 'Le livreur ne pourra pas accepter de courses. Précisez le motif — il aide le livreur à corriger son dossier.',
+      rejectDescription:
+        'Un refus est définitif : le livreur lira votre motif, mais ne pourra ni corriger ni renvoyer son dossier. Pour une erreur réparable, choisissez plutôt « Demander des corrections ».',
+      changesTitle: 'Demander des corrections ?',
+      changesDescription:
+        'Le dossier est renvoyé au livreur, qui lit votre message dans l’application, corrige et le renvoie. Dites précisément ce qui est à refaire.',
+      changesReason: 'Ce qui est à corriger',
       suspendTitle: 'Suspendre ce livreur ?',
       suspendDescription: 'Le livreur sera retiré immédiatement de la plateforme. Précisez le motif de la suspension.',
     },

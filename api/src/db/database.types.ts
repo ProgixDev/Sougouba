@@ -2725,6 +2725,27 @@ export type Database = {
         Args: { p_courier_id: string; p_since: string }
         Returns: Json
       }
+      courier_reapply: {
+        Args: {
+          p_base_lat: number
+          p_base_lng: number
+          p_city: string
+          p_full_name: string
+          p_id_document_path?: string
+          p_insurance_document_path?: string
+          p_insurance_expiry?: string
+          p_insurer_name?: string
+          p_licence_document_path?: string
+          p_licence_number: string
+          p_phone: string
+          p_plate: string
+          p_policy_number?: string
+          p_postal_code: string
+          p_user_id: string
+          p_vehicle: string
+        }
+        Returns: Json
+      }
       courier_record_location: {
         Args: {
           p_courier_id: string
@@ -3145,6 +3166,35 @@ export type Database = {
         }
         Returns: Json
       }
+      vendor_reapply: {
+        Args: {
+          p_bank_document_path?: string
+          p_business_number_document_path?: string
+          p_city: string
+          p_contact_name: string
+          p_contact_phone: string
+          p_delivery_eta_min: number
+          p_gst_number: string
+          p_id_document_path?: string
+          p_is_halal_certified: boolean
+          p_lat: number
+          p_legal_name: string
+          p_lng: number
+          p_mapaq_document_path?: string
+          p_mapaq_expires_on: string
+          p_mapaq_number: string
+          p_name: string
+          p_neq: string
+          p_owner_id: string
+          p_payout_method: string
+          p_postal_code: string
+          p_qst_number: string
+          p_specialty_fr: string
+          p_specialty_id: string
+          p_street: string
+        }
+        Returns: Json
+      }
       vendor_set_categories: {
         Args: { p_category_ids: string[]; p_vendor_id: string }
         Returns: undefined
@@ -3183,7 +3233,12 @@ export type Database = {
         | "order_incomplete"
         | "other"
       courier_issue_status: "open" | "resolved"
-      courier_status: "pending" | "approved" | "suspended" | "rejected"
+      courier_status:
+        | "pending"
+        | "approved"
+        | "suspended"
+        | "rejected"
+        | "changes_requested"
       dispatch_offer_outcome: "accepted" | "declined" | "expired"
       dispute_reason:
         | "missing_items"
@@ -3218,6 +3273,7 @@ export type Database = {
         | "suspended"
         | "rejected"
         | "subscription_hold"
+        | "changes_requested"
       vendor_type: "grocery" | "restaurant"
     }
     CompositeTypes: {
@@ -3372,7 +3428,13 @@ export const Constants = {
         "other",
       ],
       courier_issue_status: ["open", "resolved"],
-      courier_status: ["pending", "approved", "suspended", "rejected"],
+      courier_status: [
+        "pending",
+        "approved",
+        "suspended",
+        "rejected",
+        "changes_requested",
+      ],
       dispatch_offer_outcome: ["accepted", "declined", "expired"],
       dispute_reason: [
         "missing_items",
@@ -3410,6 +3472,7 @@ export const Constants = {
         "suspended",
         "rejected",
         "subscription_hold",
+        "changes_requested",
       ],
       vendor_type: ["grocery", "restaurant"],
     },

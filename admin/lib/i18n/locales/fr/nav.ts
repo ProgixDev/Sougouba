@@ -36,6 +36,7 @@ export const nav = {
     caption: 'Commerçant',
     myShop: 'Ma boutique',
     statusPending: 'En cours de vérification',
+    statusChangesRequested: 'Dossier à corriger',
     statusSuspended: 'Boutique suspendue',
     statusRejected: 'Demande non retenue',
     statusSubscriptionHold: 'Hors ligne : abonnement à régler',

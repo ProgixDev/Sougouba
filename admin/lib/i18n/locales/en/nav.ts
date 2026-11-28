@@ -38,6 +38,7 @@ export const nav: Shape<typeof fr> = {
     caption: 'Merchant',
     myShop: 'My shop',
     statusPending: 'Being verified',
+    statusChangesRequested: 'Application to correct',
     statusSuspended: 'Shop suspended',
     statusRejected: 'Application not accepted',
     statusSubscriptionHold: 'Offline: subscription to pay',

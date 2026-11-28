@@ -24,7 +24,12 @@ import { SubscriptionEnforcementService } from '../billing/subscription-enforcem
 import { subscriptionStanding } from '../billing/subscription-standing.js';
 import { NotifyService } from '../notifications/notify.service.js';
 
-export type ApplicationStatus = 'pending' | 'approved' | 'suspended' | 'rejected';
+/**
+ * Where a file stands. `changes_requested` is the one an administrator puts a
+ * file in *without* closing it: it has been read, something has to be fixed,
+ * and the next move is the applicant's — who sends it back to `pending`.
+ */
+export type ApplicationStatus = 'pending' | 'changes_requested' | 'approved' | 'suspended' | 'rejected';
 
 /**
  * A shop has one status more than an application does: approved, but offline
@@ -42,8 +47,18 @@ export type ReviewDecision = Exclude<ApplicationStatus, 'pending'>;
 
 /** Which audited action each destination is. Keyed so a new status cannot be added without naming its verb. */
 export const AUDIT_ACTION_FOR: Record<'vendor' | 'courier', Record<ReviewDecision, AdminAction>> = {
-  vendor: { approved: 'vendor.approve', rejected: 'vendor.reject', suspended: 'vendor.suspend' },
-  courier: { approved: 'courier.approve', rejected: 'courier.reject', suspended: 'courier.suspend' },
+  vendor: {
+    approved: 'vendor.approve',
+    rejected: 'vendor.reject',
+    suspended: 'vendor.suspend',
+    changes_requested: 'vendor.request_changes',
+  },
+  courier: {
+    approved: 'courier.approve',
+    rejected: 'courier.reject',
+    suspended: 'courier.suspend',
+    changes_requested: 'courier.request_changes',
+  },
 };
 
 /**
@@ -61,9 +76,17 @@ export const AUDIT_ACTION_FOR: Record<'vendor' | 'courier', Record<ReviewDecisio
  * - **Approving twice is refused**, not silently accepted — a second approval
  *   would overwrite the reviewer and timestamp of the first, which is the audit
  *   trail.
+ * - **Corrections can only be asked of a file in the queue.** That is what
+ *   keeps refusal for the cases that deserve it: a blurred photo or a mistyped
+ *   number used to cost the applicant their account, because refusal is final
+ *   and an account holds one file. While a file waits on its applicant an
+ *   administrator can still close it either way — approve it if the answer
+ *   came by another road, refuse it if it never comes. Nobody *returns* a file
+ *   to `pending` from here: the applicant does, by sending it back.
  */
 export const ALLOWED_TRANSITIONS: Record<ApplicationStatus, ApplicationStatus[]> = {
-  pending: ['approved', 'rejected'],
+  pending: ['approved', 'changes_requested', 'rejected'],
+  changes_requested: ['approved', 'rejected'],
   approved: ['suspended'],
   // Reinstating a suspension is the one reversal that makes sense: the shop
   // traded before, and whatever caused the suspension can be resolved.
@@ -403,6 +426,8 @@ export class ApprovalsService {
     );
 
     this.logger.log(`Admin ${adminId} moved vendor ${vendorId} ("${vendor.name}") from ${vendor.status} to ${to}`);
+    if (to === 'changes_requested') await this.notify.applicationNeedsChanges('vendor', vendorId);
+    if (to === 'rejected') await this.notify.applicationRefused('vendor', vendorId);
     if (to !== 'approved') return camelize(updated);
 
     // Approved is not yet live when the subscription is required: the shop is
@@ -652,6 +677,8 @@ export class ApprovalsService {
 
     this.logger.log(`Admin ${adminId} moved courier ${courierId} ("${courier.fullName}") from ${courier.status} to ${to}`);
     if (to === 'approved') await this.notify.applicationApproved('courier', courierId);
+    if (to === 'changes_requested') await this.notify.applicationNeedsChanges('courier', courierId);
+    if (to === 'rejected') await this.notify.applicationRefused('courier', courierId);
     return camelize(updated);
   }
 

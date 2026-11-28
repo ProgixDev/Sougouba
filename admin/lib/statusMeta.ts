@@ -14,6 +14,10 @@ export function vendorStatusMeta(status: AdminVendorStatus): { label: string; to
   switch (status) {
     case 'pending':
       return { label: t('status.vendor.pending'), tone: 'warning' };
+    // Read, and sent back to the applicant with something to fix. Not in the
+    // queue: the next move is theirs, so not the colour of work waiting here.
+    case 'changes_requested':
+      return { label: t('status.vendor.changes_requested'), tone: 'secondary' };
     case 'approved':
       return { label: t('status.vendor.approved'), tone: 'success' };
     case 'suspended':

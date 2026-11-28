@@ -33,7 +33,7 @@ import { dynamicRoutes } from '@/lib/routes';
 export default function CourierHistoryScreen() {
   const t = useT();
   const tabBarInset = useTabBarInset();
-  const { courier, loading: profileLoading, missing, pending, reload } = useCourierProfile();
+  const { courier, loading: profileLoading, gate, reload } = useCourierProfile();
   // The totals over the whole history come from the database.
   const totals = useCourierEarnings(courier?.id);
   // Delivered runs, newest first, a page at a time as the courier scrolls back.
@@ -69,8 +69,8 @@ export default function CourierHistoryScreen() {
   const allTime = { runCount: totals.allTimeRuns, distanceKm: totals.allTimeKm, earningsCad: totals.allTimeCad };
 
   if (profileLoading) return null;
-  if (missing || pending) {
-    return <CourierGate state={missing ? 'missing' : 'pending'} />;
+  if (gate) {
+    return <CourierGate state={gate} reason={courier?.statusReason} />;
   }
 
   return (

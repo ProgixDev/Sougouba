@@ -17,7 +17,7 @@ export { MerchantPayoutCard } from './MerchantPayoutCard';
 export { PayoutSummary } from './PayoutSummary';
 export { PendingApproval } from './PendingApproval';
 export { ShopSignupForm } from './ShopSignupForm';
-export type { ShopSignupValues } from './ShopSignupForm';
+export type { ShopSignupFormProps, ShopSignupValues } from './ShopSignupForm';
 export { ProductForm } from './ProductForm';
 export { StatColumns } from './StatColumns';
 export { SubscriptionHoldBanner } from './SubscriptionHoldBanner';

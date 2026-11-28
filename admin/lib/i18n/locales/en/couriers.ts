@@ -7,6 +7,7 @@ export const couriers: Shape<typeof fr> = {
     description: 'Approval queue, directory and fleet activity.',
     statuses: {
       pending: 'Pending',
+      changes_requested: 'Corrections requested',
       approved: 'Approved',
       suspended: 'Suspended',
       rejected: 'Rejected',
@@ -49,16 +50,20 @@ export const couriers: Shape<typeof fr> = {
     notFound: 'Courier not found',
     actions: {
       approve: 'Approve',
+      requestChanges: 'Request corrections',
       reject: 'Reject',
       suspend: 'Suspend',
     },
     toasts: {
       approved: '{name} has been approved.',
+      changesRequested: 'The file was sent back to {name} for correction.',
       rejected: '{name} has been rejected.',
       suspended: '{name} has been suspended.',
       failed: 'The decision could not be recorded.',
     },
     statusReason: 'Reason for the rejection / suspension',
+    changesRequested: 'Corrections requested — waiting for the courier',
+    resubmitted: 'File corrected and sent back — what had been asked',
     file: {
       title: 'Courier file',
       phone: 'Phone',
@@ -86,7 +91,12 @@ export const couriers: Shape<typeof fr> = {
     },
     dialog: {
       rejectTitle: 'Reject this courier?',
-      rejectDescription: 'The courier will not be able to accept deliveries. Give the reason — it helps the courier correct their application.',
+      rejectDescription:
+        'A rejection is final: the courier will read your reason, but cannot correct or resend the file. For a mistake that can be fixed, choose "Request corrections" instead.',
+      changesTitle: 'Request corrections?',
+      changesDescription:
+        'The file goes back to the courier, who reads your message in the app, fixes it and sends it again. Say exactly what has to be redone.',
+      changesReason: 'What has to be corrected',
       suspendTitle: 'Suspend this courier?',
       suspendDescription: 'The courier will be removed from the platform immediately. Give the reason for the suspension.',
     },

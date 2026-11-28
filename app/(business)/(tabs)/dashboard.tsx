@@ -39,7 +39,7 @@ export default function BusinessDashboardScreen() {
   const t = useT();
   const tabBarInset = useTabBarInset();
   const colors = useThemeColors();
-  const { vendor, loading: vendorLoading, missing, pending, onHold, accepted } = useOwnerVendor();
+  const { vendor, loading: vendorLoading, gate, onHold, accepted } = useOwnerVendor();
   const plan = usePlatformPlan();
   const { steps: setupSteps, reload: reloadSetup } = useShopSetup(vendor, accepted);
 
@@ -131,8 +131,8 @@ export default function BusinessDashboardScreen() {
 
   // A shop that is filed but not cleared is as unusable as no shop at all,
   // and for the merchant it is a different sentence — see `PendingApproval`.
-  if (missing || pending) {
-    return <PendingApproval state={missing ? 'missing' : 'pending'} />;
+  if (gate) {
+    return <PendingApproval state={gate} />;
   }
 
   return (

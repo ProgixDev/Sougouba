@@ -58,7 +58,9 @@ export default function BusinessProfileScreen() {
   const user = useSessionStore((s) => s.user);
   const { confirmSignOut } = useSignOut();
   const { confirmDeleteAccount, sheet: deleteAccountSheet } = useDeleteAccount();
-  const { vendor, loading, missing, approved, accepted, reload: reloadVendor } = useOwnerVendor();
+  const { vendor, loading, missing, approved, accepted, gate, reload: reloadVendor } = useOwnerVendor();
+  /** Where a shop that is not live stands — the state the card below names. */
+  const notLive = gate ?? (vendor?.status === 'suspended' ? 'suspended' : 'pending');
   const plan = usePlatformPlan();
   // `accepted`: a shop offline for its subscription keeps this screen, which is where it pays.
   const billing = useMerchantSubscription(accepted);
@@ -171,17 +173,18 @@ export default function BusinessProfileScreen() {
                 <Clock3 size={24} color={colors.mutedForeground} strokeWidth={1.75} />
               )}
             </View>
+            {/* It said "demande en attente" for every shop that was not live —
+                a suspended one and a refused one included. Each is named now;
+                what the administrator wrote is on the other tabs. */}
             <Text variant="caption" weight="bold">
-              {missing ? t('business.shopProfile.noShopTitle') : t('business.shopProfile.pendingTitle')}
+              {t(NOT_LIVE[notLive].title)}
             </Text>
             <Text variant="caption" tone="muted" className="text-center">
-              {missing
-                ? t('business.shopProfile.noShopBody')
-                : t('business.shopProfile.pendingBody')}
+              {t(NOT_LIVE[notLive].body)}
             </Text>
-            {missing ? (
+            {notLive === 'missing' || notLive === 'changes' ? (
               <Button
-                label={t('business.shopProfile.registerShop')}
+                label={t(notLive === 'changes' ? 'business.gate.changesCta' : 'business.shopProfile.registerShop')}
                 variant="outline"
                 size="sm"
                 onPress={() => router.push(routes.businessSignup)}
@@ -385,6 +388,14 @@ export default function BusinessProfileScreen() {
     </View>
   );
 }
+
+const NOT_LIVE = {
+  missing: { title: 'business.shopProfile.noShopTitle', body: 'business.shopProfile.noShopBody' },
+  pending: { title: 'business.shopProfile.pendingTitle', body: 'business.shopProfile.pendingBody' },
+  changes: { title: 'business.gate.changesTitle', body: 'business.gate.changesBody' },
+  rejected: { title: 'business.gate.rejectedTitle', body: 'business.gate.rejectedBody' },
+  suspended: { title: 'business.gate.suspendedTitle', body: 'business.gate.suspendedBody' },
+} as const;
 
 function MenuRow({
   icon: Icon,

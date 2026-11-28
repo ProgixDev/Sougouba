@@ -129,27 +129,70 @@ export async function uploadApplicationDocument(kind: CourierDocumentKind, docum
  * client-supplied delivery fee.
  */
 export async function submitApplication(input: CourierApplication): Promise<Courier> {
-  return toCourier(await api<Courier>('/couriers/apply', {
-    method: 'POST',
-    body: {
-      fullName: input.fullName,
-      phone: input.phone,
-      vehicle: input.vehicle,
-      plate: input.plate,
-      licenceNumber: input.licenceNumber,
-      city: input.city,
-      postalCode: input.postalCode,
-      photoUrl: input.photoUrl,
-      ...(input.insurance
-        ? {
-            insurerName: input.insurance.insurerName,
-            insurancePolicy: input.insurance.policyNumber,
-            insuranceExpiry: input.insurance.expiry,
-          }
-        : {}),
-      ...input.documents,
-    },
-  }));
+  return toCourier(await api<Courier>('/couriers/apply', { method: 'POST', body: applicationBody(input) }));
+}
+
+/** The application as the API reads it — the same body the first time and for a correction. */
+function applicationBody(input: CourierApplication) {
+  return {
+    fullName: input.fullName,
+    phone: input.phone,
+    vehicle: input.vehicle,
+    plate: input.plate,
+    licenceNumber: input.licenceNumber,
+    city: input.city,
+    postalCode: input.postalCode,
+    photoUrl: input.photoUrl,
+    ...(input.insurance
+      ? {
+          insurerName: input.insurance.insurerName,
+          insurancePolicy: input.insurance.policyNumber,
+          insuranceExpiry: input.insurance.expiry,
+        }
+      : {}),
+    ...input.documents,
+  };
+}
+
+/**
+ * The file as it was sent, where it stands, and what an administrator said.
+ *
+ * What the registration screen reads to tell a first application from a
+ * correction, and what it fills the form back in with. `documents` says which
+ * papers are already on the file — never where — so a courier asked for a
+ * sharper licence photo is not made to send their ID again.
+ */
+export interface CourierApplicationFile {
+  status: CourierStatus;
+  statusReason: string | null;
+  fullName: string;
+  phone: string;
+  city: string;
+  postalCode: string | null;
+  vehicle: VehicleType;
+  plate: string | null;
+  licenceNumber: string | null;
+  insurance: CourierInsurance | null;
+  documents: { id: boolean; licence: boolean; insurance: boolean };
+}
+
+/** Undefined for an account that has never applied. */
+export async function getApplication(): Promise<CourierApplicationFile | undefined> {
+  try {
+    return await api<CourierApplicationFile>('/couriers/me/application');
+  } catch (error) {
+    if (error instanceof ApiError && error.status === 404) return undefined;
+    throw error;
+  }
+}
+
+/**
+ * Sends back a file an administrator asked to have corrected. The whole
+ * application again; a document left out is the one already on the file. It
+ * returns to the queue — the API refuses this for a file in any other state.
+ */
+export async function resubmitApplication(input: CourierApplication): Promise<Courier> {
+  return toCourier(await api<Courier>('/couriers/me/application', { method: 'PUT', body: applicationBody(input) }));
 }
 
 

@@ -254,6 +254,26 @@ export const business = {
     body: 'Les clients ne la voient pas et vous ne recevez pas de nouvelles commandes tant que l’abonnement n’est pas réglé. Les commandes déjà reçues se poursuivent.',
     cta: 'Régler l’abonnement',
   },
+  /** A file an administrator answered — `PendingApproval`, the Shop tab and the registration screen. */
+  gate: {
+    changesTitle: 'Votre dossier est à corriger',
+    changesBody:
+      'Sougouba a lu votre demande et vous demande une correction avant de l’approuver. Tout le reste est conservé : corrigez ce qui est demandé, puis renvoyez-la.',
+    changesLabel: 'Ce qui est demandé',
+    changesCta: 'Corriger mon dossier',
+    rejectedTitle: 'Votre demande n’a pas été retenue',
+    rejectedBody: 'Sougouba a examiné votre demande et ne peut pas l’accepter. Cette décision est définitive pour ce compte.',
+    rejectedLabel: 'Motif',
+    noReason: 'Aucune précision n’a été donnée.',
+    contactSupport: 'Écrire au soutien',
+    suspendedTitle: 'Votre boutique est suspendue',
+    suspendedBody: 'Les clients ne la voient plus. Écrivez au soutien Sougouba pour en savoir plus.',
+    correctionTitle: 'Corriger mon dossier',
+    correctionAsked: 'Ce que Sougouba vous demande',
+    resubmit: 'Renvoyer mon dossier',
+    documentOnFile: 'Déjà au dossier. Joignez-en un nouveau seulement pour le remplacer.',
+    typeLocked: 'Le type de commerce ne se change pas par une correction.',
+  },
   /** `CatalogFilterSheet` — the merchant's own catalogue, narrowed. */
   catalogFilters: {
     title: 'Filtres',

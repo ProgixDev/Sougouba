@@ -65,7 +65,7 @@ const RANGES: { key: Range; days: number }[] = [
 export default function CourierEarningsScreen() {
   const t = useT();
   const tabBarInset = useTabBarInset();
-  const { courier, loading: profileLoading, missing, pending, reload } = useCourierProfile();
+  const { courier, loading: profileLoading, gate, reload } = useCourierProfile();
   const { runs, loading, reload: reloadRuns, allTimeCad, allTimeRuns } = useCourierEarnings(courier?.id);
   const payouts = useCourierPayouts(courier?.status === 'approved');
   const reloadPayouts = payouts.reload;
@@ -98,8 +98,8 @@ export default function CourierEarningsScreen() {
   const allTime = { runCount: allTimeRuns, earningsCad: allTimeCad };
 
   if (profileLoading) return null;
-  if (missing || pending) {
-    return <CourierGate state={missing ? 'missing' : 'pending'} />;
+  if (gate) {
+    return <CourierGate state={gate} reason={courier?.statusReason} />;
   }
 
   return (

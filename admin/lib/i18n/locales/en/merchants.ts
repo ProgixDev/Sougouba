@@ -7,6 +7,7 @@ export const merchants: Shape<typeof fr> = {
     description: 'Approval queue, shop directory and shop activity.',
     statuses: {
       pending: 'Pending',
+      changes_requested: 'Corrections requested',
       approved: 'Approved',
       suspended: 'Suspended',
       rejected: 'Rejected',
@@ -53,16 +54,20 @@ export const merchants: Shape<typeof fr> = {
     owner: 'Owner',
     actions: {
       approve: 'Approve',
+      requestChanges: 'Request corrections',
       reject: 'Reject',
       suspend: 'Suspend',
     },
     toasts: {
       approved: '{name} has been approved.',
+      changesRequested: 'The application of {name} was sent back to the merchant for correction.',
       rejected: '{name} has been rejected.',
       suspended: '{name} has been suspended.',
       failed: 'The decision could not be recorded.',
     },
     statusReason: 'Reason for the rejection / suspension',
+    changesRequested: 'Corrections requested — waiting for the merchant',
+    resubmitted: 'Application corrected and sent back — what had been asked',
     subscriptionHold: {
       title: 'Offline: subscription unpaid',
       body: 'This shop is approved, but its monthly subscription is not in order. Customers no longer see it and it receives no orders. It comes back online by itself as soon as the subscription is paid.',
@@ -129,7 +134,11 @@ export const merchants: Shape<typeof fr> = {
     dialog: {
       rejectTitle: 'Reject this shop?',
       rejectDescription:
-        'The shop will stay offline and customers will not be able to find it. Give the reason — it helps the merchant correct their application.',
+        'A rejection is final: the merchant will read your reason, but cannot correct or resend the application. For a mistake that can be fixed, choose "Request corrections" instead.',
+      changesTitle: 'Request corrections?',
+      changesDescription:
+        'The application goes back to the merchant, who reads your message in the app, fixes it and sends it again. Say exactly what has to be redone.',
+      changesReason: 'What has to be corrected',
       suspendTitle: 'Suspend this shop?',
       suspendDescription: 'The shop will be removed from the platform immediately. Give the reason for the suspension.',
     },

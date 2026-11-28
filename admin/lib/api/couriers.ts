@@ -27,6 +27,15 @@ export async function approveCourier(id: ID): Promise<void> {
   await apiPost(`/admin/couriers/${id}/approve`, {});
 }
 
+/**
+ * Neither a yes nor a no: the file goes back to the courier with `reason` —
+ * what has to be fixed — and returns to the queue once they have corrected it
+ * in the app. Only for a file that is waiting.
+ */
+export async function requestCourierChanges(id: ID, reason: string): Promise<void> {
+  await apiPost(`/admin/couriers/${id}/request-changes`, { reason });
+}
+
 /** Terminal — the API will not approve a rejected file afterwards. */
 export async function rejectCourier(id: ID, reason: string): Promise<void> {
   await apiPost(`/admin/couriers/${id}/reject`, { reason });

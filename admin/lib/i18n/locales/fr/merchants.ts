@@ -6,6 +6,7 @@ export const merchants = {
     /** The tabs above the table, and the same four in the breakdown card. */
     statuses: {
       pending: 'En attente',
+      changes_requested: 'Corrections demandées',
       approved: 'Approuvés',
       suspended: 'Suspendus',
       rejected: 'Refusés',
@@ -53,16 +54,20 @@ export const merchants = {
     owner: 'Propriétaire',
     actions: {
       approve: 'Approuver',
+      requestChanges: 'Demander des corrections',
       reject: 'Refuser',
       suspend: 'Suspendre',
     },
     toasts: {
       approved: '{name} a été approuvé.',
+      changesRequested: 'Le dossier de {name} a été renvoyé au commerçant pour correction.',
       rejected: '{name} a été refusé.',
       suspended: '{name} a été suspendu.',
       failed: 'Décision impossible.',
     },
     statusReason: 'Motif du refus / de la suspension',
+    changesRequested: 'Corrections demandées — en attente du commerçant',
+    resubmitted: 'Dossier corrigé et renvoyé — ce qui avait été demandé',
     subscriptionHold: {
       title: 'Hors ligne : abonnement non réglé',
       body: 'Ce commerce est approuvé, mais son abonnement mensuel n’est pas en règle. Les clients ne le voient plus et il ne reçoit plus de commandes. Il revient en ligne de lui-même dès que l’abonnement est payé.',
@@ -131,7 +136,11 @@ export const merchants = {
     dialog: {
       rejectTitle: 'Refuser ce commerce ?',
       rejectDescription:
-        'Le commerce restera hors ligne et ne pourra pas être trouvé par les clients. Précisez le motif — il aide le commerçant à corriger son dossier.',
+        'Un refus est définitif : le commerçant lira votre motif, mais ne pourra ni corriger ni renvoyer son dossier. Pour une erreur réparable, choisissez plutôt « Demander des corrections ».',
+      changesTitle: 'Demander des corrections ?',
+      changesDescription:
+        'Le dossier est renvoyé au commerçant, qui lit votre message dans l’application, corrige et le renvoie. Dites précisément ce qui est à refaire.',
+      changesReason: 'Ce qui est à corriger',
       suspendTitle: 'Suspendre ce commerce ?',
       suspendDescription: 'Le commerce sera retiré immédiatement de la plateforme. Précisez le motif de la suspension.',
     },

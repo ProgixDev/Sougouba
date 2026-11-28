@@ -6,12 +6,13 @@ import {
   Inject,
   Injectable,
   InternalServerErrorException,
+  Logger,
   NotFoundException,
 } from '@nestjs/common';
 import type { PostgrestError } from '@supabase/supabase-js';
 
 import { REGISTRATION_DOCUMENT_TYPES } from '../catalog/dto/vendor.dto.js';
-import { COURIER_DOCUMENTS_BUCKET } from '../catalog/media-paths.js';
+import { COURIER_DOCUMENTS_BUCKET, removeReplaced } from '../catalog/media-paths.js';
 import type { Db } from '../db/client.js';
 import { camelize, snakeize } from '../db/case.js';
 import { DB } from '../db/db.module.js';
@@ -54,6 +55,8 @@ function documentArgs(input: ApplyCourierInput) {
 
 @Injectable()
 export class CouriersService {
+  private readonly logger = new Logger(CouriersService.name);
+
   constructor(
     @Inject(DB) private readonly db: Db,
     private readonly geo: GeoService
@@ -76,10 +79,15 @@ export class CouriersService {
    * the rate limiter, but nothing purges them yet.
    */
   async createDocumentUpload(userId: string, input: CourierDocumentUploadInput) {
-    const existing = await unwrap<{ id: string } | null>(
-      this.db.from('couriers').select('id').eq('user_id', userId).maybeSingle()
+    // Before the file exists, or while an administrator is waiting for it to
+    // be corrected — the two moments a courier has something to attach. Not
+    // while it is being read, and not once it has been decided.
+    const existing = await unwrap<{ id: string; status: string } | null>(
+      this.db.from('couriers').select('id, status').eq('user_id', userId).maybeSingle()
     );
-    if (existing) throw new ConflictException('This account already has a courier file');
+    if (existing && existing.status !== 'changes_requested') {
+      throw new ConflictException('This account already has a courier file');
+    }
 
     const ext = REGISTRATION_DOCUMENT_TYPES[input.contentType];
     const path = `applications/${userId}/${input.kind}-${randomUUID()}.${ext}`;
@@ -145,6 +153,117 @@ export class CouriersService {
     );
 
     return this.byId(courierId);
+  }
+
+  /**
+   * The file as its applicant sent it, with where it stands and what an
+   * administrator said — what the app shows a courier who is waiting, was
+   * asked to correct something, or was refused, and what it fills the form
+   * back in with for a correction.
+   *
+   * `documents` says which papers are on the file, never where: a path into a
+   * private bucket is of no use to the device, and a courier who is asked for
+   * a sharper licence photo needs to know only that the ID need not be sent
+   * again.
+   */
+  async application(userId: string) {
+    const courier = await unwrap<{
+      id: string;
+      status: string;
+      statusReason: string | null;
+      fullName: string;
+      phone: string;
+      city: string;
+      postalCode: string | null;
+      vehicle: string;
+      plate: string | null;
+      licenceNumber: string | null;
+    } | null>(
+      this.db
+        .from('couriers')
+        .select(
+          'id, status, statusReason:status_reason, fullName:full_name, phone, city, postalCode:postal_code, vehicle, plate, licenceNumber:licence_number'
+        )
+        .eq('user_id', userId)
+        .maybeSingle()
+    );
+    if (!courier) throw new NotFoundException('This account has no courier file');
+
+    const [insurance, documents] = await Promise.all([
+      unwrap<{ insurerName: string; policyNumber: string; expiry: string } | null>(
+        this.db
+          .from('courier_insurance')
+          .select('insurerName:insurer_name, policyNumber:policy_number, expiry')
+          .eq('courier_id', courier.id)
+          .maybeSingle()
+      ),
+      unwrap<{
+        id_document_path: string | null;
+        licence_document_path: string | null;
+        insurance_document_path: string | null;
+      } | null>(this.db.from('courier_documents').select('*').eq('courier_id', courier.id).maybeSingle()),
+    ]);
+
+    const { id: _id, ...file } = courier;
+    return {
+      ...file,
+      insurance,
+      documents: {
+        id: Boolean(documents?.id_document_path),
+        licence: Boolean(documents?.licence_document_path),
+        insurance: Boolean(documents?.insurance_document_path),
+      },
+    };
+  }
+
+  /**
+   * A courier sends back the file an administrator asked them to correct.
+   *
+   * The whole application again, through the same schema as the first time —
+   * a correction is not a smaller thing to get right than a registration. What
+   * differs is in `courier_reapply`: only a file waiting for corrections takes
+   * it, a document that is not sent again is kept, and the file returns to the
+   * queue as `pending` with the administrator's message still on it.
+   *
+   * The documents a correction replaced are removed afterwards, outside the
+   * transaction: Storage will not delete from SQL, and a blurred licence left
+   * behind is a lesser problem than a correction that fails for it.
+   */
+  async reapply(userId: string, input: ApplyCourierInput) {
+    const { lat, lng } = await this.geo.coordinatesFor(input.postalCode, input.city);
+
+    const result = await unwrapRpc<{ id: string; replaced: string[] }>(
+      this.db.rpc('courier_reapply', {
+        p_user_id: userId,
+        p_full_name: input.fullName,
+        p_phone: input.phone,
+        p_vehicle: input.vehicle,
+        p_plate: (input.plate ?? null) as string,
+        p_licence_number: (input.licenceNumber ?? null) as string,
+        p_city: input.city,
+        p_postal_code: input.postalCode,
+        p_base_lat: lat,
+        p_base_lng: lng,
+        p_insurer_name: input.insurerName,
+        p_policy_number: input.insurancePolicy,
+        p_insurance_expiry: input.insuranceExpiry,
+        p_id_document_path: input.idDocumentPath,
+        p_licence_document_path: input.licenceDocumentPath,
+        p_insurance_document_path: input.insuranceDocumentPath,
+      }),
+      (error) => {
+        if (error.code === 'SGB05') throw new NotFoundException('This account has no courier file');
+        // Sent twice, or sent after an administrator closed the file meanwhile.
+        if (error.code === 'SGB06') throw new ConflictException('Ce dossier n’attend pas de correction');
+        if (error.code === '22023' && error.message.startsWith('document_not_found:')) {
+          throw new BadRequestException('Un document joint est introuvable — ajoutez-le de nouveau');
+        }
+        throw unexpectedDbError(error);
+      }
+    );
+
+    await removeReplaced(this.db, COURIER_DOCUMENTS_BUCKET, result.replaced, this.logger);
+    return this.byId(result.id);
   }
 
   /** The courier's own file, at any status — how a pending applicant watches their queue position. */

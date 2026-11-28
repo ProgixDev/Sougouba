@@ -12,12 +12,13 @@ import { useThemeColors } from '@/hooks/useColorScheme';
 import {
   VENDOR_TYPE_LABELS,
   shopAddressSchema,
-  shopDocumentsSchema,
+  shopDocumentsSchemaFor,
   shopIdentitySchema,
-  shopPayoutSchema,
+  shopPayoutSchemaFor,
   type ShopAddressInput,
   type ShopAddressValues,
   type ShopDocumentsInput,
+  type ShopDocumentsOnFile,
   type ShopDocumentsValues,
   type ShopIdentityValues,
   type ShopPayoutInput,
@@ -37,6 +38,19 @@ export interface ShopSignupValues {
 }
 
 export interface ShopSignupFormProps {
+  /**
+   * An application an administrator sent back: the answers it was sent with,
+   * and which papers it already carries. The form opens filled in, asks again
+   * only for a paper that is not on the file, keeps the shop's type as it is,
+   * and its button says "send again".
+   */
+  correction?: {
+    identity: ShopIdentityValues;
+    address: ShopAddressInput;
+    documents: Omit<ShopDocumentsInput, 'registrationProof' | 'mapaqPermit' | 'idDocument'>;
+    payoutMethod: ShopPayoutInput['payoutMethod'];
+    onFile: ShopDocumentsOnFile;
+  };
   onSubmit: (values: ShopSignupValues) => Promise<void>;
 }
 
@@ -55,7 +69,7 @@ const LAST_STEP = STEP_KEYS.length - 1;
  * Each step is its own `useForm` with its own schema, so answers survive going
  * back and errors land where they were made.
  */
-export function ShopSignupForm({ onSubmit }: ShopSignupFormProps) {
+export function ShopSignupForm({ correction, onSubmit }: ShopSignupFormProps) {
   const t = useT();
   const colors = useThemeColors();
   const [step, setStep] = useState(0);
@@ -64,10 +78,11 @@ export function ShopSignupForm({ onSubmit }: ShopSignupFormProps) {
   const [identity, setIdentity] = useState<ShopIdentityValues | null>(null);
   const [address, setAddress] = useState<ShopAddressValues | null>(null);
   const [documents, setDocuments] = useState<ShopDocumentsValues | null>(null);
+  const onFile = correction?.onFile;
 
   const identityForm = useForm<ShopIdentityValues>({
     resolver: i18nResolver(t, shopIdentitySchema),
-    defaultValues: {
+    defaultValues: correction?.identity ?? {
       name: '',
       vendorType: 'grocery',
       specialtyId: '',
@@ -76,7 +91,7 @@ export function ShopSignupForm({ onSubmit }: ShopSignupFormProps) {
   });
   const addressForm = useForm<ShopAddressInput, unknown, ShopAddressValues>({
     resolver: i18nResolver(t, shopAddressSchema),
-    defaultValues: {
+    defaultValues: correction?.address ?? {
       street: '',
       city: 'Montréal',
       postalCode: '',
@@ -84,24 +99,26 @@ export function ShopSignupForm({ onSubmit }: ShopSignupFormProps) {
     },
   });
   const documentsForm = useForm<ShopDocumentsInput, unknown, ShopDocumentsValues>({
-    resolver: i18nResolver(t, shopDocumentsSchema),
+    // What is already on the file is not asked for again — see `ShopDocumentsOnFile`.
+    resolver: i18nResolver(t, shopDocumentsSchemaFor(onFile)),
     defaultValues: {
       legalName: '',
       neq: '',
-      registrationProof: null,
       gstNumber: '',
       qstNumber: '',
       mapaqNumber: '',
       mapaqExpiry: '',
-      mapaqPermit: null,
       contactName: '',
       contactPhone: '',
+      ...correction?.documents,
+      registrationProof: null,
+      mapaqPermit: null,
       idDocument: null,
     },
   });
   const payoutForm = useForm<ShopPayoutInput, unknown, ShopPayoutValues>({
-    resolver: i18nResolver(t, shopPayoutSchema),
-    defaultValues: { payoutMethod: 'stripe', bankDocument: null },
+    resolver: i18nResolver(t, shopPayoutSchemaFor(onFile)),
+    defaultValues: { payoutMethod: correction?.payoutMethod ?? 'stripe', bankDocument: null },
   });
 
   const chosenType = identityForm.watch('vendorType');
@@ -214,11 +231,14 @@ export function ShopSignupForm({ onSubmit }: ShopSignupFormProps) {
                           <Pressable
                             key={key}
                             accessibilityRole="button"
-                            accessibilityState={{ selected }}
+                            accessibilityState={{ selected, disabled: Boolean(correction) }}
+                            // Fixed in a correction: the shop's opening sections
+                            // were written from its type at registration.
+                            disabled={Boolean(correction)}
                             onPress={() => onChange(key)}
                             className={`flex-1 h-14 rounded-2xl border-[1.5px] items-center justify-center flex-row gap-2 ${
                               selected ? 'border-primary bg-primary/10' : 'border-border bg-card'
-                            }`}
+                            } ${correction && !selected ? 'opacity-40' : ''}`}
                           >
                             <Text variant="caption" weight={selected ? 'bold' : 'medium'}>
                               {t(`domain.vertical.${key}.label`)}
@@ -233,6 +253,11 @@ export function ShopSignupForm({ onSubmit }: ShopSignupFormProps) {
                   </View>
                 )}
               />
+              {correction ? (
+                <Text variant="caption" tone="muted" className="text-[12px]">
+                  {t('business.gate.typeLocked')}
+                </Text>
+              ) : null}
             </View>
 
             <Controller
@@ -399,7 +424,9 @@ export function ShopSignupForm({ onSubmit }: ShopSignupFormProps) {
               render={({ field: { onChange, value } }) => (
                 <DocumentField
                   label={t('business.shopForm.registrationProof')}
-                  helperText={t('business.shopForm.registrationProofHint')}
+                  helperText={t(
+                    onFile?.businessNumber ? 'business.gate.documentOnFile' : 'business.shopForm.registrationProofHint'
+                  )}
                   value={value}
                   onChange={onChange}
                 />
@@ -483,10 +510,11 @@ export function ShopSignupForm({ onSubmit }: ShopSignupFormProps) {
               render={({ field: { onChange, value } }) => (
                 <DocumentField
                   label={t('business.shopForm.mapaqPermit')}
+                  helperText={onFile?.mapaq ? t('business.gate.documentOnFile') : undefined}
                   value={value}
                   onChange={onChange}
                   error={documentsForm.formState.errors.mapaqPermit?.message}
-                  required
+                  required={!onFile?.mapaq}
                 />
               )}
             />
@@ -529,11 +557,11 @@ export function ShopSignupForm({ onSubmit }: ShopSignupFormProps) {
               render={({ field: { onChange, value } }) => (
                 <DocumentField
                   label={t('business.shopForm.idDocument')}
-                  helperText={t('business.shopForm.idDocumentHint')}
+                  helperText={t(onFile?.id ? 'business.gate.documentOnFile' : 'business.shopForm.idDocumentHint')}
                   value={value}
                   onChange={onChange}
                   error={documentsForm.formState.errors.idDocument?.message}
-                  required
+                  required={!onFile?.id}
                 />
               )}
             />
@@ -590,11 +618,11 @@ export function ShopSignupForm({ onSubmit }: ShopSignupFormProps) {
                 render={({ field: { onChange, value } }) => (
                   <DocumentField
                     label={t('business.shopForm.bankDocument')}
-                    helperText={t('business.shopForm.bankDocumentHint')}
+                    helperText={t(onFile?.bank ? 'business.gate.documentOnFile' : 'business.shopForm.bankDocumentHint')}
                     value={value}
                     onChange={onChange}
                     error={payoutForm.formState.errors.bankDocument?.message}
-                    required
+                    required={!onFile?.bank}
                   />
                 )}
               />
@@ -610,7 +638,11 @@ export function ShopSignupForm({ onSubmit }: ShopSignupFormProps) {
 
         <View className="gap-2">
           <Button
-            label={step === LAST_STEP ? t('business.shopFormSteps.submit') : t('common.continue')}
+            label={
+              step === LAST_STEP
+                ? t(correction ? 'business.gate.resubmit' : 'business.shopFormSteps.submit')
+                : t('common.continue')
+            }
             variant="primary"
             size="lg"
             fullWidth

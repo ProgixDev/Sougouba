@@ -195,6 +195,8 @@ export const portal = {
     // A shop that is not taking orders is told why, above its settings.
     statusNote: {
       pending: 'Votre boutique est en cours de vérification. Vous pouvez déjà préparer votre catalogue ; elle sera visible des clients une fois approuvée.',
+      changes_requested:
+        'Sougouba vous demande de corriger votre dossier avant de l’approuver. Ouvrez l’application mobile Sougouba : vous y lirez ce qui est demandé et pourrez renvoyer le dossier.',
       suspended: 'Votre boutique est suspendue : les clients ne la voient plus. Contactez le soutien Sougouba pour en savoir plus.',
       rejected: 'Votre demande d’inscription n’a pas été retenue. Contactez le soutien Sougouba pour en savoir plus.',
       subscription_hold:

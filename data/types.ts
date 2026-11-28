@@ -124,8 +124,19 @@ export interface VendorSection {
  * `subscription_hold` is a fourth, and nobody's decision: approved, but offline
  * until its monthly subscription is in order. The server moves a shop there
  * and back on the subscription alone.
+ *
+ * Two more are about the application itself, and the app has to tell them
+ * apart to say the right thing to the merchant: `changes_requested` — an
+ * administrator read the file and sent it back with something to fix, and the
+ * merchant can correct it and send it again — and `rejected`, which is final.
  */
-export type VendorStatus = 'pending' | 'approved' | 'suspended' | 'subscription_hold';
+export type VendorStatus =
+  | 'pending'
+  | 'changes_requested'
+  | 'approved'
+  | 'suspended'
+  | 'rejected'
+  | 'subscription_hold';
 
 /**
  * The paperwork behind a shop, as submitted.
@@ -399,11 +410,13 @@ export interface OrderReview {
 export type VehicleType = 'bike' | 'scooter' | 'car';
 
 /**
- * Three states, mirroring what a merchant account goes through. `suspended` is
- * modelled but not reachable from the app: only the platform back-office
- * (CDC addendum v1.1, §04) is entitled to take someone off the road.
+ * Where a courier's file stands, mirroring what a merchant account goes
+ * through. `suspended` is not reachable from the app: only the platform
+ * back-office (CDC addendum v1.1, §04) is entitled to take someone off the
+ * road. `changes_requested` is a file sent back with something to fix, which
+ * the courier corrects and sends again; `rejected` is final.
  */
-export type CourierStatus = 'pending' | 'approved' | 'suspended';
+export type CourierStatus = 'pending' | 'changes_requested' | 'approved' | 'suspended' | 'rejected';
 
 /**
  * A livreur's file — the thing an administrator approves.
@@ -448,6 +461,8 @@ export interface Courier {
   rating: number;
   deliveryCount: number;
   status: CourierStatus;
+  /** What an administrator said when they sent the file back, refused it or suspended it. */
+  statusReason?: string | null;
   joinedAt: string;
 }
 

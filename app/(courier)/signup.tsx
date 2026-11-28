@@ -1,14 +1,16 @@
 import { router } from 'expo-router';
+import { useEffect, useMemo, useState } from 'react';
 import { View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { CourierSignupForm, type CourierSignupValues } from '@/components/courier';
+import { CourierSignupForm, type CourierSignupFormProps, type CourierSignupValues } from '@/components/courier';
 import { useT } from '@/lib/i18n/useT';
-import { BackHeader, Text } from '@/components/ui';
+import { BackHeader, Skeleton, Text } from '@/components/ui';
 import { couriersApi } from '@/data/api';
+import type { CourierApplicationFile } from '@/data/api/couriers';
 import { coordinatesFor } from '@/lib/postalGeo';
 import { routes } from '@/lib/routes';
-import { isMotorised } from '@/lib/validation/courier';
+import { isMotorised, type CourierIdentityInput } from '@/lib/validation/courier';
 import { useSessionStore } from '@/store/useSessionStore';
 
 /**
@@ -19,6 +21,11 @@ import { useSessionStore } from '@/store/useSessionStore';
  * merchant path is the ending: the file lands in the admin queue with status
  * `pending` and waits on a human (CDC addendum v1.1, §04).
  *
+ * The same screen corrects a file an administrator sent back. It asks the API
+ * where the file stands before drawing anything: none is a first application,
+ * `changes_requested` opens the form with the answers it was sent with and the
+ * administrator's message above it, and sends the result back to the queue.
+ *
  * On submit it `replace`s itself with the confirmation screen. `CourierGate`
  * does swap from "complétez votre dossier" to "dossier en attente" on its own
  * (`useCourierProfile` re-reads on focus), but being returned to it without a
@@ -27,6 +34,43 @@ import { useSessionStore } from '@/store/useSessionStore';
 export default function CourierSignupScreen() {
   const t = useT();
   const user = useSessionStore((s) => s.user);
+  /** Undefined while it is being read; null for an account that has never applied. */
+  const [file, setFile] = useState<CourierApplicationFile | null | undefined>(undefined);
+
+  useEffect(() => {
+    let active = true;
+    couriersApi
+      .getApplication()
+      .then((found) => active && setFile(found ?? null))
+      // Unreadable is treated as "none": the form opens blank, and the API
+      // still refuses a second application if there was one after all.
+      .catch(() => active && setFile(null));
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const correcting = file?.status === 'changes_requested';
+  const correction = useMemo<CourierSignupFormProps['correction']>(() => {
+    if (!file || file.status !== 'changes_requested') return undefined;
+    return {
+      identity: {
+        fullName: file.fullName,
+        phone: file.phone,
+        city: file.city as CourierIdentityInput['city'],
+        postalCode: file.postalCode ?? '',
+      },
+      vehicle: {
+        vehicle: file.vehicle,
+        plate: file.plate ?? '',
+        licenceNumber: file.licenceNumber ?? '',
+        insurerName: file.insurance?.insurerName ?? '',
+        insurancePolicy: file.insurance?.policyNumber ?? '',
+        insuranceExpiry: file.insurance?.expiry ?? '',
+      },
+      documents: file.documents,
+    };
+  }, [file]);
 
   async function submit(values: CourierSignupValues) {
     if (!user) return;
@@ -40,7 +84,8 @@ export default function CourierSignupScreen() {
     // The papers go up first, straight to Storage; the application then names
     // them. Nothing was uploaded while the form was being filled in, so a
     // courier who switched from a car to a bike on the way leaves no licence
-    // behind — and a bike's file never carries one.
+    // behind — and a bike's file never carries one. In a correction, a paper
+    // that was not picked again is simply not named: the one on file stays.
     const upload = (kind: couriersApi.CourierDocumentKind, picked: typeof documents.idDocument) =>
       picked ? couriersApi.uploadApplicationDocument(kind, picked) : Promise.resolve(undefined);
     const [idDocumentPath, licenceDocumentPath, insuranceDocumentPath] = await Promise.all([
@@ -49,7 +94,7 @@ export default function CourierSignupScreen() {
       upload('insurance', motorised ? documents.insuranceDocument : null),
     ]);
 
-    await couriersApi.submitApplication({
+    await (correcting ? couriersApi.resubmitApplication : couriersApi.submitApplication)({
       userId: user.id,
       fullName: identity.fullName,
       phone: identity.phone,
@@ -82,13 +127,35 @@ export default function CourierSignupScreen() {
 
   return (
     <SafeAreaView className="flex-1 bg-background" edges={['top', 'bottom']}>
-      <BackHeader title="Devenir livreur" />
-      <View className="px-5 pb-1">
-        <Text variant="caption" tone="muted" className="text-[13px] leading-[19px]">
-              {t('courier.signup.note')}
-        </Text>
-      </View>
-      <CourierSignupForm defaultFullName={user?.fullName} onSubmit={submit} />
+      <BackHeader title={correcting ? t('courier.signupForm.correctionTitle') : 'Devenir livreur'} />
+      {file === undefined ? (
+        <View className="px-5 pt-4 gap-3">
+          <Skeleton height={58} radius={16} />
+          <Skeleton height={58} radius={16} />
+          <Skeleton height={58} radius={16} />
+        </View>
+      ) : (
+        <>
+          {correcting ? (
+            // What was asked, kept in view while it is being answered.
+            <View className="mx-5 mb-1 rounded-2xl bg-card p-4 gap-1">
+              <Text variant="label" tone="muted" className="text-[10px]">
+                {t('courier.signupForm.correctionAsked')}
+              </Text>
+              <Text variant="caption" className="text-[13px] leading-[19px]">
+                {file?.statusReason?.trim() || t('courier.gateCopy.noReason')}
+              </Text>
+            </View>
+          ) : (
+            <View className="px-5 pb-1">
+              <Text variant="caption" tone="muted" className="text-[13px] leading-[19px]">
+                {t('courier.signup.note')}
+              </Text>
+            </View>
+          )}
+          <CourierSignupForm defaultFullName={user?.fullName} correction={correction} onSubmit={submit} />
+        </>
+      )}
     </SafeAreaView>
   );
 }

@@ -40,12 +40,17 @@ const ACTION_LABELS: Record<string, { label: string; tone: Tone }> = lazy(() => 
   'vendor.approve': { label: translate('audit.actions.vendor_approve'), tone: 'success' },
   'vendor.reject': { label: translate('audit.actions.vendor_reject'), tone: 'destructive' },
   'vendor.suspend': { label: translate('audit.actions.vendor_suspend'), tone: 'destructive' },
+  'vendor.request_changes': { label: translate('audit.actions.vendor_request_changes'), tone: 'warning' },
+  // Not an administrator's either: the applicant sending back a file they were asked to correct.
+  'vendor.resubmit': { label: translate('audit.actions.vendor_resubmit'), tone: 'primary' },
   // Not an administrator's: the platform moves a shop on its subscription alone, and logs it here.
   'vendor.subscription_hold': { label: translate('audit.actions.vendor_subscription_hold'), tone: 'warning' },
   'vendor.subscription_release': { label: translate('audit.actions.vendor_subscription_release'), tone: 'success' },
   'courier.approve': { label: translate('audit.actions.courier_approve'), tone: 'success' },
   'courier.reject': { label: translate('audit.actions.courier_reject'), tone: 'destructive' },
   'courier.suspend': { label: translate('audit.actions.courier_suspend'), tone: 'destructive' },
+  'courier.request_changes': { label: translate('audit.actions.courier_request_changes'), tone: 'warning' },
+  'courier.resubmit': { label: translate('audit.actions.courier_resubmit'), tone: 'primary' },
   'user.block': { label: translate('audit.actions.user_block'), tone: 'destructive' },
   'user.unblock': { label: translate('audit.actions.user_unblock'), tone: 'success' },
   'dispute.resolve': { label: translate('audit.actions.dispute_resolve'), tone: 'primary' },

@@ -5,6 +5,13 @@ import { couriersApi } from '@/data/api';
 import type { Courier } from '@/data/types';
 import { useSessionStore } from '@/store/useSessionStore';
 
+/**
+ * What stands between an account and the courier screens. `missing` has never
+ * filled the form, `pending` is waiting on a human, `changes` was sent back
+ * with something to fix, `rejected` was turned down for good.
+ */
+export type CourierGateState = 'missing' | 'pending' | 'changes' | 'rejected';
+
 export interface CourierProfileState {
   courier: Courier | null;
   loading: boolean;
@@ -14,7 +21,21 @@ export interface CourierProfileState {
   pending: boolean;
   /** Cleared to take runs. The only state the missions screen is usable in. */
   approved: boolean;
+  /**
+   * The screen to show instead of the courier tabs, or null when the tabs are
+   * theirs to use. A suspended courier is not gated: they worked, and what
+   * they earned and are still owed is on those tabs.
+   */
+  gate: CourierGateState | null;
   reload: () => Promise<void>;
+}
+
+function gateFor(courier: Courier | null): CourierGateState | null {
+  if (!courier) return 'missing';
+  if (courier.status === 'pending') return 'pending';
+  if (courier.status === 'changes_requested') return 'changes';
+  if (courier.status === 'rejected') return 'rejected';
+  return null;
 }
 
 /**
@@ -77,6 +98,7 @@ export function useCourierProfile(): CourierProfileState {
     missing: !loading && !courier,
     pending: !loading && courier?.status === 'pending',
     approved: !loading && courier?.status === 'approved',
+    gate: loading ? null : gateFor(courier),
     reload,
   };
 }

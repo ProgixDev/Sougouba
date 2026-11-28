@@ -1,4 +1,4 @@
-import { Body, Controller, Get, HttpCode, Param, ParseUUIDPipe, Patch, Post, Query, UseGuards } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, Param, ParseUUIDPipe, Patch, Post, Put, Query, UseGuards } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { z } from 'zod';
 
@@ -81,6 +81,18 @@ export class CourierController {
   @Get('me')
   mine(@CurrentUser() userId: string) {
     return this.couriers.mine(userId);
+  }
+
+  /** The file as sent, where it stands, and what an administrator said about it. */
+  @Get('me/application')
+  application(@CurrentUser() userId: string) {
+    return this.couriers.application(userId);
+  }
+
+  /** Sends back a file an administrator asked to have corrected; it returns to the queue. */
+  @Put('me/application')
+  reapply(@CurrentUser() userId: string, @Body(new ZodValidationPipe(applyCourierSchema)) body: ApplyCourierInput) {
+    return this.couriers.reapply(userId, body);
   }
 
   @Patch('me')

@@ -194,6 +194,8 @@ export const portal: Shape<typeof fr> = {
     subscriptionUnchanged: 'Subscription unchanged.',
     statusNote: {
       pending: 'Your shop is being verified. You can already prepare your catalogue; customers will see it once it is approved.',
+      changes_requested:
+        'Sougouba is asking you to correct your application before approving it. Open the Sougouba mobile app: it shows what is asked and lets you send the application again.',
       suspended: 'Your shop is suspended: customers can no longer see it. Contact Sougouba support to find out more.',
       rejected: 'Your application was not accepted. Contact Sougouba support to find out more.',
       subscription_hold:

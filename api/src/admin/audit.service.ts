@@ -18,9 +18,11 @@ export type AdminAction =
   | 'vendor.approve'
   | 'vendor.reject'
   | 'vendor.suspend'
+  | 'vendor.request_changes'
   | 'courier.approve'
   | 'courier.reject'
   | 'courier.suspend'
+  | 'courier.request_changes'
   | 'dispute.resolve'
   | 'courier_issue.resolve'
   | 'settings.update'
@@ -50,9 +52,11 @@ export const ADMIN_ACTIONS: AdminAction[] = [
   'vendor.approve',
   'vendor.reject',
   'vendor.suspend',
+  'vendor.request_changes',
   'courier.approve',
   'courier.reject',
   'courier.suspend',
+  'courier.request_changes',
   'dispute.resolve',
   'courier_issue.resolve',
   'settings.update',
@@ -80,13 +84,23 @@ export const ADMIN_ACTIONS: AdminAction[] = [
 ];
 
 /**
- * What the platform does to a shop on its own, with no administrator behind
- * it: taking it offline when its subscription is not in order, and bringing it
- * back. Logged beside the administrators' actions so that "why did this shop
- * disappear" has an answer in the one place people look — and kept out of
- * `AdminAction`, which is the list of things a route can do.
+ * What happens to a file with no administrator behind it. The platform, on its
+ * own: taking a shop offline when its subscription is not in order, and
+ * bringing it back. And the applicant: sending back a file an administrator
+ * asked them to correct (`*.resubmit`, written by `vendor_reapply` and
+ * `courier_reapply` under the applicant's own name).
+ *
+ * Logged beside the administrators' actions so that "why did this shop
+ * disappear" and "when did this file come back" have an answer in the one
+ * place people look — and kept out of `AdminAction`, which is the list of
+ * things a back-office route can do.
  */
-export const SYSTEM_ACTIONS = ['vendor.subscription_hold', 'vendor.subscription_release'] as const;
+export const SYSTEM_ACTIONS = [
+  'vendor.subscription_hold',
+  'vendor.subscription_release',
+  'vendor.resubmit',
+  'courier.resubmit',
+] as const;
 
 export type AuditSubject = 'vendor' | 'courier' | 'order' | 'dispute' | 'courier_issue' | 'settings' | 'user' | 'specialty' | 'support' | 'review' | 'coupon' | 'product' | 'admin_role' | 'payout';
 

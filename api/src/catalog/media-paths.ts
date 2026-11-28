@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 
-import { BadRequestException, InternalServerErrorException } from '@nestjs/common';
+import { BadRequestException, InternalServerErrorException, type Logger } from '@nestjs/common';
 import { z } from 'zod';
 
 import type { Db } from '../db/client.js';
@@ -104,4 +104,18 @@ export function assertMediaPath(
   }
 
   return value;
+}
+
+/**
+ * Removes the documents a corrected application no longer refers to.
+ *
+ * Best-effort, like the files of a deleted account: the rows are already
+ * right, and a file left behind is unreachable once no path points at it.
+ * Failing the correction over Storage would leave an applicant unable to send
+ * a file they have just fixed. It is logged so an orphan can be cleaned up.
+ */
+export async function removeReplaced(db: Db, bucket: string, paths: string[] | null, logger: Logger): Promise<void> {
+  if (!paths || paths.length === 0) return;
+  const { error } = await db.storage.from(bucket).remove(paths);
+  if (error) logger.warn(`Could not remove ${paths.length} replaced file(s) from ${bucket}: ${error.message}`);
 }

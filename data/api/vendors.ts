@@ -183,6 +183,84 @@ export async function submitShopApplication(input: ShopApplication): Promise<Ven
 }
 
 /**
+ * The application as it was sent, where it stands, and what an administrator
+ * said about it.
+ *
+ * Apart from the shop itself (`getVendorByOwnerId`), which is what a shopper
+ * would see: this carries the legal name, the tax numbers and the officer's
+ * phone. It is what the app reads to say why a file came back or was refused,
+ * and what it fills the registration form back in with for a correction.
+ * `documents` says which papers are already on the file — never where.
+ */
+export interface ShopApplicationFile {
+  status: VendorStatus;
+  statusReason: string | null;
+  name: string;
+  vendorType: VendorType;
+  specialtyId: ID | null;
+  isHalalCertified: boolean;
+  street: string;
+  city: string;
+  postalCode: string;
+  deliveryEtaMin: number;
+  legalName: string | null;
+  neq: string | null;
+  gstNumber: string | null;
+  qstNumber: string | null;
+  contactName: string | null;
+  contactPhone: string | null;
+  mapaqNumber: string | null;
+  /** `YYYY-MM-DD`. */
+  mapaqExpiresOn: string | null;
+  payoutMethod: 'stripe' | 'bank_document' | null;
+  documents: { id: boolean; businessNumber: boolean; mapaq: boolean; bank: boolean };
+}
+
+/** Undefined for an account that has never registered a shop. */
+export async function getShopApplication(): Promise<ShopApplicationFile | undefined> {
+  try {
+    return await api<ShopApplicationFile>('/vendors/me/application');
+  } catch (error) {
+    if (error instanceof ApiError && error.status === 404) return undefined;
+    throw error;
+  }
+}
+
+/**
+ * A correction: the application again, minus what cannot change and what need
+ * not be sent twice. No shop type — a grocery that is really a restaurant is a
+ * new file — and no document is required: one left out is the one already on
+ * the file.
+ */
+export type ShopCorrection = Omit<ShopApplication, 'ownerId' | 'vendorType' | 'registration'> & {
+  registration: Omit<ShopApplication['registration'], 'idDocumentPath' | 'mapaqDocumentPath'> & {
+    idDocumentPath?: string;
+    mapaqDocumentPath?: string;
+  };
+};
+
+/**
+ * Sends back an application an administrator asked to have corrected. It
+ * returns to the queue — the API refuses this for a shop in any other state.
+ */
+export async function resubmitShopApplication(input: ShopCorrection): Promise<Vendor> {
+  const updated = await api<any>('/vendors/me/application', {
+    method: 'PUT',
+    body: {
+      name: input.name,
+      specialtyId: input.specialtyId,
+      isHalalCertified: input.isHalalCertified,
+      street: input.address.street,
+      city: input.address.city,
+      postalCode: input.address.postalCode,
+      deliveryEtaMin: input.deliveryEtaMin,
+      ...input.registration,
+    },
+  });
+  return toVendor(updated);
+}
+
+/**
  * ⚠️ **Removed, deliberately — this now always throws.**
  *
  * `setVendorStatus` let the app approve its own shop, which was a demo

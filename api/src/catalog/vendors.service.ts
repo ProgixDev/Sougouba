@@ -7,6 +7,7 @@ import {
   Inject,
   Injectable,
   InternalServerErrorException,
+  Logger,
   NotFoundException,
 } from '@nestjs/common';
 import type { PostgrestError } from '@supabase/supabase-js';
@@ -20,6 +21,7 @@ import {
   REGISTRATION_DOCUMENT_TYPES,
   type ApplyVendorInput,
   type DocumentUploadInput,
+  type ReapplyVendorInput,
   type SectionInput,
   type SetHoursInput,
   type UpdateVendorInput,
@@ -32,6 +34,7 @@ import {
   assertMediaPath,
   createMediaUpload,
   MERCHANT_DOCUMENTS_BUCKET,
+  removeReplaced,
   VENDOR_MEDIA_BUCKET,
   type MediaImageUploadInput,
 } from './media-paths.js';
@@ -107,8 +110,18 @@ function defaultSectionNames(vendorType: 'grocery' | 'restaurant'): string[] {
     : ['Fruits & légumes', 'Épices', 'Conserves', 'Boissons'];
 }
 
+/** `vendor_reapply`'s `document_missing:<kind>`, in the words the registration form uses. */
+const MISSING_DOCUMENT: Record<string, string> = {
+  id: 'Pièce d’identité du dirigeant requise',
+  mapaq: 'Copie du permis MAPAQ requise',
+  business_number: 'Indiquez votre NEQ ou joignez une preuve d’immatriculation',
+  bank: 'Joignez un document officiel de votre banque',
+};
+
 @Injectable()
 export class VendorsService {
+  private readonly logger = new Logger(VendorsService.name);
+
   constructor(
     @Inject(DB) private readonly db: Db,
     private readonly geo: GeoService,
@@ -221,6 +234,148 @@ export class VendorsService {
   }
 
   /** The merchant's own shop, at any status — how a pending applicant watches their own queue position. */
+  /**
+   * The application as the merchant sent it, with where it stands and what an
+   * administrator said — what the app shows a merchant who was asked to
+   * correct something or was refused, and what it fills the form back in with.
+   *
+   * Apart from `mine`, which is the shop as a shopper would see it: the legal
+   * name, the tax numbers and the officer's phone are nobody's business but the
+   * merchant's and the back office's. `documents` says which papers are on the
+   * file, never where.
+   */
+  async application(userId: string) {
+    const vendor = await unwrap<{
+      id: string;
+      status: string;
+      statusReason: string | null;
+      name: string;
+      vendorType: 'grocery' | 'restaurant';
+      specialtyId: string | null;
+      isHalalCertified: boolean;
+      street: string;
+      city: string;
+      postalCode: string;
+      deliveryEtaMin: number;
+    } | null>(
+      this.db
+        .from('vendors')
+        .select(
+          `id, status, statusReason:status_reason, name, vendorType:vendor_type, specialtyId:specialty_id,
+           isHalalCertified:is_halal_certified, street:address_street, city, postalCode:address_postal_code,
+           deliveryEtaMin:delivery_eta_min`
+        )
+        .eq('owner_id', userId)
+        .maybeSingle()
+    );
+    if (!vendor) throw new NotFoundException('This account has no shop');
+
+    const reg = await unwrap<{
+      legal_name: string | null;
+      neq: string | null;
+      gst_number: string | null;
+      qst_number: string | null;
+      contact_name: string;
+      contact_phone: string;
+      mapaq_number: string | null;
+      mapaq_expires_on: string | null;
+      payout_method: string | null;
+      id_document_path: string | null;
+      business_number_document_path: string | null;
+      mapaq_document_path: string | null;
+      bank_document_path: string | null;
+    } | null>(this.db.from('vendor_registrations').select('*').eq('vendor_id', vendor.id).maybeSingle());
+
+    const { id: _id, ...shop } = vendor;
+    return {
+      ...shop,
+      legalName: reg?.legal_name ?? null,
+      neq: reg?.neq ?? null,
+      gstNumber: reg?.gst_number ?? null,
+      qstNumber: reg?.qst_number ?? null,
+      contactName: reg?.contact_name ?? null,
+      contactPhone: reg?.contact_phone ?? null,
+      mapaqNumber: reg?.mapaq_number ?? null,
+      mapaqExpiresOn: reg?.mapaq_expires_on ?? null,
+      payoutMethod: reg?.payout_method ?? null,
+      documents: {
+        id: Boolean(reg?.id_document_path),
+        businessNumber: Boolean(reg?.business_number_document_path),
+        mapaq: Boolean(reg?.mapaq_document_path),
+        bank: Boolean(reg?.bank_document_path),
+      },
+    };
+  }
+
+  /**
+   * A merchant sends back the application an administrator asked them to
+   * correct. See `reapplyVendorSchema` for what is and is not sent again, and
+   * `vendor_reapply` for the rules: only a file waiting for corrections takes
+   * it, a document not sent again is kept, and it returns to the queue as
+   * `pending` with the administrator's message still on it.
+   *
+   * The documents a correction replaced are removed afterwards, outside the
+   * transaction — Storage will not delete from SQL.
+   */
+  async reapply(userId: string, input: ReapplyVendorInput): Promise<VendorResponse> {
+    const vendor = await unwrap<{ id: string; vendorType: 'grocery' | 'restaurant' } | null>(
+      this.db.from('vendors').select('id, vendorType:vendor_type').eq('owner_id', userId).maybeSingle()
+    );
+    if (!vendor) throw new NotFoundException('This account has no shop');
+
+    // Against the shop's own type, which a correction cannot change: a
+    // restaurant's specialty on a grocery is refused as it is at registration.
+    const specialty = await this.specialties.findActive(input.specialtyId, vendor.vendorType);
+    if (!specialty) throw new BadRequestException('Choisissez une spécialité dans la liste');
+
+    const { lat, lng } = await this.geo.coordinatesFor(input.postalCode, input.city);
+
+    const result = await unwrapRpc<{ id: string; replaced: string[] }>(
+      this.db.rpc('vendor_reapply', {
+        p_owner_id: userId,
+        p_name: input.name,
+        p_specialty_id: specialty.id,
+        p_specialty_fr: specialty.nameFr,
+        p_city: input.city,
+        p_street: input.street,
+        p_postal_code: input.postalCode,
+        p_lat: lat,
+        p_lng: lng,
+        p_delivery_eta_min: input.deliveryEtaMin,
+        p_is_halal_certified: input.isHalalCertified,
+        p_legal_name: input.legalName,
+        p_neq: (input.neq ?? null) as string,
+        p_gst_number: input.gstNumber,
+        p_qst_number: input.qstNumber,
+        p_contact_name: input.contactName,
+        p_contact_phone: input.contactPhone,
+        p_mapaq_number: input.mapaqNumber,
+        p_mapaq_expires_on: input.mapaqExpiresOn,
+        p_payout_method: input.payoutMethod,
+        p_id_document_path: input.idDocumentPath,
+        p_business_number_document_path: input.businessNumberDocumentPath,
+        p_mapaq_document_path: input.mapaqDocumentPath,
+        p_bank_document_path: input.payoutMethod === 'bank_document' ? input.bankDocumentPath : undefined,
+      }),
+      (error) => {
+        if (error.code === 'SGB05') throw new NotFoundException('This account has no shop');
+        // Sent twice, or sent after an administrator closed the file meanwhile.
+        if (error.code === 'SGB06') throw new ConflictException('Ce dossier n’attend pas de correction');
+        if (error.code === '22023' && error.message.startsWith('document_not_found:')) {
+          throw new BadRequestException('Un document joint est introuvable — ajoutez-le de nouveau');
+        }
+        // What the file must carry in the end, said for the paper that is missing.
+        if (error.code === '22023' && error.message.startsWith('document_missing:')) {
+          throw new BadRequestException(MISSING_DOCUMENT[error.message.slice('document_missing:'.length)] ?? 'Un document requis manque au dossier');
+        }
+        throw unexpectedDbError(error);
+      }
+    );
+
+    await removeReplaced(this.db, MERCHANT_DOCUMENTS_BUCKET, result.replaced, this.logger);
+    return this.oneOrFail((q) => q.eq('id', result.id));
+  }
+
   async mine(userId: string): Promise<VendorResponse> {
     return this.oneOrFail((q) => q.eq('owner_id', userId));
   }
@@ -331,10 +486,15 @@ export class VendorsService {
    * the rate limiter, but nothing purges them yet.
    */
   async createDocumentUpload(userId: string, input: DocumentUploadInput) {
-    const existing = await unwrap<{ id: string } | null>(
-      this.db.from('vendors').select('id').eq('owner_id', userId).maybeSingle()
+    // Before the shop exists, or while an administrator is waiting for its
+    // file to be corrected — the two moments a merchant has something to
+    // attach. Not while it is being read, and not once it has been decided.
+    const existing = await unwrap<{ id: string; status: string } | null>(
+      this.db.from('vendors').select('id, status').eq('owner_id', userId).maybeSingle()
     );
-    if (existing) throw new ConflictException('This account already has a shop');
+    if (existing && existing.status !== 'changes_requested') {
+      throw new ConflictException('This account already has a shop');
+    }
 
     const ext = REGISTRATION_DOCUMENT_TYPES[input.contentType];
     const path = `applications/${userId}/${input.kind}-${randomUUID()}.${ext}`;

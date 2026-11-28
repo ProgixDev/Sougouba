@@ -10,7 +10,7 @@ export {
 } from './CourierSlab';
 export { EarningsChart } from './EarningsChart';
 export { EarningsSummary } from './EarningsSummary';
-export type { CourierSignupValues } from './CourierSignupForm';
+export type { CourierSignupFormProps, CourierSignupValues } from './CourierSignupForm';
 export { MissionSheet } from './MissionSheet';
 export { OfferCard } from './OfferCard';
 export { ProofCapture } from './ProofCapture';
