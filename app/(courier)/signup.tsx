@@ -30,12 +30,25 @@ export default function CourierSignupScreen() {
 
   async function submit(values: CourierSignupValues) {
     if (!user) return;
-    const { identity, vehicle } = values;
+    const { identity, vehicle, documents } = values;
     // Everything both steps collected. The licence number used to be validated
     // and then dropped on the floor here, and the insurance added at the
     // client's request would have gone the same way. Banking is not asked for
     // at all: Stripe collects it after approval.
     const motorised = isMotorised(vehicle.vehicle);
+
+    // The papers go up first, straight to Storage; the application then names
+    // them. Nothing was uploaded while the form was being filled in, so a
+    // courier who switched from a car to a bike on the way leaves no licence
+    // behind — and a bike's file never carries one.
+    const upload = (kind: couriersApi.CourierDocumentKind, picked: typeof documents.idDocument) =>
+      picked ? couriersApi.uploadApplicationDocument(kind, picked) : Promise.resolve(undefined);
+    const [idDocumentPath, licenceDocumentPath, insuranceDocumentPath] = await Promise.all([
+      upload('id', documents.idDocument),
+      upload('licence', motorised ? documents.licenceDocument : null),
+      upload('insurance', motorised ? documents.insuranceDocument : null),
+    ]);
+
     await couriersApi.submitApplication({
       userId: user.id,
       fullName: identity.fullName,
@@ -58,6 +71,11 @@ export default function CourierSignupScreen() {
       // ranked from `0,0` would be somewhere off the coast of Africa. The same
       // offline geocoder the address book uses turns it into a real centroid.
       base: coordinatesFor(identity.postalCode, identity.city),
+      documents: {
+        ...(idDocumentPath ? { idDocumentPath } : {}),
+        ...(licenceDocumentPath ? { licenceDocumentPath } : {}),
+        ...(insuranceDocumentPath ? { insuranceDocumentPath } : {}),
+      },
     });
     router.replace(routes.courierSignupConfirmed);
   }

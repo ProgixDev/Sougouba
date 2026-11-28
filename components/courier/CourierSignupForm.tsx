@@ -1,18 +1,21 @@
 import { Check, Landmark } from 'lucide-react-native';
 import { MotiView } from 'moti';
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { Controller, useForm } from 'react-hook-form';
 import { KeyboardAvoidingView, Platform, Pressable, ScrollView, View } from 'react-native';
 
+import { DocumentField } from '@/components/business/DocumentField';
 import { Button, CitySelect, Input, Text } from '@/components/ui';
 import { useThemeColors } from '@/hooks/useColorScheme';
 import { i18nResolver } from '@/lib/validation/resolver';
 import { useT } from '@/lib/i18n/useT';
 import {
   VEHICLE_KEYS,
+  courierDocumentsSchema,
   courierIdentitySchema,
   courierVehicleSchema,
   isMotorised,
+  type CourierDocumentsValues,
   type CourierIdentityInput,
   type CourierIdentityValues,
   type CourierVehicleValues,
@@ -21,6 +24,7 @@ import {
 export interface CourierSignupValues {
   identity: CourierIdentityValues;
   vehicle: CourierVehicleValues;
+  documents: CourierDocumentsValues;
 }
 
 export interface CourierSignupFormProps {
@@ -32,11 +36,11 @@ export interface CourierSignupFormProps {
  * Keys, not sentences: this is module scope, so a `t()` here would resolve once
  * at import and freeze the launch language for the life of the process.
  */
-const STEP_KEYS = ['identity', 'vehicle'] as const;
+const STEP_KEYS = ['identity', 'vehicle', 'documents'] as const;
 const LAST_STEP = STEP_KEYS.length - 1;
 
 /**
- * Registration, in two steps rather than one long scroll.
+ * Registration, in three steps rather than one long scroll.
  *
  * Each step is its own `useForm` with its own schema, so leaving a step
  * validates it there and then. One combined form would hold every error until
@@ -44,6 +48,11 @@ const LAST_STEP = STEP_KEYS.length - 1;
  * already forgotten what they typed on the first.
  *
  * The steps are independent forms, so answers survive going back.
+ *
+ * The last step is the papers: a piece of ID for everyone, the licence and the
+ * proof of insurance for a motor vehicle. They are only *picked* here — the
+ * screen uploads them when the whole file is sent — so someone who goes back
+ * and switches to a bike leaves nothing behind.
  *
  * No bank step. It used to ask for a transit and account number that the API
  * refuses to store; payouts are set up on Stripe's own form once the file is
@@ -56,6 +65,7 @@ export function CourierSignupForm({ defaultFullName, onSubmit }: CourierSignupFo
   const [submitting, setSubmitting] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
   const [identity, setIdentity] = useState<CourierIdentityValues | null>(null);
+  const [vehicle, setVehicle] = useState<CourierVehicleValues | null>(null);
 
   const identityForm = useForm<CourierIdentityInput, unknown, CourierIdentityValues>({
     resolver: i18nResolver(t, courierIdentitySchema),
@@ -75,13 +85,23 @@ export function CourierSignupForm({ defaultFullName, onSubmit }: CourierSignupFo
     },
   });
   const chosenVehicle = vehicleForm.watch('vehicle');
+  const motorised = isMotorised(chosenVehicle);
+  // Rebuilt when the vehicle changes: what a bike must attach is not what a car must.
+  const documentsResolver = useMemo(
+    () => i18nResolver<CourierDocumentsValues>(t, courierDocumentsSchema(motorised)),
+    [t, motorised]
+  );
+  const documentsForm = useForm<CourierDocumentsValues>({
+    resolver: documentsResolver,
+    defaultValues: { idDocument: null, licenceDocument: null, insuranceDocument: null },
+  });
 
-  async function finish(vehicle: CourierVehicleValues) {
-    if (!identity) return;
+  async function finish(documents: CourierDocumentsValues) {
+    if (!identity || !vehicle) return;
     setFormError(null);
     setSubmitting(true);
     try {
-      await onSubmit({ identity, vehicle });
+      await onSubmit({ identity, vehicle, documents });
     } catch {
       setFormError(t('courier.sendFailed'));
       setSubmitting(false);
@@ -217,7 +237,7 @@ export function CourierSignupForm({ defaultFullName, onSubmit }: CourierSignupFo
 
             {/* A bike needs neither, and asking for a plate you cannot have is
                 how a form teaches someone it was not written for them. */}
-            {!isMotorised(chosenVehicle) ? (
+            {!motorised ? (
               <View className="rounded-2xl border border-border p-4">
                 <Text variant="caption" tone="muted" className="text-[13px] leading-[19px]">
               {t('courier.signupForm.bikeNote')}
@@ -313,6 +333,61 @@ export function CourierSignupForm({ defaultFullName, onSubmit }: CourierSignupFo
           </View>
         ) : null}
 
+        {step === 2 ? (
+          <View className="gap-4">
+            <Text variant="caption" tone="muted" className="text-[13px] leading-[19px]">
+              {t('courier.signupForm.documentsIntro')}
+            </Text>
+            <Controller
+              control={documentsForm.control}
+              name="idDocument"
+              render={({ field: { onChange, value } }) => (
+                <DocumentField
+                  label={t('courier.signupForm.idDocument')}
+                  helperText={t('courier.signupForm.idDocumentHint')}
+                  value={value}
+                  onChange={onChange}
+                  error={documentsForm.formState.errors.idDocument?.message}
+                  required
+                />
+              )}
+            />
+            {/* A bike has neither to show — the same reason step 2 asks it for no plate. */}
+            {motorised ? (
+              <>
+                <Controller
+                  control={documentsForm.control}
+                  name="licenceDocument"
+                  render={({ field: { onChange, value } }) => (
+                    <DocumentField
+                      label={t('courier.signupForm.licenceDocument')}
+                      helperText={t('courier.signupForm.licenceDocumentHint')}
+                      value={value}
+                      onChange={onChange}
+                      error={documentsForm.formState.errors.licenceDocument?.message}
+                      required
+                    />
+                  )}
+                />
+                <Controller
+                  control={documentsForm.control}
+                  name="insuranceDocument"
+                  render={({ field: { onChange, value } }) => (
+                    <DocumentField
+                      label={t('courier.signupForm.insuranceDocument')}
+                      helperText={t('courier.signupForm.insuranceDocumentHint')}
+                      value={value}
+                      onChange={onChange}
+                      error={documentsForm.formState.errors.insuranceDocument?.message}
+                      required
+                    />
+                  )}
+                />
+              </>
+            ) : null}
+          </View>
+        ) : null}
+
         {step === LAST_STEP ? (
           <View className="flex-row gap-3 rounded-2xl bg-card p-4">
             <Landmark size={18} color={colors.mutedForeground} strokeWidth={2} />
@@ -341,8 +416,13 @@ export function CourierSignupForm({ defaultFullName, onSubmit }: CourierSignupFo
                   setIdentity(values);
                   setStep(1);
                 })();
+              } else if (step === 1) {
+                vehicleForm.handleSubmit((values) => {
+                  setVehicle(values);
+                  setStep(2);
+                })();
               } else {
-                vehicleForm.handleSubmit(finish)();
+                documentsForm.handleSubmit(finish)();
               }
             }}
           />

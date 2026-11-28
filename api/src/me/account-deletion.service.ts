@@ -9,10 +9,15 @@ import {
 } from '@nestjs/common';
 
 import { SubscriptionsService } from '../billing/subscriptions.service.js';
-import { MERCHANT_DOCUMENTS_BUCKET } from '../catalog/media-paths.js';
+import { COURIER_DOCUMENTS_BUCKET, MERCHANT_DOCUMENTS_BUCKET } from '../catalog/media-paths.js';
 import type { Db } from '../db/client.js';
 import { DB } from '../db/db.module.js';
 import { unwrap, unwrapVoid } from '../db/unwrap.js';
+
+/** PostgREST's "no such table in the schema cache", and Postgres's own "undefined table". */
+function isMissingTable(error: { code?: string }): boolean {
+  return error.code === 'PGRST205' || error.code === '42P01';
+}
 
 /** What a scrubbed `NOT NULL` name column reads as afterwards — in the admin, and in a shop's old orders. */
 const DELETED_NAME = 'Compte supprimé';
@@ -92,7 +97,7 @@ export class AccountDeletionService {
     const email = authUser.user?.email ?? null;
 
     await this.eraseCustomerData(userId, email);
-    if (courier) await this.eraseCourier(courier.id);
+    if (courier) await this.eraseCourier(courier.id, userId);
     if (vendor) {
       // Before the shop is blanked: its subscription is found through it.
       await this.subscriptions.cancelForVendor(vendor.id);
@@ -183,7 +188,7 @@ export class AccountDeletionService {
     await unwrapVoid(this.db.from('orders').update({ customer_name: null }).eq('customer_id', userId));
   }
 
-  private async eraseCourier(courierId: string) {
+  private async eraseCourier(courierId: string, userId: string) {
     await unwrapVoid(
       this.db
         .from('couriers')
@@ -202,6 +207,16 @@ export class AccountDeletionService {
     );
     await unwrapVoid(this.db.from('courier_insurance').delete().eq('courier_id', courierId));
     await unwrapVoid(this.db.from('courier_locations').delete().eq('courier_id', courierId));
+    // Their ID, licence and proof of insurance: the row that points at them,
+    // then the files. A database migration `0063` has not reached has no such
+    // table, hence nothing to erase there — and that alone must not stop an
+    // account from being deleted.
+    const papers = await this.db.from('courier_documents').delete().eq('courier_id', courierId);
+    if (papers.error && !isMissingTable(papers.error)) {
+      this.logger.error(`Could not erase the documents of courier ${courierId}: ${papers.error.message}`);
+      throw new InternalServerErrorException('La suppression n’a pas pu être finalisée. Réessayez.');
+    }
+    await this.removeFolder(COURIER_DOCUMENTS_BUCKET, `applications/${userId}`);
   }
 
   private async eraseVendor(vendorId: string, ownerId: string) {

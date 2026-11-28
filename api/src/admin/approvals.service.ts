@@ -16,7 +16,7 @@ import { camelize } from '../db/case.js';
 import { DB } from '../db/db.module.js';
 import { one } from '../db/embed.js';
 import { unwrap, unwrapRpc } from '../db/unwrap.js';
-import { MERCHANT_DOCUMENTS_BUCKET } from '../catalog/media-paths.js';
+import { COURIER_DOCUMENTS_BUCKET, MERCHANT_DOCUMENTS_BUCKET } from '../catalog/media-paths.js';
 import { type AdminAction } from './audit.service.js';
 import { num, type AdminCourierDetail, type AdminUserDetail, type AdminVendorDetail } from './dto/admin-detail.dto.js';
 import type { ReviewDecisionInput, ReviewQuery, UserQuery, VendorReviewQuery } from './dto/admin.dto.js';
@@ -470,6 +470,9 @@ export class ApprovalsService {
    *
    * `insurance` is null for every bike courier by design, so the card needs an
    * empty state rather than a spinner.
+   *
+   * `documents` are the papers attached at registration, each with a signed
+   * URL — see `courierDocuments`. Empty for a file that came without any.
    */
   async courierDetail(id: string): Promise<AdminCourierDetail> {
     const fetched = await unwrap<any>(
@@ -495,9 +498,10 @@ export class ApprovalsService {
     // no raw bank details by design; Stripe collects them during onboarding.
     const payout = one<any>(row.payout);
 
-    const [accountAuth, stats] = await Promise.all([
+    const [accountAuth, stats, documents] = await Promise.all([
       unwrap<{ id: string; email: string | null }[]>(this.db.rpc('admin_auth_users', { p_ids: [row.userId] })),
       unwrap<Record<string, any>>(this.db.rpc('admin_courier_stats', { p_courier_id: id })),
+      this.courierDocuments(id),
     ]);
 
     const base = {
@@ -559,6 +563,7 @@ export class ApprovalsService {
             updatedAt: base.payoutUpdatedAt,
           }
         : null,
+      documents,
       stats: {
         runCount: stats?.runCount ?? 0,
         deliveredCount: stats?.deliveredCount ?? 0,
@@ -570,6 +575,49 @@ export class ApprovalsService {
         openIssues: stats?.openIssues ?? 0,
       },
     };
+  }
+
+  /**
+   * The papers on a courier's file — ID, and for a motor vehicle the licence
+   * and proof of insurance — each with a signed URL into the **private**
+   * `courier-documents` bucket, valid for {@link DOCUMENT_URL_TTL_SECONDS}.
+   * Short for the reason a shop's are: a URL pasted into a chat should stop
+   * working before anyone else opens it. The page re-fetches to renew.
+   *
+   * Read apart from the courier row, and a failure answers "none" rather than
+   * failing the file: a database that migration `0063` has not reached has no
+   * such table, and the rest of the file must still open there.
+   */
+  private async courierDocuments(courierId: string): Promise<AdminCourierDetail['documents']> {
+    const { data, error } = await this.db
+      .from('courier_documents')
+      .select('*')
+      .eq('courier_id', courierId)
+      .maybeSingle();
+    if (error) {
+      this.logger.warn(`Could not read the documents of courier ${courierId}: ${error.message}`);
+      return [];
+    }
+
+    type Kind = AdminCourierDetail['documents'][number]['kind'];
+    const paths = [
+      { kind: 'id' as const, path: data?.id_document_path ?? null },
+      { kind: 'licence' as const, path: data?.licence_document_path ?? null },
+      { kind: 'insurance' as const, path: data?.insurance_document_path ?? null },
+    ].filter((d): d is { kind: Kind; path: string } => d.path !== null);
+    if (paths.length === 0) return [];
+
+    const signed = await this.db.storage
+      .from(COURIER_DOCUMENTS_BUCKET)
+      .createSignedUrls(paths.map((d) => d.path), DOCUMENT_URL_TTL_SECONDS);
+    if (signed.error) this.logger.warn(`Could not sign documents for courier ${courierId}: ${signed.error.message}`);
+    // A file that fails to sign still appears, with no URL — the reviewer
+    // should see that a document was submitted and cannot be opened, not that
+    // none was submitted.
+    return paths.map((d) => ({
+      ...d,
+      url: signed.data?.find((s) => s.path === d.path && !s.error)?.signedUrl ?? null,
+    }));
   }
 
   async decideCourier(adminId: string, courierId: string, to: ReviewDecision, input: ReviewDecisionInput) {

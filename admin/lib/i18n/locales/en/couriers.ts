@@ -69,6 +69,15 @@ export const couriers: Shape<typeof fr> = {
       expiry: 'Expiry',
       joinedOn: 'Joined on',
     },
+    documents: {
+      title: 'Attached documents',
+      id: 'Photo ID',
+      licence: 'Driving licence',
+      insurance: 'Proof of insurance',
+      missing: 'Not provided',
+      linkUnavailable: 'Link unavailable — reload the page',
+      linksExpire: 'Links are valid for ten minutes. Reload the page for new ones.',
+    },
     details: {
       title: 'Details',
       area: 'Area',

@@ -273,6 +273,38 @@ export type Database = {
           },
         ]
       }
+      courier_documents: {
+        Row: {
+          courier_id: string
+          id_document_path: string | null
+          insurance_document_path: string | null
+          licence_document_path: string | null
+          submitted_at: string
+        }
+        Insert: {
+          courier_id: string
+          id_document_path?: string | null
+          insurance_document_path?: string | null
+          licence_document_path?: string | null
+          submitted_at?: string
+        }
+        Update: {
+          courier_id?: string
+          id_document_path?: string | null
+          insurance_document_path?: string | null
+          licence_document_path?: string | null
+          submitted_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "courier_documents_courier_id_fkey"
+            columns: ["courier_id"]
+            isOneToOne: true
+            referencedRelation: "couriers"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       courier_insurance: {
         Row: {
           courier_id: string
@@ -2674,8 +2706,11 @@ export type Database = {
           p_base_lng: number
           p_city: string
           p_full_name: string
+          p_id_document_path?: string
+          p_insurance_document_path?: string
           p_insurance_expiry?: string
           p_insurer_name?: string
+          p_licence_document_path?: string
           p_licence_number: string
           p_phone: string
           p_plate: string

@@ -1,7 +1,7 @@
 'use client';
 import { useEffect, useState } from 'react';
 import { useParams } from 'next/navigation';
-import { CheckCircle2, XCircle, Ban, Phone, Car, ShieldCheck, MapPin } from 'lucide-react';
+import { CheckCircle2, XCircle, Ban, Phone, Car, ShieldCheck, MapPin, ExternalLink } from 'lucide-react';
 import { Breadcrumbs } from '@/components/layout/Breadcrumbs';
 import { Card } from '@/components/ui/Card';
 import { Text } from '@/components/ui/Text';
@@ -14,8 +14,8 @@ import { useToast } from '@/components/Toast';
 import { getCourier, approveCourier, rejectCourier, suspendCourier } from '@/lib/api/couriers';
 import { courierStatusMeta, VEHICLE_LABELS } from '@/lib/statusMeta';
 import { formatDate } from '@/lib/format';
-import { t, useLocale } from '@/lib/i18n';
-import type { AdminCourierDetail } from '@/lib/types';
+import { t, lazy, useLocale } from '@/lib/i18n';
+import type { AdminCourierDetail, CourierDocumentKind } from '@/lib/types';
 import { useAdmin } from '@/lib/permissions';
 
 export default function CourierDetailPage() {
@@ -155,6 +155,50 @@ export default function CourierDetailPage() {
             )}
             <Field label={t('couriers.detail.file.joinedOn')} value={formatDate(courier.joinedAt)} icon={ShieldCheck} />
           </dl>
+
+          {/* Every paper this vehicle calls for is listed, attached or not: a
+              file that came without one — from a build of the app that could not
+              attach any — must say so, not look complete. */}
+          <div className="mt-5">
+            <Text variant="label" tone="muted" className="mb-2">
+              {t('couriers.detail.documents.title')}
+            </Text>
+            <ul className="flex flex-col divide-y divide-border rounded-xl border border-border">
+              {expectedDocuments(courier.vehicle).map((kind) => {
+                const doc = courier.documents?.find((d) => d.kind === kind);
+                return (
+                  <li key={kind} className="flex items-center justify-between gap-3 px-4 py-3">
+                    <Text variant="body" className="font-medium">
+                      {DOCUMENT_LABELS[kind]}
+                    </Text>
+                    {!doc ? (
+                      <Text variant="caption" tone="destructive" className="font-semibold">
+                        {t('couriers.detail.documents.missing')}
+                      </Text>
+                    ) : doc.url ? (
+                      <a
+                        href={doc.url}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-1.5 text-sm font-semibold text-primary hover:underline"
+                      >
+                        {t('common.actions.open')} <ExternalLink size={14} />
+                      </a>
+                    ) : (
+                      <Text variant="caption" tone="muted">
+                        {t('couriers.detail.documents.linkUnavailable')}
+                      </Text>
+                    )}
+                  </li>
+                );
+              })}
+            </ul>
+            {courier.documents && courier.documents.length > 0 && (
+              <Text variant="caption" tone="muted" className="mt-2">
+                {t('couriers.detail.documents.linksExpire')}
+              </Text>
+            )}
+          </div>
         </Card>
 
         <Card className="p-5">
@@ -192,6 +236,17 @@ export default function CourierDetailPage() {
     </div>
   );
 }
+
+/** What a file should carry: ID for everyone, the licence and the insurance for a motor vehicle. */
+function expectedDocuments(vehicle: AdminCourierDetail['vehicle']): CourierDocumentKind[] {
+  return vehicle === 'bike' ? ['id'] : ['id', 'licence', 'insurance'];
+}
+
+const DOCUMENT_LABELS: Record<CourierDocumentKind, string> = lazy(() => ({
+  id: t('couriers.detail.documents.id'),
+  licence: t('couriers.detail.documents.licence'),
+  insurance: t('couriers.detail.documents.insurance'),
+}));
 
 function Field({ label, value, icon: Icon }: { label: string; value: string; icon: typeof Phone }) {
   useLocale();

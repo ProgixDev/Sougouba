@@ -68,6 +68,15 @@ export const couriers = {
       expiry: 'Expiration',
       joinedOn: 'Inscrit le',
     },
+    documents: {
+      title: 'Documents joints',
+      id: 'Pièce d’identité',
+      licence: 'Permis de conduire',
+      insurance: 'Preuve d’assurance',
+      missing: 'Non fourni',
+      linkUnavailable: 'Lien indisponible — rechargez la page',
+      linksExpire: 'Liens valides dix minutes. Rechargez la page pour en obtenir de nouveaux.',
+    },
     details: {
       title: 'Détails',
       area: 'Secteur',

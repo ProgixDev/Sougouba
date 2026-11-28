@@ -103,9 +103,9 @@ export const courier = {
     insurer: 'Compagnie d’assurance',
     policy: 'Numéro de police',
     expiry: 'Échéance (MM/AAAA)',
-    insuranceNote: 'Une preuve d’assurance vous sera demandée à la validation.',
+    insuranceNote: 'La preuve d’assurance se joint à l’étape suivante.',
     bikeNote:
-      'Aucun document de véhicule n’est demandé pour une livraison à vélo. Une pièce d’identité vous sera demandée à la validation.',
+      'Aucun document de véhicule n’est demandé pour une livraison à vélo. Votre pièce d’identité se joint à l’étape suivante.',
     bankName: 'Nom de la banque',
     chooseBank: 'Choisir votre banque',
     bankOther: 'Nom de votre banque',
@@ -114,10 +114,20 @@ export const courier = {
       'Vos gains sont versés par dépôt direct. Ces informations restent visibles de vous seul.',
     transit: 'Transit (5 chiffres)',
     submit: 'Envoyer mon dossier',
+    /** Step 3 — the papers an administrator opens before approving the file. */
+    documentsIntro:
+      'Sougouba vérifie ces documents avant d’approuver votre dossier. Eux seuls y ont accès ; rien n’est montré aux clients ni aux commerces.',
+    idDocument: 'Pièce d’identité',
+    idDocumentHint: 'Permis de conduire, passeport ou carte d’assurance maladie, avec photo.',
+    licenceDocument: 'Permis de conduire',
+    licenceDocumentHint: 'Une photo nette du recto, en cours de validité.',
+    insuranceDocument: 'Preuve d’assurance',
+    insuranceDocumentHint: 'Le certificat de votre assureur, au nom du véhicule déclaré.',
   },
   signupSteps: {
     identity: 'Vous et votre ville',
     vehicle: 'Votre véhicule',
+    documents: 'Vos documents',
     payout: 'Vos versements',
   },
   missionPhase: {

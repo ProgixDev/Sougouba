@@ -301,6 +301,17 @@ export interface AdminCourierDetail {
   insurance: { insurerName: string; policyNumber: string; expiry: string } | null;
 
   /**
+   * The papers attached at registration: ID for every courier, and for a
+   * scooter or a car the driving licence and the proof of insurance. Empty on
+   * a file submitted before they were asked for, or from a build of the app
+   * that could not attach them.
+   *
+   * `url` is a signed URL into the private `courier-documents` bucket, valid
+   * for ten minutes — null if signing failed.
+   */
+  documents: { kind: 'id' | 'licence' | 'insurance'; path: string; url: string | null }[];
+
+  /**
    * ⚠️ A Stripe Connect account, **not** bank details. This database
    * deliberately holds no account or transit numbers; Stripe collects them
    * during Connect onboarding.

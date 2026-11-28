@@ -1,5 +1,6 @@
 import { z } from 'zod';
 
+import { REGISTRATION_DOCUMENT_TYPES } from '../../catalog/dto/vendor.dto.js';
 import { citySchema, postalCodeSchema, refinePostalCodeCity } from '../../geo/address-validation.js';
 
 const vehicleSchema = z.enum(['bike', 'scooter', 'car'], { message: 'Choisissez un véhicule' });
@@ -10,6 +11,26 @@ function isExpired(mmYyyy: string, now = new Date()): boolean {
   if (year < now.getFullYear()) return true;
   return year === now.getFullYear() && month < now.getMonth() + 1;
 }
+
+const documentPathSchema = z.string().trim().min(1).max(300);
+
+/** The papers a courier's file carries: ID for everyone, licence and insurance for a motor vehicle. */
+export const COURIER_DOCUMENT_KINDS = ['id', 'licence', 'insurance'] as const;
+export type CourierDocumentKind = (typeof COURIER_DOCUMENT_KINDS)[number];
+
+/**
+ * Asking for somewhere to upload one of them. Same formats as a shop's
+ * registration documents, and for the same reason: an administrator has to be
+ * able to open the file in a browser.
+ */
+export const courierDocumentUploadSchema = z.object({
+  kind: z.enum(COURIER_DOCUMENT_KINDS),
+  contentType: z.enum(Object.keys(REGISTRATION_DOCUMENT_TYPES) as [keyof typeof REGISTRATION_DOCUMENT_TYPES], {
+    message: 'Format accepté : PDF, JPEG, PNG ou HEIC',
+  }),
+});
+
+export type CourierDocumentUploadInput = z.infer<typeof courierDocumentUploadSchema>;
 
 /**
  * A courier's file. Port of `lib/validation/courier.ts`'s three form steps,
@@ -44,6 +65,16 @@ export const applyCourierSchema = z
     insurerName: z.string().trim().optional(),
     insurancePolicy: z.string().trim().optional(),
     insuranceExpiry: z.string().trim().optional(),
+
+    // Storage paths returned by `POST /couriers/apply/documents`. Optional
+    // here, on purpose: a build of the app from before these existed cannot
+    // attach anything, and refusing its application would lock every courier
+    // on that build out. The current form requires them, the back office shows
+    // a file that came without, and `courier_apply` refuses any path that is
+    // not this person's own upload.
+    idDocumentPath: documentPathSchema.optional(),
+    licenceDocumentPath: documentPathSchema.optional(),
+    insuranceDocumentPath: documentPathSchema.optional(),
   })
   .superRefine((values, ctx) => {
     refinePostalCodeCity(values, ctx);

@@ -14,6 +14,7 @@ import { DispatchService } from './dispatch.service.js';
 import {
   applyCourierSchema,
   completeDeliverySchema,
+  courierDocumentUploadSchema,
   locationPingSchema,
   proofUploadSchema,
   releaseRunSchema,
@@ -22,6 +23,7 @@ import {
   updateCourierSchema,
   type ApplyCourierInput,
   type CompleteDeliveryInput,
+  type CourierDocumentUploadInput,
   type LocationPingInput,
   type ProofUploadInput,
   type ReleaseRunInput,
@@ -65,6 +67,15 @@ export class CourierController {
   @Post('apply')
   apply(@CurrentUser() userId: string, @Body(new ZodValidationPipe(applyCourierSchema)) body: ApplyCourierInput) {
     return this.couriers.apply(userId, body);
+  }
+
+  /** A signed upload URL for one of the file's documents — called before `apply`, once per file. */
+  @Post('apply/documents')
+  documentUpload(
+    @CurrentUser() userId: string,
+    @Body(new ZodValidationPipe(courierDocumentUploadSchema)) body: CourierDocumentUploadInput
+  ) {
+    return this.couriers.createDocumentUpload(userId, body);
   }
 
   @Get('me')

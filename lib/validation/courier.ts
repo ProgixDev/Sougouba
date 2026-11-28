@@ -3,6 +3,7 @@ import { z } from 'zod';
 import type { MessageKey } from '@/lib/i18n';
 
 import { citySchema, postalCodeSchema, refinePostalCodeCity } from './address';
+import { pickedDocumentSchema } from './merchant';
 
 /**
  * The courier's file, in three steps.
@@ -95,6 +96,50 @@ function isExpired(mmYyyy: string, now = new Date()): boolean {
   if (year < now.getFullYear()) return true;
   return year === now.getFullYear() && month < now.getMonth() + 1;
 }
+
+/**
+ * The papers an administrator opens before approving the file: a piece of ID
+ * for every courier, and for a scooter or a car the driving licence and the
+ * proof of insurance. They used to be "requested during review", by nobody and
+ * nowhere — the file reached the back office as typed numbers with nothing to
+ * check them against.
+ *
+ * A function of the vehicle because the step that collects them comes after
+ * the one that chooses it: a bike is asked for neither of the last two, and a
+ * rule that required them anyway would be a form that cannot be finished.
+ *
+ * Picked here, uploaded only when the whole application is sent — the same
+ * arrangement as a shop's documents (`pickedDocumentSchema`).
+ */
+export function courierDocumentsSchema(motorised: boolean) {
+  return z
+    .object({
+      idDocument: pickedDocumentSchema.nullable(),
+      licenceDocument: pickedDocumentSchema.nullable(),
+      insuranceDocument: pickedDocumentSchema.nullable(),
+    })
+    .superRefine((values, ctx) => {
+      if (!values.idDocument) {
+        ctx.addIssue({ code: 'custom', path: ['idDocument'], message: 'validation.courier.idDocumentRequired' });
+      }
+      if (!motorised) return;
+      if (!values.licenceDocument) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['licenceDocument'],
+          message: 'validation.courier.licenceDocumentRequired',
+        });
+      }
+      if (!values.insuranceDocument) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['insuranceDocument'],
+          message: 'validation.courier.insuranceDocumentRequired',
+        });
+      }
+    });
+}
+export type CourierDocumentsValues = z.infer<ReturnType<typeof courierDocumentsSchema>>;
 
 export const courierSchema = z.object({
   identity: courierIdentitySchema,

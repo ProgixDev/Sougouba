@@ -29,6 +29,8 @@ import type { Db } from '../db/client.js';
 export const VENDOR_MEDIA_BUCKET = 'vendor-media';
 /** Private: identity papers, permits, bank letters. Read only through signed URLs. */
 export const MERCHANT_DOCUMENTS_BUCKET = 'merchant-documents';
+/** Private: a courier's ID, driving licence and proof of insurance. Read only through signed URLs. */
+export const COURIER_DOCUMENTS_BUCKET = 'courier-documents';
 export const PRODUCT_MEDIA_BUCKET = 'product-media';
 
 /**

@@ -1,3 +1,8 @@
+import { File } from 'expo-file-system';
+import { fetch } from 'expo/fetch';
+
+import type { PickedDocument } from '../../lib/validation/merchant';
+
 import { api, ApiError } from '../http';
 import type {
   Courier,
@@ -76,6 +81,40 @@ export interface CourierApplication {
   postalCode?: string;
   base: { lat: number; lng: number };
   photoUrl?: string;
+  /** Storage paths returned by {@link uploadApplicationDocument}. */
+  documents?: {
+    idDocumentPath?: string;
+    licenceDocumentPath?: string;
+    insuranceDocumentPath?: string;
+  };
+}
+
+export type CourierDocumentKind = 'id' | 'licence' | 'insurance';
+
+/**
+ * Upload one of the file's documents and return where it landed.
+ *
+ * The same two hops as a shop's (`vendorsApi.uploadRegistrationDocument`): the
+ * API picks the path and signs a one-shot upload URL for it — a courier holds
+ * no Storage policy on this bucket, so nothing on the device can overwrite a
+ * document once an administrator has read it — then the file goes straight to
+ * Storage rather than through the API. `courier_apply` later refuses any path
+ * with nothing behind it.
+ */
+export async function uploadApplicationDocument(kind: CourierDocumentKind, document: PickedDocument): Promise<string> {
+  const { path, uploadUrl } = await api<{ path: string; uploadUrl: string }>('/couriers/apply/documents', {
+    method: 'POST',
+    body: { kind, contentType: document.mimeType },
+  });
+  const response = await fetch(uploadUrl, {
+    method: 'PUT',
+    headers: { 'Content-Type': document.mimeType },
+    body: new File(document.uri),
+  });
+  if (!response.ok) {
+    throw new ApiError(response.status, 'Envoi du document impossible. Veuillez réessayer.');
+  }
+  return path;
 }
 
 /**
@@ -108,6 +147,7 @@ export async function submitApplication(input: CourierApplication): Promise<Cour
             insuranceExpiry: input.insurance.expiry,
           }
         : {}),
+      ...input.documents,
     },
   }));
 }

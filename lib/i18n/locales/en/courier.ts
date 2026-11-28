@@ -103,9 +103,9 @@ export const courier: Widen<typeof reference> = {
     insurer: 'Insurance company',
     policy: 'Policy number',
     expiry: 'Expiry (MM/YYYY)',
-    insuranceNote: 'Proof of insurance will be requested during review.',
+    insuranceNote: 'You attach the proof of insurance at the next step.',
     bikeNote:
-      'No vehicle documents are needed to deliver by bike. Photo ID will be requested during review.',
+      'No vehicle documents are needed to deliver by bike. You attach your photo ID at the next step.',
     bankName: 'Bank name',
     chooseBank: 'Choose your bank',
     bankOther: 'Your bank’s name',
@@ -113,10 +113,19 @@ export const courier: Widen<typeof reference> = {
     payoutNote: 'Your earnings are paid by direct deposit. These details stay visible to you alone.',
     transit: 'Transit number (5 digits)',
     submit: 'Send my application',
+    documentsIntro:
+      'Sougouba checks these documents before approving your file. Only they can open them; nothing is shown to customers or shops.',
+    idDocument: 'Photo ID',
+    idDocumentHint: 'Driving licence, passport or health insurance card, with your photo.',
+    licenceDocument: 'Driving licence',
+    licenceDocumentHint: 'A sharp photo of the front, still valid.',
+    insuranceDocument: 'Proof of insurance',
+    insuranceDocumentHint: 'The certificate from your insurer, for the vehicle you declared.',
   },
   signupSteps: {
     identity: 'You and your city',
     vehicle: 'Your vehicle',
+    documents: 'Your documents',
     payout: 'Your payouts',
   },
   missionPhase: {

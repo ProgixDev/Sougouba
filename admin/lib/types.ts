@@ -337,6 +337,8 @@ export interface AdminCourierListItem {
   insuranceExpiry: string | null;
 }
 
+export type CourierDocumentKind = 'id' | 'licence' | 'insurance';
+
 /** `GET /admin/couriers/:id`. */
 export interface AdminCourierDetail {
   id: ID;
@@ -362,6 +364,13 @@ export interface AdminCourierDetail {
   account: { id: ID; fullName: string; email: string | null; avatarUrl: string | null; memberSince: string };
   /** Null for a bike courier — insurance is not required for one. */
   insurance: { insurerName: string; policyNumber: string; expiry: string } | null;
+  /**
+   * The papers attached at registration: ID for every courier, the driving
+   * licence and proof of insurance for a scooter or a car. Empty on a file that
+   * came without them; absent from an API that predates them. `url` is a signed
+   * link valid for ten minutes — null if signing failed.
+   */
+  documents?: { kind: CourierDocumentKind; path: string; url: string | null }[];
   /**
    * ⚠️ A Stripe Connect account, **not** bank details. The mobile app's
    * `CourierPayout` (`{ bankId, transit, account }`) has no equivalent here —

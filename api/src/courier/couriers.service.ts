@@ -1,4 +1,7 @@
+import { randomUUID } from 'node:crypto';
+
 import {
+  BadRequestException,
   ConflictException,
   Inject,
   Injectable,
@@ -7,14 +10,20 @@ import {
 } from '@nestjs/common';
 import type { PostgrestError } from '@supabase/supabase-js';
 
-
+import { REGISTRATION_DOCUMENT_TYPES } from '../catalog/dto/vendor.dto.js';
+import { COURIER_DOCUMENTS_BUCKET } from '../catalog/media-paths.js';
 import type { Db } from '../db/client.js';
 import { camelize, snakeize } from '../db/case.js';
 import { DB } from '../db/db.module.js';
 import { unwrap, unwrapRpc } from '../db/unwrap.js';
 import { hydrateOrders } from '../orders/order-view.js';
 import { GeoService } from '../geo/geo.service.js';
-import type { ApplyCourierInput, SetShiftInput, UpdateCourierInput } from './dto/courier.dto.js';
+import type {
+  ApplyCourierInput,
+  CourierDocumentUploadInput,
+  SetShiftInput,
+  UpdateCourierInput,
+} from './dto/courier.dto.js';
 
 /** Postgres's own code for "unique violation". */
 const UNIQUE_VIOLATION = '23505';
@@ -28,12 +37,56 @@ function isUniqueViolation(error: PostgrestError | null, constraint: string): bo
   return `${error.message} ${error.details ?? ''}`.includes(constraint);
 }
 
+/**
+ * The document arguments of `courier_apply` — named only when a document was
+ * attached. An application without any (an older build of the app) then makes
+ * exactly the call it always made, which a database migration `0063` has not
+ * reached yet still answers.
+ */
+function documentArgs(input: ApplyCourierInput) {
+  if (!input.idDocumentPath && !input.licenceDocumentPath && !input.insuranceDocumentPath) return {};
+  return {
+    p_id_document_path: input.idDocumentPath,
+    p_licence_document_path: input.licenceDocumentPath,
+    p_insurance_document_path: input.insuranceDocumentPath,
+  };
+}
+
 @Injectable()
 export class CouriersService {
   constructor(
     @Inject(DB) private readonly db: Db,
     private readonly geo: GeoService
   ) {}
+
+  /**
+   * Somewhere to upload one of the file's documents, before the file exists.
+   *
+   * The same arrangement as a shop's (`VendorsService.createDocumentUpload`):
+   * the courier's id does not exist until `apply` commits, so documents go
+   * under the *account's* id — `applications/<userId>/<kind>-<uuid>.<ext>` —
+   * the API picks the whole path, and the one-shot signed upload URL it hands
+   * back is the only way a file gets into this bucket. Nothing a courier holds
+   * can overwrite or delete a document after an administrator has read it.
+   *
+   * `courier_apply` then refuses any path outside this account's folder or
+   * with no object behind it, in the same transaction as the insert.
+   *
+   * ⚠️ A courier who uploads and never submits leaves files behind. Bounded by
+   * the rate limiter, but nothing purges them yet.
+   */
+  async createDocumentUpload(userId: string, input: CourierDocumentUploadInput) {
+    const existing = await unwrap<{ id: string } | null>(
+      this.db.from('couriers').select('id').eq('user_id', userId).maybeSingle()
+    );
+    if (existing) throw new ConflictException('This account already has a courier file');
+
+    const ext = REGISTRATION_DOCUMENT_TYPES[input.contentType];
+    const path = `applications/${userId}/${input.kind}-${randomUUID()}.${ext}`;
+    const { data, error } = await this.db.storage.from(COURIER_DOCUMENTS_BUCKET).createSignedUploadUrl(path);
+    if (error || !data) throw new InternalServerErrorException('Could not prepare the upload');
+    return { path, uploadUrl: data.signedUrl, contentType: input.contentType };
+  }
 
   /**
    * A courier registers.
@@ -73,6 +126,7 @@ export class CouriersService {
         p_insurer_name: input.insurerName,
         p_policy_number: input.insurancePolicy,
         p_insurance_expiry: input.insuranceExpiry,
+        ...documentArgs(input),
       }),
       (error) => {
         // The pre-check above is a friendly fast path, not the guarantee — two
@@ -80,6 +134,11 @@ export class CouriersService {
         // holds the rule.
         if (isUniqueViolation(error, 'couriers_user_id_unique')) {
           throw new ConflictException('This account already has a courier file');
+        }
+        // `courier_apply`'s own check: a document path outside this account's
+        // folder, or with nothing uploaded behind it.
+        if (error.code === '22023' && error.message.startsWith('document_not_found:')) {
+          throw new BadRequestException('Un document joint est introuvable — ajoutez-le de nouveau');
         }
         throw unexpectedDbError(error);
       }
