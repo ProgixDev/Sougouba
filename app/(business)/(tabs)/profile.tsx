@@ -20,6 +20,7 @@ import {
 import { useEffect } from 'react';
 import { Pressable, ScrollView, Switch, View } from 'react-native';
 
+import { DeleteAccountSheet } from '@/components/auth/DeleteAccountSheet';
 import { CounterHeader, DeliveryGrid } from '@/components/business';
 import {
   Badge,
@@ -55,7 +56,7 @@ export default function BusinessProfileScreen() {
   const tabBarInset = useTabBarInset();
   const user = useSessionStore((s) => s.user);
   const signOut = useSessionStore((s) => s.signOut);
-  const { confirmDeleteAccount } = useDeleteAccount();
+  const { confirmDeleteAccount, sheet: deleteAccountSheet } = useDeleteAccount();
   const { vendor, loading, missing, approved, accepted, reload: reloadVendor } = useOwnerVendor();
   const plan = usePlatformPlan();
   // `accepted`: a shop offline for its subscription keeps this screen, which is where it pays.
@@ -378,6 +379,8 @@ export default function BusinessProfileScreen() {
           </Pressable>
         </Reveal>
       </ScrollView>
+
+      <DeleteAccountSheet {...deleteAccountSheet} />
     </View>
   );
 }

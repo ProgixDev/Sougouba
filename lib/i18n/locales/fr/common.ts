@@ -123,6 +123,11 @@ export const common = {
       'Votre profil, vos adresses et vos favoris seront supprimés définitivement, et vos points Sougouba seront perdus. L’historique des commandes est conservé sans votre nom, pour des raisons comptables. Cette action est irréversible.',
     confirmAction: 'Supprimer',
     failedTitle: 'Suppression impossible',
+    /** What has to be typed before the button works — `DeleteAccountSheet`. */
+    confirmWord: 'SUPPRIMER',
+    typePrompt: 'Pour confirmer, écrivez %{word} ci-dessous.',
+    typeLabel: 'Écrivez %{word}',
+    keep: 'Garder mon compte',
   },
   /** How to reach the door: checkout, the address form, the courier's run and the order. */
   deliveryInstructions: {

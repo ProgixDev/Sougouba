@@ -21,6 +21,7 @@ import type { LucideIcon } from 'lucide-react-native';
 import { useCallback, useState } from 'react';
 import { Alert, Pressable, ScrollView, Switch, View } from 'react-native';
 
+import { DeleteAccountSheet } from '@/components/auth/DeleteAccountSheet';
 import { ProfileHeader } from '@/components/customer';
 import { LanguageToggle, Reveal, Text } from '@/components/ui';
 import { authApi, loyaltyApi } from '@/data/api';
@@ -47,7 +48,7 @@ export default function CustomerProfileScreen() {
   const user = useSessionStore((s) => s.user);
   const updateUser = useSessionStore((s) => s.updateUser);
   const signOut = useSessionStore((s) => s.signOut);
-  const { confirmDeleteAccount } = useDeleteAccount();
+  const { confirmDeleteAccount, sheet: deleteAccountSheet } = useDeleteAccount();
   const { chooseSource } = useImagePicker();
 
   const preference = useThemeStore((s) => s.preference);
@@ -256,6 +257,8 @@ export default function CustomerProfileScreen() {
           </Text>
         </Reveal>
       </ScrollView>
+
+      <DeleteAccountSheet {...deleteAccountSheet} />
     </View>
   );
 }

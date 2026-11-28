@@ -17,6 +17,7 @@ import {
 import { useCallback } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, Switch, View } from 'react-native';
 
+import { DeleteAccountSheet } from '@/components/auth/DeleteAccountSheet';
 import { CourierGate, CourierSlabSurface, onCourierSlab } from '@/components/courier';
 import { Avatar, LanguageToggle, Reveal, Text } from '@/components/ui';
 import { BASE_FARE_CAD, PER_KM_CAD } from '@/data/courierPay';
@@ -64,7 +65,7 @@ export default function CourierProfileScreen() {
   const colors = useThemeColors();
   const user = useSessionStore((s) => s.user);
   const signOut = useSessionStore((s) => s.signOut);
-  const { confirmDeleteAccount } = useDeleteAccount();
+  const { confirmDeleteAccount, sheet: deleteAccountSheet } = useDeleteAccount();
   const preference = useThemeStore((s) => s.preference);
   const setPreference = useThemeStore((s) => s.setPreference);
   const isDark = preference === 'dark';
@@ -327,6 +328,8 @@ export default function CourierProfileScreen() {
           </Reveal>
         </View>
       </ScrollView>
+
+      <DeleteAccountSheet {...deleteAccountSheet} />
     </View>
   );
 }

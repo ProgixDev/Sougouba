@@ -110,6 +110,10 @@ export const common: Widen<typeof reference> = {
       'Your profile, addresses and favourites will be permanently deleted, and your Sougouba points will be lost. Order history is kept without your name, for accounting reasons. This cannot be undone.',
     confirmAction: 'Delete',
     failedTitle: 'Could not delete the account',
+    confirmWord: 'DELETE',
+    typePrompt: 'To confirm, type %{word} below.',
+    typeLabel: 'Type %{word}',
+    keep: 'Keep my account',
   },
   deliveryInstructions: {
     title: 'Delivery instructions',
