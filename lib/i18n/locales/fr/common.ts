@@ -115,6 +115,12 @@ export const common = {
     unsupportedBody: 'Choisissez une photo JPEG, PNG ou WebP.',
     uploadFailed: 'Envoi de la photo impossible. Vérifiez votre connexion et réessayez.',
   },
+  /** `useSignOut` — the one question asked before signing out, on the three profiles. */
+  signOut: {
+    confirmTitle: 'Se déconnecter ?',
+    confirmBody: 'Vous ne recevrez plus de notifications sur cet appareil jusqu’à votre prochaine connexion.',
+    confirmAction: 'Se déconnecter',
+  },
   /** One wording for the three profiles: the consequence is the same whatever the role. */
   deleteAccount: {
     action: 'Supprimer mon compte',

@@ -27,6 +27,7 @@ import { useCourierEarnings } from '@/hooks/useCourierEarnings';
 import { useCourierPayouts } from '@/hooks/useCourierPayouts';
 import { useCourierProfile } from '@/hooks/useCourierProfile';
 import { useDeleteAccount } from '@/hooks/useDeleteAccount';
+import { useSignOut } from '@/hooks/useSignOut';
 import { useTabBarInset } from '@/hooks/useTabBarInset';
 import { formatCad, formatMonthYear, formatRating } from '@/lib/format';
 import { formatDistance } from '@/lib/geo';
@@ -64,7 +65,7 @@ export default function CourierProfileScreen() {
   const tabBarInset = useTabBarInset();
   const colors = useThemeColors();
   const user = useSessionStore((s) => s.user);
-  const signOut = useSessionStore((s) => s.signOut);
+  const { confirmSignOut } = useSignOut();
   const { confirmDeleteAccount, sheet: deleteAccountSheet } = useDeleteAccount();
   const preference = useThemeStore((s) => s.preference);
   const setPreference = useThemeStore((s) => s.setPreference);
@@ -293,7 +294,7 @@ export default function CourierProfileScreen() {
           <Reveal index={4}>
             <Pressable
               accessibilityRole="button"
-              onPress={signOut}
+              onPress={confirmSignOut}
               className="flex-row items-center gap-3 rounded-[20px] bg-card p-4 active:opacity-80"
             >
               <View className="w-9 h-9 items-center justify-center rounded-full bg-destructive/10">

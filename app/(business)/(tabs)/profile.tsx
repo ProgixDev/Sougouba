@@ -38,6 +38,7 @@ import type { VendorHours } from '@/data/types';
 import { useThemeColors } from '@/hooks/useColorScheme';
 import { useDeleteAccount } from '@/hooks/useDeleteAccount';
 import { useMerchantSubscription } from '@/hooks/useMerchantSubscription';
+import { useSignOut } from '@/hooks/useSignOut';
 import { useTabBarInset } from '@/hooks/useTabBarInset';
 import { useOwnerVendor } from '@/hooks/useOwnerVendor';
 import { formatCad, formatDate, formatPercent } from '@/lib/format';
@@ -55,7 +56,7 @@ export default function BusinessProfileScreen() {
   const t = useT();
   const tabBarInset = useTabBarInset();
   const user = useSessionStore((s) => s.user);
-  const signOut = useSessionStore((s) => s.signOut);
+  const { confirmSignOut } = useSignOut();
   const { confirmDeleteAccount, sheet: deleteAccountSheet } = useDeleteAccount();
   const { vendor, loading, missing, approved, accepted, reload: reloadVendor } = useOwnerVendor();
   const plan = usePlatformPlan();
@@ -353,7 +354,7 @@ export default function BusinessProfileScreen() {
           <Pressable
             accessibilityRole="button"
             accessibilityLabel={t('business.shopProfile.signOut')}
-            onPress={signOut}
+            onPress={confirmSignOut}
             className="flex-row items-center gap-3 p-4 active:bg-muted"
           >
             <View className="w-9 h-9 items-center justify-center rounded-full bg-destructive/10">

@@ -103,6 +103,11 @@ export const common: Widen<typeof reference> = {
     unsupportedBody: 'Choose a JPEG, PNG or WebP photo.',
     uploadFailed: 'Could not upload the photo. Check your connection and try again.',
   },
+  signOut: {
+    confirmTitle: 'Sign out?',
+    confirmBody: 'You will stop receiving notifications on this device until you sign in again.',
+    confirmAction: 'Sign out',
+  },
   deleteAccount: {
     action: 'Delete my account',
     confirmTitle: 'Delete your account?',

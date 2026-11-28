@@ -30,6 +30,7 @@ import { useColorScheme, useThemeColors } from '@/hooks/useColorScheme';
 import { useCustomerStats } from '@/hooks/useCustomerStats';
 import { useDeleteAccount } from '@/hooks/useDeleteAccount';
 import { useImagePicker } from '@/hooks/useImagePicker';
+import { useSignOut } from '@/hooks/useSignOut';
 import { useTabBarInset } from '@/hooks/useTabBarInset';
 import { formatCad, formatMonthYear } from '@/lib/format';
 import { mediaUrl } from '@/lib/media';
@@ -47,7 +48,7 @@ export default function CustomerProfileScreen() {
   const colors = useThemeColors();
   const user = useSessionStore((s) => s.user);
   const updateUser = useSessionStore((s) => s.updateUser);
-  const signOut = useSessionStore((s) => s.signOut);
+  const { confirmSignOut } = useSignOut();
   const { confirmDeleteAccount, sheet: deleteAccountSheet } = useDeleteAccount();
   const { chooseSource } = useImagePicker();
 
@@ -246,7 +247,7 @@ export default function CustomerProfileScreen() {
 
         <Reveal delay={320}>
           <View className="mt-6 mx-5 rounded-[20px] bg-card overflow-hidden">
-            <NavRow icon={LogOut} label={t('customer.profile.signOut')} destructive onPress={signOut} />
+            <NavRow icon={LogOut} label={t('customer.profile.signOut')} destructive onPress={confirmSignOut} />
             <Divider />
             <NavRow icon={Trash2} label={t('common.deleteAccount.action')} destructive onPress={confirmDeleteAccount} />
           </View>
