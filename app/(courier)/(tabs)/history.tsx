@@ -70,7 +70,7 @@ export default function CourierHistoryScreen() {
 
   if (profileLoading) return null;
   if (gate) {
-    return <CourierGate state={gate} reason={courier?.statusReason} />;
+    return <CourierGate state={gate} reason={courier?.statusReason} onRefresh={reload} />;
   }
 
   return (

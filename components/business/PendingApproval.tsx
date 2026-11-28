@@ -1,7 +1,7 @@
 import { router } from 'expo-router';
 import { CircleX, Clock3, PencilLine, ShieldCheck, Store } from 'lucide-react-native';
-import { useEffect, useState } from 'react';
-import { Linking, ScrollView, View } from 'react-native';
+import { useCallback, useEffect, useState } from 'react';
+import { Linking, RefreshControl, ScrollView, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Button, Skeleton, Text } from '@/components/ui';
@@ -16,6 +16,8 @@ import { routes } from '@/lib/routes';
 
 export interface PendingApprovalProps {
   state: ShopGateState;
+  /** Re-reads the shop. Pulling the screen down calls it. */
+  onRefresh?: () => Promise<void>;
 }
 
 /**
@@ -40,11 +42,26 @@ export interface PendingApprovalProps {
  *
  * Rendered by all five business tabs rather than each writing its own version —
  * they are all the same account in the same state.
+ *
+ * It can be pulled down to ask again, for the reason `CourierGate` gives: the
+ * answer arrives as a notification, and without one the screen kept saying
+ * "pending" until the merchant changed tab.
  */
-export function PendingApproval({ state }: PendingApprovalProps) {
+export function PendingApproval({ state, onRefresh }: PendingApprovalProps) {
   const t = useT();
   const colors = useThemeColors();
   const tabBarInset = useTabBarInset();
+  const [refreshing, setRefreshing] = useState(false);
+  /** Bumped by a pull, so the administrator's message is read again too. */
+  const [asked, setAsked] = useState(0);
+  const refresh = useCallback(async () => {
+    if (!onRefresh) return;
+    setRefreshing(true);
+    // A failed read leaves the screen as it was; the spinner must not stay.
+    await onRefresh().catch(() => undefined);
+    setAsked((n) => n + 1);
+    setRefreshing(false);
+  }, [onRefresh]);
 
   const answered = state === 'changes' || state === 'rejected';
   /** Undefined while it is being read; null when there is none, or it could not be read. */
@@ -60,7 +77,7 @@ export function PendingApproval({ state }: PendingApprovalProps) {
     return () => {
       active = false;
     };
-  }, [answered, state]);
+  }, [answered, state, asked]);
 
   const Icon = { missing: Store, pending: Clock3, changes: PencilLine, rejected: CircleX }[state];
   const tint = state === 'rejected' ? colors.destructive : colors.primary;
@@ -72,6 +89,7 @@ export function PendingApproval({ state }: PendingApprovalProps) {
         // The tab bar is positioned absolutely so content scrolls under its
         // blur; every scroll container inside `(tabs)` reserves this.
         contentContainerStyle={{ padding: 20, paddingBottom: tabBarInset + 28, gap: 20 }}
+        refreshControl={onRefresh ? <RefreshControl refreshing={refreshing} onRefresh={refresh} /> : undefined}
       >
         <View className="items-start gap-4 pt-6">
           <View className="w-16 h-16 rounded-full items-center justify-center" style={{ backgroundColor: `${tint}1A` }}>

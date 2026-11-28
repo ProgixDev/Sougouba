@@ -1,6 +1,7 @@
 import { router } from 'expo-router';
 import { CircleX, Clock3, FileText, PencilLine, ShieldCheck } from 'lucide-react-native';
-import { Linking, ScrollView, View } from 'react-native';
+import { useCallback, useState } from 'react';
+import { Linking, RefreshControl, ScrollView, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Button, Text } from '@/components/ui';
@@ -16,6 +17,8 @@ export interface CourierGateProps {
   state: CourierGateState;
   /** What an administrator wrote when they sent the file back or refused it. */
   reason?: string | null;
+  /** Re-reads the file. Pulling the screen down calls it. */
+  onRefresh?: () => Promise<void>;
 }
 
 /**
@@ -36,11 +39,24 @@ export interface CourierGateProps {
  *
  * Rendered by all four courier tabs rather than each writing its own version:
  * they are the same account in the same state.
+ *
+ * It can be pulled down to ask again. The answer to a waiting file arrives as
+ * a notification, and a phone that has refused notifications — or a tab that
+ * was already open when the decision was taken — otherwise went on saying
+ * "pending" until the courier happened to change tab.
  */
-export function CourierGate({ state, reason }: CourierGateProps) {
+export function CourierGate({ state, reason, onRefresh }: CourierGateProps) {
   const t = useT();
   const colors = useThemeColors();
   const tabBarInset = useTabBarInset();
+  const [refreshing, setRefreshing] = useState(false);
+  const refresh = useCallback(async () => {
+    if (!onRefresh) return;
+    setRefreshing(true);
+    // A failed read leaves the screen as it was; the spinner must not stay.
+    await onRefresh().catch(() => undefined);
+    setRefreshing(false);
+  }, [onRefresh]);
 
   const answered = state === 'changes' || state === 'rejected';
   const Icon = { missing: FileText, pending: Clock3, changes: PencilLine, rejected: CircleX }[state];
@@ -53,6 +69,7 @@ export function CourierGate({ state, reason }: CourierGateProps) {
         // The tab bar is positioned absolutely so content scrolls under its
         // blur; every scroll container inside `(tabs)` reserves this.
         contentContainerStyle={{ padding: 20, paddingBottom: tabBarInset + 28, gap: 20 }}
+        refreshControl={onRefresh ? <RefreshControl refreshing={refreshing} onRefresh={refresh} /> : undefined}
       >
         <View className="items-start gap-4 pt-6">
           <View className="w-16 h-16 rounded-full items-center justify-center" style={{ backgroundColor: `${tint}1A` }}>

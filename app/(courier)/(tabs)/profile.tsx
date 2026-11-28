@@ -87,7 +87,7 @@ export default function CourierProfileScreen() {
 
   if (loading) return null;
   if (gate) {
-    return <CourierGate state={gate} reason={courier?.statusReason} />;
+    return <CourierGate state={gate} reason={courier?.statusReason} onRefresh={reload} />;
   }
   if (!courier) return null;
 

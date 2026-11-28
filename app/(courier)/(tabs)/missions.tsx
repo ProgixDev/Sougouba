@@ -169,7 +169,7 @@ export default function MissionsScreen() {
 
   if (loading) return null;
   if (gate) {
-    return <CourierGate state={gate} reason={courier?.statusReason} />;
+    return <CourierGate state={gate} reason={courier?.statusReason} onRefresh={reload} />;
   }
 
   // Something is always on the map: mid-run it is the run, otherwise where the

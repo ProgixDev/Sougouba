@@ -146,7 +146,7 @@ export default function BusinessCatalogScreen() {
   // A shop that is filed but not cleared is as unusable as no shop at all,
   // and for the merchant it is a different sentence — see `PendingApproval`.
   if (gate) {
-    return <PendingApproval state={gate} />;
+    return <PendingApproval state={gate} onRefresh={reload} />;
   }
 
   return (
