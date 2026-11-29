@@ -1,12 +1,12 @@
 'use client';
 import { useCallback, useEffect, useState } from 'react';
-import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { AlertCircle, Ban, Clock, Package, Search, ShoppingCart, Store, Truck, Wallet } from 'lucide-react';
+import { AlertCircle, Ban, Package, Search, ShoppingCart, Wallet } from 'lucide-react';
 import { Card } from '@/components/ui/Card';
 import { Text } from '@/components/ui/Text';
 import { StatusBadge } from '@/components/data/StatusBadge';
 import { DataTable, type Column } from '@/components/data/DataTable';
+import { StuckOrders } from '@/components/orders/StuckOrders';
 import { ExportButton } from '@/components/data/ExportButton';
 import { csvDate, type CsvColumn } from '@/lib/csv';
 import { Avatar, BarSeries, Breakdown, CHART, KpiCard, KpiGrid, PageHeader, SectionCard } from '@/components/insights/Insights';
@@ -169,107 +169,7 @@ export default function OrdersPage() {
         }
       />
 
-      {unanswered && unanswered.orders.length > 0 && (
-        <Card className="border border-destructive/40 p-5" elevated={false}>
-          <div className="mb-1 flex items-center gap-2">
-            <Store size={17} className="text-destructive" />
-            <Text variant="subtitle">{t('orders.list.unanswered.title', { count: unanswered.orders.length })}</Text>
-          </div>
-          <Text variant="caption" tone="muted" className="mb-3">
-            {unanswered.cancelAfterMin > 0
-              ? t('orders.list.unanswered.autoCancel', { minutes: unanswered.cancelAfterMin })
-              : t('orders.list.autoCancelOff')}
-          </Text>
-          <ul className="flex flex-col">
-            {unanswered.orders.map((o) => (
-              <li key={o.orderId} className="border-b border-border last:border-0">
-                <Link href={`/orders/${o.orderId}`} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 py-2.5 hover:bg-muted">
-                  <div className="min-w-0">
-                    <Text variant="body" className="font-medium">
-                      #{o.orderId.slice(0, 8)} · {o.vendorName}
-                    </Text>
-                    <Text variant="caption" tone="muted">
-                      {o.customerName ?? t('orders.roles.customer')} · {formatCad(o.totalCad)}
-                    </Text>
-                  </div>
-                  <Text variant="body" className="tabular font-semibold text-destructive">
-                    {waitingLabel(o.waitingMin)}
-                  </Text>
-                </Link>
-              </li>
-            ))}
-          </ul>
-        </Card>
-      )}
-
-      {latePickups && latePickups.pickups.length > 0 && (
-        <Card className="border border-destructive/40 p-5" elevated={false}>
-          <div className="mb-1 flex items-center gap-2">
-            <Clock size={17} className="text-destructive" />
-            <Text variant="subtitle">{t('orders.list.latePickups.title', { count: latePickups.pickups.length })}</Text>
-          </div>
-          <Text variant="caption" tone="muted" className="mb-3">
-            {latePickups.releaseAfterMin > 0
-              ? t('orders.list.latePickups.autoRelease', { minutes: latePickups.releaseAfterMin })
-              : t('orders.list.latePickups.autoReleaseOff')}
-          </Text>
-          <ul className="flex flex-col">
-            {latePickups.pickups.map((p) => (
-              <li key={p.orderId} className="border-b border-border last:border-0">
-                <Link href={`/orders/${p.orderId}`} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 py-2.5 hover:bg-muted">
-                  <div className="min-w-0">
-                    <Text variant="body" className="font-medium">
-                      #{p.orderId.slice(0, 8)} · {p.vendorName}
-                    </Text>
-                    <Text variant="caption" tone="muted">
-                      {t('orders.list.latePickups.courier', { name: p.courierName })} · {formatCad(p.totalCad)}
-                      {p.hasOpenIssue ? ` · ${t('orders.list.latePickups.issueReported')}` : ''}
-                    </Text>
-                  </div>
-                  <Text variant="body" className="tabular font-semibold text-destructive">
-                    {t('orders.list.latePickups.late', { duration: waitingLabel(p.lateMin) })}
-                  </Text>
-                </Link>
-              </li>
-            ))}
-          </ul>
-        </Card>
-      )}
-
-      {waiting && waiting.orders.length > 0 && (
-        <Card className="border border-destructive/40 p-5" elevated={false}>
-          <div className="mb-1 flex items-center gap-2">
-            <Truck size={17} className="text-destructive" />
-            <Text variant="subtitle">{t('orders.list.waiting.title', { count: waiting.orders.length })}</Text>
-          </div>
-          <Text variant="caption" tone="muted" className="mb-3">
-            {t('orders.list.waiting.intro', { minutes: waiting.alertAfterMin })}{' '}
-            {waiting.cancelAfterMin > 0
-              ? t('orders.list.waiting.autoCancel', { minutes: waiting.cancelAfterMin })
-              : t('orders.list.autoCancelOff')}
-          </Text>
-          <ul className="flex flex-col">
-            {waiting.orders.map((o) => (
-              <li key={o.orderId} className="border-b border-border last:border-0">
-                <Link href={`/orders/${o.orderId}`} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 py-2.5 hover:bg-muted">
-                  <div className="min-w-0">
-                    <Text variant="body" className="font-medium">
-                      #{o.orderId.slice(0, 8)} · {o.vendorName}
-                    </Text>
-                    <Text variant="caption" tone="muted">
-                      {o.customerName ?? t('orders.roles.customer')} · {formatCad(o.totalCad)} ·{' '}
-                      {o.offers === 0 ? t('orders.list.waiting.noCourierInRange') : t('orders.list.waiting.couriersAsked', { count: o.offers })}
-                    </Text>
-                  </div>
-                  <Text variant="body" className="tabular font-semibold text-destructive">
-                    {waitingLabel(o.waitingMin)}
-                  </Text>
-                </Link>
-              </li>
-            ))}
-          </ul>
-        </Card>
-      )}
+      <StuckOrders waiting={waiting} latePickups={latePickups} unanswered={unanswered} />
 
       <KpiGrid>
         <KpiCard
@@ -378,11 +278,4 @@ export default function OrdersPage() {
       </Card>
     </div>
   );
-}
-
-/** « 25 min », « 3 h 10 », « 4 j » — how long an order has been waiting, at the size that matters. */
-function waitingLabel(minutes: number): string {
-  if (minutes < 60) return t('common.time.minutes', { count: minutes });
-  if (minutes < 24 * 60) return t('orders.list.waitHours', { hours: Math.floor(minutes / 60), minutes: String(minutes % 60).padStart(2, '0') });
-  return t('common.time.days', { count: Math.floor(minutes / (24 * 60)) });
 }

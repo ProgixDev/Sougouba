@@ -34,6 +34,25 @@ export const orders: Shape<typeof fr> = {
     },
     waitHours: '{hours} h {minutes} min',
     autoCancelOff: 'Automatic cancellation is turned off: the decision is yours.',
+    stuck: {
+      heading: 'Needs attention now',
+      summary: {
+        one: '{count} stuck order is waiting for a decision',
+        other: '{count} stuck orders are waiting for a decision',
+      },
+      tabs: { waiting: 'No courier', latePickups: 'Courier no-show', unanswered: 'No reply' },
+      columns: {
+        order: 'Order',
+        shop: 'Shop',
+        customer: 'Customer',
+        courier: 'Courier',
+        amount: 'Amount',
+        waiting: 'Waiting',
+        late: 'Late',
+      },
+      showAll: 'Show all {count}',
+      showLess: 'Show less',
+    },
     unanswered: {
       title: { one: '{count} order with no response from the shop', other: '{count} orders with no response from the shop' },
       autoCancel:

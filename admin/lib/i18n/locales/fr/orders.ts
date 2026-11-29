@@ -34,6 +34,26 @@ export const orders = {
     /** « 3 h 10 » — minutes and days are in `common.time`. */
     waitHours: '{hours} h {minutes}',
     autoCancelOff: 'L’annulation automatique est désactivée : c’est à vous de décider.',
+    /** The card of stuck orders on top of the list — the three kinds below are its tabs. */
+    stuck: {
+      heading: 'À traiter maintenant',
+      summary: {
+        one: '{count} commande bloquée attend une décision',
+        other: '{count} commandes bloquées attendent une décision',
+      },
+      tabs: { waiting: 'Sans livreur', latePickups: 'Livreur absent', unanswered: 'Sans réponse' },
+      columns: {
+        order: 'Commande',
+        shop: 'Commerce',
+        customer: 'Client',
+        courier: 'Livreur',
+        amount: 'Montant',
+        waiting: 'Attente',
+        late: 'Retard',
+      },
+      showAll: 'Voir les {count}',
+      showLess: 'Afficher moins',
+    },
     unanswered: {
       title: { one: '{count} commande sans réponse du commerce', other: '{count} commandes sans réponse du commerce' },
       autoCancel:
