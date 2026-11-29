@@ -35,6 +35,9 @@ export function usePagedList<T>(
   const fetchRef = useRef(fetchPage);
   fetchRef.current = fetchPage;
   const requestId = useRef(0);
+  /** Where the list stands now, for `refresh` — which must not be a new function on every page turn. */
+  const current = useRef({ page, pageSize, sort, rows });
+  current.current = { page, pageSize, sort, rows };
 
   // A new filter or sort starts again from the first page.
   const lastKey = useRef(filtersKey);
@@ -87,6 +90,25 @@ export function usePagedList<T>(
     }, []),
     /** Fetch the current page again — after an action changed a row. */
     reload: useCallback(() => setReloadTick((t) => t + 1), []),
+    /**
+     * Fetch the current page again without blanking it — a background refresh
+     * of a list someone is reading. A page still on its way is left to arrive,
+     * a failure leaves the rows as they are, and a page or filter changed
+     * meanwhile wins, as with every other request here.
+     */
+    refresh: useCallback(async () => {
+      const at = current.current;
+      if (at.rows === null) return;
+      const id = ++requestId.current;
+      try {
+        const res = await fetchRef.current({ offset: (at.page - 1) * at.pageSize, limit: at.pageSize, sort: at.sort });
+        if (id !== requestId.current) return;
+        setRows(res.items);
+        setTotal(res.total);
+      } catch {
+        // Kept as they were: a list that empties because one background read failed is worse than a stale one.
+      }
+    }, []),
   };
 }
 

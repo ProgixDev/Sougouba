@@ -25,6 +25,11 @@ export const portal: Shape<typeof fr> = {
     },
   },
   orders: {
+    live: {
+      newOrder: 'New order received. It is waiting for your answer.',
+      soundOn: 'Sound when an order arrives: on',
+      soundOff: 'Sound when an order arrives: off',
+    },
     list: {
       description: 'All the orders your shop has received.',
       allStatuses: 'All statuses',

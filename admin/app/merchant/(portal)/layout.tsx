@@ -2,8 +2,8 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
 import { MerchantSidebar, MerchantTopbar, type MerchantCounts } from '@/components/layout/MerchantNav';
+import { NewOrderWatch } from '@/components/merchant/NewOrderWatch';
 import { ToastProvider } from '@/components/Toast';
-import { listMerchantOrders } from '@/lib/api/merchantOrders';
 import { getMerchantSession, type MerchantSession } from '@/lib/merchantAuth';
 import { MerchantPortalContext } from '@/lib/merchantPortal';
 import { useLocale } from '@/lib/i18n';
@@ -48,20 +48,13 @@ export default function MerchantPortalLayout({ children }: { children: React.Rea
     };
   }, [router]);
 
-  useEffect(() => {
-    if (!session) return;
-    let active = true;
-    // One row asked for, the total read: how many orders wait for the shop.
-    listMerchantOrders({ status: 'pending' }, { offset: 0, limit: 1 })
-      .then((page) => active && setCounts({ ordersToConfirm: page.total }))
-      // A badge count is decoration; a failure here must not take the portal down with it.
-      .catch(() => undefined);
-    return () => {
-      active = false;
-    };
-    // Re-read on every navigation, so an order accepted on its page is off the
-    // badge the moment the merchant moves on — a convenience count, not a live feed.
-  }, [session, pathname]);
+  // How many orders wait for the shop — kept current by `NewOrderWatch` below,
+  // which also announces a new one. Same object while the number is the same,
+  // so a quiet check does not redraw the frame.
+  const onWaiting = useCallback(
+    (waiting: number) => setCounts((now) => (now.ordersToConfirm === waiting ? now : { ordersToConfirm: waiting })),
+    []
+  );
 
   /** Asked for by a page that just changed where the shop stands. A failure leaves the frame as it was. */
   const refreshSession = useCallback(() => {
@@ -76,6 +69,7 @@ export default function MerchantPortalLayout({ children }: { children: React.Rea
   return (
     <MerchantPortalContext.Provider value={portal}>
       <ToastProvider>
+        <NewOrderWatch onCount={onWaiting} />
         <div className="flex h-dvh overflow-hidden bg-background">
           <MerchantSidebar session={session} counts={counts} mobileOpen={mobileNavOpen} onCloseMobile={() => setMobileNavOpen(false)} />
           <div className="flex min-w-0 flex-1 flex-col">

@@ -11,6 +11,8 @@ import { Skeleton } from '@/components/data/Skeleton';
 import { TrendChart } from '@/components/charts/TrendChart';
 import { getVendorOverview, type VendorOverviewStats } from '@/lib/api/stats';
 import { listMerchantOrders } from '@/lib/api/merchantOrders';
+import { ORDERS_CHANGED } from '@/lib/orderAlerts';
+import { useLiveRefresh } from '@/lib/useLiveRefresh';
 import { orderStatusMeta } from '@/lib/statusMeta';
 import { formatCad, formatDateTime } from '@/lib/format';
 import { t, lazy, useLocale } from '@/lib/i18n';
@@ -51,6 +53,14 @@ export default function MerchantOverviewPage() {
       .then((page) => setRecent(page.items))
       .catch(() => setFailed(true));
   }, []);
+
+  // "What came in last" is the part of this page that goes stale: read again
+  // on the clock and when a new order is announced. A read that fails leaves
+  // the list as it was. The figures above are for a period and wait for a reload.
+  useLiveRefresh(
+    () => listMerchantOrders({}, { offset: 0, limit: 6 }).then((page) => setRecent(page.items)),
+    { events: [ORDERS_CHANGED] }
+  );
 
   return (
     <div className="flex flex-col gap-6">

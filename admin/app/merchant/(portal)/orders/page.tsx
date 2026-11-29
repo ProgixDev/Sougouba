@@ -8,6 +8,8 @@ import { Text } from '@/components/ui/Text';
 import { StatusBadge } from '@/components/data/StatusBadge';
 import { DataTable, type Column } from '@/components/data/DataTable';
 import { listMerchantOrders } from '@/lib/api/merchantOrders';
+import { ORDERS_CHANGED } from '@/lib/orderAlerts';
+import { useLiveRefresh } from '@/lib/useLiveRefresh';
 import { useDebounced, usePagedList } from '@/lib/usePagedList';
 import { orderStatusMeta } from '@/lib/statusMeta';
 import { formatCad, formatDateTime } from '@/lib/format';
@@ -38,6 +40,11 @@ export default function MerchantOrdersPage() {
       listMerchantOrders({ status: status === 'all' ? undefined : status, search: debouncedSearch }, { offset, limit }),
     `${status}|${debouncedSearch}`
   );
+
+  // The page a merchant leaves open on the counter: it reads again every few
+  // seconds, and at once when a new order is announced. Quietly — the rows stay
+  // on screen while it does.
+  useLiveRefresh(list.refresh, { events: [ORDERS_CHANGED] });
 
   const columns: Column<Order>[] = [
     { key: 'id', header: t('portal.orders.list.columns.order'), render: (o) => <Text variant="body" className="font-semibold">#{o.id.slice(0, 8)}</Text> },

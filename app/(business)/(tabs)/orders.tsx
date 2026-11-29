@@ -1,7 +1,8 @@
+import * as Haptics from 'expo-haptics';
 import { useFocusEffect, router } from 'expo-router';
 import { Inbox, ShieldCheck } from 'lucide-react-native';
 import { useQuery } from '@tanstack/react-query';
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { FlatList, RefreshControl, ScrollView, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
@@ -9,6 +10,7 @@ import { CounterHeader, OrderQueueCard, PendingApproval, SubscriptionHoldBanner 
 import { Chip, EmptyState, ListFooter, Reveal, Skeleton, Text } from '@/components/ui';
 import { ordersApi } from '@/data/api';
 import type { ID, Order } from '@/data/types';
+import { useLiveRefresh } from '@/hooks/useLiveRefresh';
 import { usePagedList } from '@/hooks/usePagedList';
 import { useOwnerVendor } from '@/hooks/useOwnerVendor';
 import { useTabBarInset } from '@/hooks/useTabBarInset';
@@ -30,6 +32,14 @@ const FILTERS: Filter[] = [
   'cancelled',
   'all',
 ];
+
+/**
+ * The two lists that wait on the merchant, and so the two kept current while
+ * the tab is open. The history chips are read when chosen: a delivered order
+ * does not need watching, and a merchant who has scrolled far into "Toutes"
+ * would have every loaded page fetched again each time.
+ */
+const WATCHED: Filter[] = ['active', 'disputes'];
 
 export default function BusinessOrdersScreen() {
   const t = useT();
@@ -64,6 +74,29 @@ export default function BusinessOrdersScreen() {
       void refetchSummary();
     }, [reloadList, refetchSummary])
   );
+
+  // While the tab is open, the queue fills by itself: the counts on every chip,
+  // and the list when it is one of the two that wait on the shop.
+  const watched = WATCHED.includes(filter);
+  useLiveRefresh(
+    useCallback(async () => {
+      await Promise.all([refetchSummary(), watched ? reloadList() : undefined]);
+    }, [refetchSummary, reloadList, watched]),
+    { enabled: !!vendor && !gate }
+  );
+
+  // A new order that arrived while the merchant was looking: a tap in the
+  // hand, for a phone whose notifications are off or whose sound is down.
+  // Not on the first count, which is the queue as it was found.
+  const waiting = summary.data?.active.count;
+  const lastWaiting = useRef<number | undefined>(undefined);
+  useEffect(() => {
+    if (waiting === undefined) return;
+    if (lastWaiting.current !== undefined && waiting > lastWaiting.current) {
+      void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+    }
+    lastWaiting.current = waiting;
+  }, [waiting]);
 
   const [refreshing, setRefreshing] = useState(false);
   const onRefresh = useCallback(async () => {

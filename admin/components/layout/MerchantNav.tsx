@@ -5,6 +5,7 @@ import { Banknote, LayoutDashboard, Package, ShoppingBasket, Store, TicketPercen
 import { StatusBadge } from '@/components/data/StatusBadge';
 import { SidebarShell, type NavGroup } from '@/components/layout/SidebarShell';
 import { QueueBell, TopbarShell } from '@/components/layout/Topbar';
+import { OrderSoundToggle } from '@/components/merchant/NewOrderWatch';
 import { t, lazy, useLocale } from '@/lib/i18n';
 import { merchantSignOut, type MerchantSession } from '@/lib/merchantAuth';
 
@@ -109,6 +110,8 @@ export function MerchantTopbar({
           <StatusBadge label={status.label} tone={status.tone} />
         </Link>
       )}
+      {/* Beside the bell it speaks for: the chime a new order arrives with. */}
+      <OrderSoundToggle />
       <QueueBell
         queues={groups.flatMap((g) => g.items).filter((i) => i.count > 0)}
         pendingText={t('nav.merchant.bellPending')}

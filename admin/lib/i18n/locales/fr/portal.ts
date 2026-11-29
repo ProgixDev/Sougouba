@@ -23,6 +23,12 @@ export const portal = {
     },
   },
   orders: {
+    /** `NewOrderWatch` — a new order announced on any page of the portal. */
+    live: {
+      newOrder: 'Nouvelle commande reçue. Elle attend votre réponse.',
+      soundOn: 'Son à l’arrivée d’une commande : activé',
+      soundOff: 'Son à l’arrivée d’une commande : coupé',
+    },
     list: {
       description: 'Toutes les commandes reçues par votre boutique.',
       allStatuses: 'Tous les statuts',
