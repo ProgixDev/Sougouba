@@ -43,7 +43,24 @@ export interface OrdersPulse {
   signature: string;
 }
 
-export const getOrdersPulse = () => merchantApiGet<OrdersPulse>('/vendors/me/orders/pulse');
+/**
+ * Against a server older than the pulse, the question is put the way it was
+ * before it existed: the list of waiting orders, one row and the total. Such a
+ * server reads "pulse" as an order id and refuses it (400) — or, older still,
+ * has no such route (404). Costlier and coarser — it only sees orders that
+ * wait, not one moving a step — but the badge and the chime keep working
+ * whichever of the portal and the server was deployed first.
+ */
+export async function getOrdersPulse(): Promise<OrdersPulse> {
+  try {
+    return await merchantApiGet<OrdersPulse>('/vendors/me/orders/pulse');
+  } catch (error) {
+    if (!(error instanceof ApiError) || (error.status !== 400 && error.status !== 404)) throw error;
+    const waiting = await listMerchantOrders({ status: 'pending' }, { offset: 0, limit: 1 });
+    const newest = waiting.items[0]?.createdAt ?? null;
+    return { waiting: waiting.total, newestWaitingAt: newest, active: waiting.total, signature: `${waiting.total}:${newest ?? ''}` };
+  }
+}
 
 /** `undefined` for an order that is not this shop's — or not there at all; the API answers both alike. */
 export async function getMerchantOrder(id: ID): Promise<Order | undefined> {

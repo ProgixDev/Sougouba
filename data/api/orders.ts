@@ -437,7 +437,16 @@ export interface VendorOrdersPulse {
  * answer would be the one already on screen.
  */
 export async function getVendorOrdersPulse(): Promise<VendorOrdersPulse> {
-  return api<VendorOrdersPulse>('/vendors/me/orders/pulse');
+  try {
+    return await api<VendorOrdersPulse>('/vendors/me/orders/pulse');
+  } catch (error) {
+    // A server older than the pulse reads "pulse" as an order id and refuses it
+    // (400) — or has no such route (404). The answer is then "moved", every
+    // time: the screen reads its list as it did before the pulse existed,
+    // rather than never refreshing.
+    if (!(error instanceof ApiError) || (error.status !== 400 && error.status !== 404)) throw error;
+    return { waiting: 0, newestWaitingAt: null, active: 0, signature: `unsupported:${Date.now()}` };
+  }
 }
 
 /** One page of the signed-in courier's runs, newest first. */
