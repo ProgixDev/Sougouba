@@ -96,7 +96,6 @@ cp .env.example .env        # fill in values
 npm run start:dev
 npm test                    # unit tests (vitest)
 npm run verify:orders       # live gates against Supabase/Stripe (also :stripe :admin :catalog :dispatch :registration)
-npm run db:seed             # seed demo data (db:seed:reset to wipe + reseed)
 
 # Admin back office
 cd admin && npm install && cp .env.example .env.local && npm run dev

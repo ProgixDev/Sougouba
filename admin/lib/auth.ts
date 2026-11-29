@@ -69,10 +69,3 @@ export async function signIn(
 export async function signOut(): Promise<void> {
   await supabase().auth.signOut();
 }
-
-/**
- * Shown on the login card. These are the credentials `npm run db:seed` creates
- * in the API repo — a real Supabase account, not a bypass, so changing this
- * constant alone grants nothing.
- */
-export const DEMO_CREDENTIALS = { email: 'admin@sougouba.ca', password: 'sougouba-admin' };
