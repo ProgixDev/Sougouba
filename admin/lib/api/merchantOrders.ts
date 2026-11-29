@@ -1,5 +1,6 @@
 import type { ID, Order, OrderStatus, ShopIssue, ShopIssueReason } from '../types';
 import { ApiError, merchantApiGet, merchantApiPost, type Page } from './client';
+import { t } from '../i18n';
 
 /**
  * Order reads for the **merchant portal**, from the API's merchant endpoints.
@@ -75,8 +76,13 @@ export async function uploadDisputePhoto(orderId: ID, file: File): Promise<strin
     `/vendors/me/orders/${orderId}/dispute/upload`,
     { contentType: file.type }
   );
-  const response = await fetch(uploadUrl, { method: 'PUT', headers: { 'Content-Type': file.type }, body: file });
-  if (!response.ok) throw new ApiError(response.status, 'Envoi de la photo impossible. Veuillez réessayer.');
+  let response: Response;
+  try {
+    response = await fetch(uploadUrl, { method: 'PUT', headers: { 'Content-Type': file.type }, body: file });
+  } catch {
+    throw new ApiError(0, t('common.upload.network'));
+  }
+  if (!response.ok) throw new ApiError(response.status, t('common.upload.failed'));
   return path;
 }
 

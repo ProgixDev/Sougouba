@@ -384,7 +384,7 @@ export default function OrderDetailPage() {
           </div>
           <div className="flex flex-col gap-2">
             <ThreadMessage author={t('orders.roles.merchant')} at={order.shopIssue.at} message={order.shopIssue.message} />
-            {order.shopIssue.resolution && order.shopIssue.resolvedAt && (
+            {order.shopIssue.resolution && order.shopIssue.resolvedAt && ( // i18n-ignore: the platform's name, the same in both languages.
               <ThreadMessage author="Sougouba" at={order.shopIssue.resolvedAt} message={order.shopIssue.resolution} muted />
             )}
           </div>

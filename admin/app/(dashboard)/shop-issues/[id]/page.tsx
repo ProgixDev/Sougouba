@@ -228,6 +228,7 @@ function Contacts({ issue }: { issue: AdminShopIssueDetail }) {
 }
 
 function Person({ role, contact, href, note }: { role: string; contact: OrderContact; href?: string; note?: string }) {
+  useLocale();
   const name = contact.name ?? '—';
   return (
     <li className="flex flex-col gap-1.5 py-3 first:pt-0 last:pb-0">
@@ -274,6 +275,7 @@ function Person({ role, contact, href, note }: { role: string; contact: OrderCon
 }
 
 function ContactLink({ icon: Icon, href, label, children }: { icon: LucideIcon; href: string; label: string; children: string }) {
+  useLocale();
   return (
     <a
       href={href}

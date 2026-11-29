@@ -139,6 +139,7 @@ export function OrderContextCard({
 }
 
 function Line({ label, value, strong }: { label: string; value: string; strong?: boolean }) {
+  useLocale();
   return (
     <div className="flex items-center justify-between">
       <Text variant="body" tone={strong ? 'default' : 'muted'} className={strong ? 'font-semibold' : ''}>

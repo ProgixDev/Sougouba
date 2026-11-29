@@ -98,6 +98,7 @@ export function showWaitingInTitle(waiting: number): void {
   // Every count already there comes off first, with or without a space after
   // it: a browser hands back a title trimmed, so "(3) " on a page with no title
   // of its own reads back as "(3)" and would otherwise be counted twice.
+  // i18n-ignore: the platform's name, the same in both languages.
   const bare = document.title.replace(/^(\(\d+\+?\)\s*)+/, '').trim() || 'Sougouba';
   document.title = waiting > 0 ? `(${waiting > 99 ? '99+' : waiting}) ${bare}` : bare;
 }

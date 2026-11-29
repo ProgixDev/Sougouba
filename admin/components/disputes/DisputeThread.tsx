@@ -46,6 +46,7 @@ export function DisputeThread({ messages, viewer, status, resolution, refundCad,
 
 function authorLabel(message: DisputeMessage, viewer: 'admin' | 'merchant'): string {
   if (message.author === 'admin') {
+    // i18n-ignore: the platform's name, the same in both languages.
     if (message.kind !== 'request') return 'Sougouba';
     if (viewer === 'merchant' && message.addressedTo === 'merchant') return t('disputes.thread.questionForYou');
     return message.addressedTo === 'merchant' ? t('disputes.thread.questionForShop') : t('disputes.thread.questionForCustomer');

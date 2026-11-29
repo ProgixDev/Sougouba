@@ -216,6 +216,7 @@ const GRID =
   'grid-cols-[minmax(0,1fr)_auto_16px] items-center gap-x-4 px-5 md:grid-cols-[88px_minmax(0,1.2fr)_minmax(0,1.2fr)_96px_88px_16px]';
 
 function StuckRow({ row }: { row: Row }) {
+  useLocale();
   const ref = `#${row.orderId.slice(0, 8)}`;
   const amount = formatCad(row.amount);
   const note = row.note ? <NoteBadge>{row.note}</NoteBadge> : null;
@@ -253,6 +254,7 @@ function StuckRow({ row }: { row: Row }) {
 
 /** Red once it has been a day: past that the timers have given up and only a person will act. */
 function AgeBadge({ minutes }: { minutes: number }) {
+  useLocale();
   const old = minutes >= DAY_MIN;
   return (
     <span
@@ -269,6 +271,7 @@ function AgeBadge({ minutes }: { minutes: number }) {
 }
 
 function CountChip({ count, selected, className }: { count: number; selected: boolean; className?: string }) {
+  useLocale();
   return (
     <span
       className={cn(
@@ -283,6 +286,7 @@ function CountChip({ count, selected, className }: { count: number; selected: bo
 }
 
 function NoteBadge({ children }: { children: React.ReactNode }) {
+  useLocale();
   return (
     <span className="inline-flex shrink-0 items-center rounded-sm bg-neutral-100 px-1.5 py-0.5 font-sans text-[0.6875rem] font-semibold leading-tight text-neutral-700 whitespace-nowrap dark:bg-neutral-800 dark:text-neutral-300">
       {children}

@@ -6,15 +6,52 @@ export const account = {
     memberSince: 'Membre depuis le {date}',
     member: 'Membre',
     lastSignIn: 'Dernière connexion {date}',
+    securityShortcut: 'Sécurité du compte',
+  },
+  /** The side menu: one section of the page at a time. */
+  nav: {
+    label: 'Sections du compte',
+    profile: 'Profil',
+    security: 'Sécurité',
+    access: 'Rôle et accès',
+    activity: 'Activité',
+    preferences: 'Préférences',
+  },
+  profile: {
+    subtitle: 'Comment vous apparaissez aux autres administrateurs.',
+    memberSince: 'Membre depuis',
+    edit: 'Modifier',
+  },
+  security: {
+    subtitle: 'Votre mot de passe et les appareils connectés à votre compte.',
+    passwordHint: 'Pour vous connecter au back-office. Au moins {min} caractères ; le mot de passe actuel est demandé.',
+    change: 'Changer',
+    lastSignIn: 'Dernière connexion',
+    lastSignInHint: 'Si cette date ne vous dit rien, changez votre mot de passe et déconnectez vos autres sessions.',
+    signOutOthers: 'Déconnecter les autres',
+    signOutTitle: 'Déconnecter vos autres sessions ?',
+    signOutBody:
+      'Tous les appareils connectés à votre compte, sauf celui-ci, devront se reconnecter avec votre mot de passe.',
+  },
+  preferences: {
+    subtitle: 'Pour cet ordinateur : ils ne suivent pas votre compte sur un autre appareil.',
+    language: 'Langue',
+    languageHint: 'Celle des menus et des textes du back-office.',
+    themeHint: 'Clair, sombre, ou comme votre ordinateur.',
   },
   role: {
     title: 'Mon rôle : {role}',
     permissionCount: { one: '{count} permission', other: '{count} permissions' },
     noAccess: 'Pas d’accès',
     assignedBy: 'Votre rôle est attribué par un administrateur qui gère les accès. Pour en changer, demandez-lui.',
+    withheld: 'Pas d’accès : {areas}.',
   },
   activity: {
     title: 'Mon activité récente',
+    subtitle: {
+      one: 'Ce que vous avez fait dans le back-office, le plus récent d’abord — {count} action.',
+      other: 'Ce que vous avez fait dans le back-office, le plus récent d’abord — {count} actions.',
+    },
     total: { one: '{count} action au total', other: '{count} actions au total' },
     empty: 'Aucune action enregistrée pour l’instant.',
     quotedReason: '« {reason} »',
@@ -42,6 +79,9 @@ export const account = {
     changeFailed: 'Changement impossible. Réessayez dans un instant.',
     changed: 'Mot de passe changé.',
     submit: 'Changer le mot de passe',
+    dialogTitle: 'Changer le mot de passe',
+    dialogBody: 'Votre mot de passe actuel est vérifié d’abord : une session laissée ouverte ne suffit pas à le changer.',
+    rules: { match: 'Les deux saisies sont identiques' },
   },
   sessions: {
     title: 'Sessions',
@@ -56,5 +96,6 @@ export const account = {
     title: 'Apparence',
     light: 'Clair',
     dark: 'Sombre',
+    system: 'Système',
   },
 };

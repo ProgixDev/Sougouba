@@ -1,14 +1,35 @@
 'use client';
-import { useEffect, useMemo, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
 import Link from 'next/link';
-import { Check, Clock, KeyRound, LogOut, Mail, Moon, ShieldCheck, Star, Sun, UserRound, X } from 'lucide-react';
+import {
+  Activity as ActivityIcon,
+  Check,
+  Clock,
+  KeyRound,
+  Languages,
+  Lock,
+  LogOut,
+  Mail,
+  Monitor,
+  Moon,
+  Pencil,
+  ShieldCheck,
+  SlidersHorizontal,
+  Star,
+  Sun,
+  UserRound,
+  type LucideIcon,
+} from 'lucide-react';
 import { useToast } from '@/components/Toast';
 import { Card } from '@/components/ui/Card';
 import { Text } from '@/components/ui/Text';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
+import { Dialog } from '@/components/Dialog';
+import { ConfirmDialog } from '@/components/ConfirmDialog';
 import { Skeleton } from '@/components/data/Skeleton';
+import { LanguageSwitch } from '@/components/layout/LanguageSwitch';
 import {
   getMyActivity,
   getPermissionCatalogue,
@@ -20,6 +41,7 @@ import {
   type PermissionGroup,
 } from '@/lib/api/admins';
 import type { AuditEntry } from '@/lib/api/audit';
+import { cn } from '@/lib/cn';
 import { formatDate, formatDateTime } from '@/lib/format';
 import { t, tMaybe, lazy, useLocale } from '@/lib/i18n';
 import { useAdmin } from '@/lib/permissions';
@@ -29,6 +51,9 @@ import { Pagination } from '@/components/data/Pagination';
 
 /** Long enough that a one-time password from "Administrateurs" is not kept by default. */
 const MIN_LENGTH = 12;
+
+/** The key the top bar's theme switch and `app/layout.tsx` read. */
+const THEME_KEY = 'sougouba-admin-theme';
 
 /** Same wording as the audit page (the `audit` dictionary). */
 const ACTION_LABELS: Record<string, string> = lazy(() => ({
@@ -65,48 +90,80 @@ const ACTION_LABELS: Record<string, string> = lazy(() => ({
   'role.delete': t('audit.actions.role_delete'),
 }));
 
+type SectionKey = 'profile' | 'security' | 'access' | 'activity' | 'preferences';
+
+const SECTIONS: { key: SectionKey; icon: LucideIcon }[] = [
+  { key: 'profile', icon: UserRound },
+  { key: 'security', icon: ShieldCheck },
+  { key: 'access', icon: KeyRound },
+  { key: 'activity', icon: ActivityIcon },
+  { key: 'preferences', icon: SlidersHorizontal },
+];
+
+function isSection(value: string): value is SectionKey {
+  return SECTIONS.some((s) => s.key === value);
+}
+
 /**
- * The signed-in administrator's own page: who they are, what their role lets
- * them do, their own recent actions, their password and sessions, and how
- * the dashboard looks.
+ * The signed-in administrator's own page, laid out as account settings are in
+ * the tools people already know: who they are on top, then one section at a
+ * time — profile, security, role, activity, preferences — chosen from a side
+ * menu (tabs on a phone). Each section is a list of settings, the action on the
+ * right of the line it changes. The section is kept in the address
+ * (`/account#security`), so a link can open the right one.
  *
  * Password and sessions go to Supabase Auth directly — the API never sees a
  * password. The name goes through the API's ordinary profile endpoint.
  */
 export default function AccountPage() {
   useLocale();
-  const { me } = useAdmin();
+  const [section, setSection] = useState<SectionKey>('profile');
+
+  useEffect(() => {
+    const read = () => {
+      const hash = window.location.hash.slice(1);
+      if (isSection(hash)) setSection(hash);
+    };
+    read();
+    window.addEventListener('hashchange', read);
+    return () => window.removeEventListener('hashchange', read);
+  }, []);
+
+  const open = useCallback((key: SectionKey) => {
+    setSection(key);
+    window.history.replaceState(null, '', `#${key}`);
+  }, []);
+
   return (
     <div className="mx-auto flex max-w-content flex-col gap-6">
-      <Header />
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
-        <div className="flex flex-col gap-4 lg:col-span-2">
-          <RoleCard />
-          <Activity />
-        </div>
-        <div className="flex flex-col gap-4">
-          <NameCard key={me.fullName} />
-          <PasswordCard />
-          <SessionsCard />
-          <AppearanceCard />
+      <Header onSecurity={() => open('security')} />
+      <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[220px_minmax(0,1fr)]">
+        <SectionNav current={section} onOpen={open} />
+        <div className="min-w-0">
+          {section === 'profile' && <ProfileSection />}
+          {section === 'security' && <SecuritySection />}
+          {section === 'access' && <AccessSection />}
+          {section === 'activity' && <ActivitySection />}
+          {section === 'preferences' && <PreferencesSection />}
         </div>
       </div>
     </div>
   );
 }
 
-function Header() {
+function Header({ onSecurity }: { onSecurity: () => void }) {
   useLocale();
   const { me } = useAdmin();
+  const name = me.fullName || t('account.header.fallbackName');
   return (
     <Card elevated className="flex flex-col gap-5 p-6 sm:flex-row sm:items-center">
-      <div className="flex h-20 w-20 shrink-0 items-center justify-center rounded-full bg-mustard-400 font-display text-[2rem] font-bold text-mustard-950">
-        {(me.fullName || 'A').slice(0, 1)}
+      <div className="flex h-[72px] w-[72px] shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-forest-500 to-forest-700 font-display text-[1.75rem] font-bold text-white shadow-card">
+        {initials(name)}
       </div>
       <div className="flex min-w-0 flex-1 flex-col gap-1.5">
-        <div className="flex flex-wrap items-center gap-2">
-          <Text as="h1" variant="display" className="truncate">
-            {me.fullName || t('account.header.fallbackName')}
+        <div className="flex flex-wrap items-center gap-2.5">
+          <Text as="h1" variant="title" className="truncate">
+            {name}
           </Text>
           {me.role && <Badge tone={me.role.slug === 'owner' ? 'secondary' : 'primary'}>{roleName(me.role)}</Badge>}
         </div>
@@ -116,11 +173,14 @@ function Header() {
           <Meta icon={Clock} text={me.lastSignInAt ? t('account.header.lastSignIn', { date: formatDateTime(me.lastSignInAt) }) : '—'} />
         </div>
       </div>
+      <Button variant="outline" size="sm" onClick={onSecurity}>
+        <ShieldCheck size={15} /> {t('account.header.securityShortcut')}
+      </Button>
     </Card>
   );
 }
 
-function Meta({ icon: Icon, text }: { icon: typeof Mail; text: string }) {
+function Meta({ icon: Icon, text }: { icon: LucideIcon; text: string }) {
   useLocale();
   return (
     <span className="flex items-center gap-1.5 font-sans text-[0.8125rem] text-muted-foreground">
@@ -129,167 +189,225 @@ function Meta({ icon: Icon, text }: { icon: typeof Mail; text: string }) {
   );
 }
 
-function RoleCard() {
+function SectionNav({ current, onOpen }: { current: SectionKey; onOpen: (key: SectionKey) => void }) {
+  useLocale();
+  return (
+    <nav aria-label={t('account.nav.label')} className="lg:sticky lg:top-6">
+      <ul className="-mx-1 flex gap-1 overflow-x-auto px-1 pb-1 lg:mx-0 lg:flex-col lg:overflow-visible lg:px-0 lg:pb-0">
+        {SECTIONS.map(({ key, icon: Icon }) => {
+          const active = key === current;
+          return (
+            <li key={key} className="shrink-0">
+              <button
+                type="button"
+                onClick={() => onOpen(key)}
+                aria-current={active ? 'page' : undefined}
+                className={cn(
+                  'flex w-full cursor-pointer items-center gap-2.5 whitespace-nowrap rounded-full px-3.5 py-2 font-sans text-[0.8125rem] font-semibold transition-colors lg:rounded-xl lg:py-2.5',
+                  active ? 'bg-card text-foreground shadow-card' : 'text-muted-foreground hover:bg-muted hover:text-foreground'
+                )}
+              >
+                <Icon size={16} className={active ? 'text-primary' : undefined} />
+                {t(`account.nav.${key}`)}
+              </button>
+            </li>
+          );
+        })}
+      </ul>
+    </nav>
+  );
+}
+
+/** A card of settings: a heading, then one row per setting. */
+function Section({ icon: Icon, title, subtitle, children }: { icon: LucideIcon; title: string; subtitle: string; children: React.ReactNode }) {
+  useLocale();
+  return (
+    <Card as="section" className="overflow-hidden">
+      <div className="flex items-start gap-3 border-b border-border px-5 py-4 sm:px-6">
+        <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-forest-50 text-forest-700 dark:bg-forest-950 dark:text-forest-200">
+          <Icon size={17} strokeWidth={2} />
+        </div>
+        <div className="min-w-0">
+          <Text as="h2" variant="subtitle">
+            {title}
+          </Text>
+          <Text variant="caption" tone="muted">
+            {subtitle}
+          </Text>
+        </div>
+      </div>
+      <div className="divide-y divide-border">{children}</div>
+    </Card>
+  );
+}
+
+/** One setting: what it is on the left, its value and its action on the right. */
+function Row({ label, hint, children }: { label: string; hint?: React.ReactNode; children: React.ReactNode }) {
+  useLocale();
+  return (
+    <div className="grid grid-cols-1 gap-3 px-5 py-4 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center sm:gap-6 sm:px-6">
+      <div className="min-w-0">
+        <Text variant="body" className="font-semibold">
+          {label}
+        </Text>
+        {hint && (
+          <Text variant="caption" tone="muted" className="mt-0.5">
+            {hint}
+          </Text>
+        )}
+      </div>
+      <div className="flex min-w-0 flex-wrap items-center gap-2 sm:justify-end">{children}</div>
+    </div>
+  );
+}
+
+// ── Profil ──────────────────────────────────────────────────────────────────
+
+function ProfileSection() {
   useLocale();
   const { me } = useAdmin();
-  const [catalogue, setCatalogue] = useState<PermissionGroup[] | null>(null);
-  const held = useMemo(() => new Set(me.permissions), [me.permissions]);
-
-  useEffect(() => {
-    // The catalogue sits behind `admins.view`; without it the summary falls
-    // back to the raw permission list rather than failing the page.
-    getPermissionCatalogue()
-      .then(setCatalogue)
-      .catch(() => setCatalogue([]));
-  }, []);
-
   return (
-    <Card className="flex flex-col gap-4 p-5">
-      <div className="flex items-start justify-between gap-3">
-        <div className="flex items-center gap-2">
-          <ShieldCheck size={18} className="text-primary" />
-          <Text variant="subtitle">{t('account.role.title', { role: me.role ? roleName(me.role) : '—' })}</Text>
-        </div>
-        <Text variant="caption" tone="muted">
-          {t('account.role.permissionCount', { count: me.permissions.length })}
-        </Text>
-      </div>
-      {me.role?.description && (
+    <Section icon={UserRound} title={t('account.nav.profile')} subtitle={t('account.profile.subtitle')}>
+      <NameRow key={me.fullName} />
+      <Row label={t('account.info.emailLabel')} hint={t('account.info.emailHelper')}>
+        <span className="flex min-w-0 items-center gap-2 font-sans text-[0.875rem]">
+          <Lock size={14} className="shrink-0 text-muted-foreground" />
+          <span className="truncate">{me.email ?? '—'}</span>
+        </span>
+      </Row>
+      <Row label={t('account.profile.memberSince')}>
         <Text variant="body" tone="muted">
-          {roleDescription(me.role)}
+          {me.memberSince ? formatDate(me.memberSince) : '—'}
         </Text>
-      )}
-
-      {catalogue === null ? (
-        <Skeleton className="h-40" />
-      ) : catalogue.length === 0 ? (
-        <div className="flex flex-wrap gap-1.5">
-          {me.permissions.map((p) => (
-            <span key={p} className="rounded-full bg-muted px-2.5 py-1 font-mono text-[0.6875rem]">
-              {p}
-            </span>
-          ))}
-        </div>
-      ) : (
-        <ul className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-          {catalogue.map((group) => {
-            const has = group.permissions.filter((p) => held.has(p.key));
-            return (
-              <li
-                key={group.area}
-                className={`flex items-start gap-2 rounded-lg border px-3 py-2 ${
-                  has.length ? 'border-forest-600/30' : 'border-border opacity-50'
-                }`}
-              >
-                {has.length ? (
-                  <Check size={15} className="mt-0.5 shrink-0 text-primary" />
-                ) : (
-                  <X size={15} className="mt-0.5 shrink-0 text-muted-foreground" />
-                )}
-                <div className="min-w-0">
-                  <Text variant="body" className="font-semibold">
-                    {permissionAreaLabel(group)}
-                  </Text>
-                  <Text variant="caption" tone="muted">
-                    {has.length ? has.map(permissionLabel).join(' · ') : t('account.role.noAccess')}
-                  </Text>
-                </div>
-              </li>
-            );
-          })}
-        </ul>
-      )}
-      <Text variant="caption" tone="muted">
-        {t('account.role.assignedBy')}
-      </Text>
-    </Card>
+      </Row>
+    </Section>
   );
 }
 
-function Activity() {
-  useLocale();
-  // Newest first, a page at a time from the audit log.
-  const list = usePagedList<AuditEntry>(({ offset, limit }) => getMyActivity(offset, limit), 'me', { pageSize: 10 });
-  const rows = list.rows;
-  const total = list.total;
-
-  return (
-    <Card className="p-5">
-      <div className="mb-3 flex items-center justify-between gap-3">
-        <Text variant="subtitle">{t('account.activity.title')}</Text>
-        <Text variant="caption" tone="muted">
-          {t('account.activity.total', { count: total })}
-        </Text>
-      </div>
-      {rows === null ? (
-        <Skeleton className="h-32" />
-      ) : rows.length === 0 ? (
-        <Text variant="body" tone="muted">
-          {t('account.activity.empty')}
-        </Text>
-      ) : (
-        <ol className="flex flex-col">
-          {rows.map((e) => (
-            <li key={e.id} className="flex items-start justify-between gap-3 border-b border-border py-2.5 last:border-0">
-              <div className="min-w-0">
-                <Text variant="body" className="font-medium">
-                  {ACTION_LABELS[e.action] ?? tMaybe(`audit.actions.${e.action.replace(/\./g, '_')}`, e.action)}
-                </Text>
-                <Text variant="caption" tone="muted" className="line-clamp-1">
-                  {[e.subjectLabel, e.reason ? t('account.activity.quotedReason', { reason: e.reason }) : null].filter(Boolean).join(' · ') || '—'}
-                </Text>
-              </div>
-              <Text variant="caption" tone="muted" className="whitespace-nowrap">
-                {formatDateTime(e.createdAt)}
-              </Text>
-            </li>
-          ))}
-        </ol>
-      )}
-      {total > list.pageSize && (
-        <div className="-mx-5 -mb-5 mt-3">
-          <Pagination page={list.page} pageSize={list.pageSize} total={total} onPage={list.setPage} />
-        </div>
-      )}
-    </Card>
-  );
-}
-
-function NameCard() {
+/** Shown as text with "Modifier"; edited in place, saved or put back. */
+function NameRow() {
   useLocale();
   const { me, reload } = useAdmin();
   const toast = useToast();
+  const [editing, setEditing] = useState(false);
   const [name, setName] = useState(me.fullName);
   const [busy, setBusy] = useState(false);
   const changed = name.trim() !== me.fullName && name.trim().length >= 2;
 
   async function save(e: FormEvent) {
     e.preventDefault();
+    if (!changed) return;
     setBusy(true);
     try {
       await updateMyName(name.trim());
       await reload();
       toast('success', t('account.info.saved'));
+      setEditing(false);
     } catch (error) {
       toast('error', error instanceof Error ? error.message : t('account.info.saveFailed'));
     }
     setBusy(false);
   }
 
-  return (
-    <Card className="p-5">
-      <form onSubmit={save} className="flex flex-col gap-3">
-        <div className="flex items-center gap-2">
-          <UserRound size={17} className="text-primary" />
-          <Text variant="subtitle">{t('account.info.title')}</Text>
+  if (editing) {
+    return (
+      <form onSubmit={save} className="flex flex-col gap-3 px-5 py-4 sm:px-6">
+        <Input label={t('account.info.nameLabel')} value={name} maxLength={80} autoFocus onChange={(e) => setName(e.target.value)} helper={t('account.info.nameHelper')} />
+        <div className="flex flex-wrap justify-end gap-2">
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            onClick={() => {
+              setName(me.fullName);
+              setEditing(false);
+            }}
+          >
+            {t('common.actions.cancel')}
+          </Button>
+          <Button type="submit" size="sm" disabled={busy || !changed}>
+            {busy ? t('account.saving') : t('common.actions.save')}
+          </Button>
         </div>
-        <Input label={t('account.info.nameLabel')} value={name} maxLength={80} onChange={(e) => setName(e.target.value)} helper={t('account.info.nameHelper')} />
-        <Input label={t('account.info.emailLabel')} value={me.email ?? ''} disabled helper={t('account.info.emailHelper')} />
-        <Button type="submit" variant="outline" disabled={busy || !changed}>
-          {busy ? t('account.saving') : t('common.actions.save')}
-        </Button>
       </form>
-    </Card>
+    );
+  }
+
+  return (
+    <Row label={t('account.info.nameLabel')} hint={t('account.info.nameHelper')}>
+      <Text variant="body" className="truncate">
+        {me.fullName || '—'}
+      </Text>
+      <Button variant="outline" size="sm" onClick={() => setEditing(true)}>
+        <Pencil size={14} /> {t('account.profile.edit')}
+      </Button>
+    </Row>
+  );
+}
+
+// ── Sécurité ────────────────────────────────────────────────────────────────
+
+function SecuritySection() {
+  useLocale();
+  const { me } = useAdmin();
+  const toast = useToast();
+  const [passwordOpen, setPasswordOpen] = useState(false);
+  const [confirmSignOut, setConfirmSignOut] = useState(false);
+  const [signingOut, setSigningOut] = useState(false);
+
+  async function signOutOthers() {
+    setSigningOut(true);
+    const { error } = await supabase().auth.signOut({ scope: 'others' });
+    setSigningOut(false);
+    setConfirmSignOut(false);
+    if (error) toast('error', t('account.sessions.signOutFailed'));
+    else toast('success', t('account.sessions.signedOut'));
+  }
+
+  return (
+    <>
+      <Section icon={ShieldCheck} title={t('account.nav.security')} subtitle={t('account.security.subtitle')}>
+        <Row label={t('account.password.title')} hint={t('account.security.passwordHint', { min: MIN_LENGTH })}>
+          <span className="font-sans text-[0.875rem] tracking-[0.2em] text-muted-foreground" aria-hidden>
+            ••••••••••••
+          </span>
+          <Button variant="outline" size="sm" onClick={() => setPasswordOpen(true)}>
+            <KeyRound size={14} /> {t('account.security.change')}
+          </Button>
+        </Row>
+        <Row label={t('account.security.lastSignIn')} hint={t('account.security.lastSignInHint')}>
+          <Text variant="body" tone="muted">
+            {me.lastSignInAt ? formatDateTime(me.lastSignInAt) : '—'}
+          </Text>
+        </Row>
+        <Row
+          label={t('account.sessions.title')}
+          hint={
+            <>
+              {t('account.sessions.body')}{' '}
+              <Link href="/audit" className="underline-offset-2 hover:text-foreground hover:underline">
+                {t('account.sessions.auditLink')}
+              </Link>
+            </>
+          }
+        >
+          <Button variant="outline" size="sm" onClick={() => setConfirmSignOut(true)} disabled={signingOut}>
+            <LogOut size={14} /> {signingOut ? t('account.sessions.signingOut') : t('account.security.signOutOthers')}
+          </Button>
+        </Row>
+      </Section>
+      <PasswordDialog open={passwordOpen} onClose={() => setPasswordOpen(false)} />
+      <ConfirmDialog
+        open={confirmSignOut}
+        title={t('account.security.signOutTitle')}
+        description={t('account.security.signOutBody')}
+        confirmLabel={t('account.security.signOutOthers')}
+        tone="primary"
+        busy={signingOut}
+        onConfirm={() => void signOutOthers()}
+        onCancel={() => setConfirmSignOut(false)}
+      />
+    </>
   );
 }
 
@@ -297,7 +415,7 @@ function NameCard() {
  * The current password is checked first, by signing in with it: a dashboard
  * left open on someone's desk must not be enough to take the account over.
  */
-function PasswordCard() {
+function PasswordDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
   useLocale();
   const { me } = useAdmin();
   const toast = useToast();
@@ -306,6 +424,15 @@ function PasswordCard() {
   const [confirm, setConfirm] = useState('');
   const [error, setError] = useState<string | undefined>();
   const [busy, setBusy] = useState(false);
+
+  function close() {
+    if (busy) return;
+    setCurrent('');
+    setNext('');
+    setConfirm('');
+    setError(undefined);
+    onClose();
+  }
 
   async function save(e: FormEvent) {
     e.preventDefault();
@@ -325,19 +452,34 @@ function PasswordCard() {
     setBusy(false);
     if (updateError) return setError(t('account.password.changeFailed'));
 
+    toast('success', t('account.password.changed'));
     setCurrent('');
     setNext('');
     setConfirm('');
-    toast('success', t('account.password.changed'));
+    onClose();
   }
 
+  const longEnough = next.length >= MIN_LENGTH;
+  const matches = next.length > 0 && next === confirm;
+
   return (
-    <Card className="p-5">
-      <form onSubmit={save} className="flex flex-col gap-3">
-        <div className="flex items-center gap-2">
-          <KeyRound size={17} className="text-primary" />
-          <Text variant="subtitle">{t('account.password.title')}</Text>
-        </div>
+    <Dialog
+      open={open}
+      title={t('account.password.dialogTitle')}
+      description={t('account.password.dialogBody')}
+      onClose={close}
+      footer={
+        <>
+          <Button type="button" variant="ghost" onClick={close} disabled={busy}>
+            {t('common.actions.cancel')}
+          </Button>
+          <Button type="submit" form="account-password" disabled={busy || !current || !next || !confirm}>
+            {busy ? t('account.saving') : t('account.password.submit')}
+          </Button>
+        </>
+      }
+    >
+      <form id="account-password" onSubmit={save} className="flex flex-col gap-3">
         <Input
           label={t('account.password.current')}
           type="password"
@@ -354,7 +496,6 @@ function PasswordCard() {
           autoComplete="new-password"
           value={next}
           onChange={(e) => setNext(e.target.value)}
-          helper={t('account.password.minLength', { min: MIN_LENGTH })}
         />
         <Input
           label={t('account.password.confirm')}
@@ -365,80 +506,218 @@ function PasswordCard() {
           onChange={(e) => setConfirm(e.target.value)}
           error={error}
         />
-        <Button type="submit" disabled={busy || !current || !next || !confirm}>
-          {busy ? t('account.saving') : t('account.password.submit')}
-        </Button>
+        {/* What "valid" means, ticked off as it is typed rather than told after a failed submit. */}
+        <ul className="flex flex-col gap-1">
+          <Rule ok={longEnough} text={t('account.password.minLength', { min: MIN_LENGTH })} />
+          <Rule ok={matches} text={t('account.password.rules.match')} />
+        </ul>
       </form>
-    </Card>
+    </Dialog>
   );
 }
 
-function SessionsCard() {
+function Rule({ ok, text }: { ok: boolean; text: string }) {
   useLocale();
-  const toast = useToast();
-  const [busy, setBusy] = useState(false);
+  return (
+    <li className={cn('flex items-center gap-2 font-sans text-[0.75rem]', ok ? 'text-primary' : 'text-muted-foreground')}>
+      <span className={cn('flex h-4 w-4 items-center justify-center rounded-full', ok ? 'bg-primary text-white' : 'border border-border')}>
+        {ok && <Check size={11} strokeWidth={3} />}
+      </span>
+      {text}
+    </li>
+  );
+}
 
-  async function signOutOthers() {
-    setBusy(true);
-    const { error } = await supabase().auth.signOut({ scope: 'others' });
-    setBusy(false);
-    if (error) toast('error', t('account.sessions.signOutFailed'));
-    else toast('success', t('account.sessions.signedOut'));
-  }
+// ── Rôle et accès ───────────────────────────────────────────────────────────
+
+function AccessSection() {
+  useLocale();
+  const { me } = useAdmin();
+  const [catalogue, setCatalogue] = useState<PermissionGroup[] | null>(null);
+  const held = useMemo(() => new Set(me.permissions), [me.permissions]);
+
+  useEffect(() => {
+    // The catalogue sits behind `admins.view`; without it the summary falls
+    // back to the raw permission list rather than failing the page.
+    getPermissionCatalogue()
+      .then(setCatalogue)
+      .catch(() => setCatalogue([]));
+  }, []);
+
+  const granted = (catalogue ?? []).filter((g) => g.permissions.some((p) => held.has(p.key)));
+  const withheld = (catalogue ?? []).filter((g) => !g.permissions.some((p) => held.has(p.key)));
 
   return (
-    <Card className="flex flex-col gap-3 p-5">
-      <div className="flex items-center gap-2">
-        <LogOut size={17} className="text-primary" />
-        <Text variant="subtitle">{t('account.sessions.title')}</Text>
-      </div>
-      <Text variant="body" tone="muted">
-        {t('account.sessions.body')}
-      </Text>
-      <Button variant="outline" onClick={signOutOthers} disabled={busy}>
-        {busy ? t('account.sessions.signingOut') : t('account.sessions.signOutOthers')}
-      </Button>
-      <Link href="/audit" className="font-sans text-[0.75rem] text-muted-foreground hover:text-foreground hover:underline">
-        {t('account.sessions.auditLink')}
-      </Link>
-    </Card>
+    <Section icon={KeyRound} title={t('account.nav.access')} subtitle={t('account.role.assignedBy')}>
+      <Row
+        label={me.role ? roleName(me.role) : '—'}
+        hint={me.role?.description ? roleDescription(me.role) : undefined}
+      >
+        <Badge tone="primary">{t('account.role.permissionCount', { count: me.permissions.length })}</Badge>
+      </Row>
+
+      {catalogue === null ? (
+        <div className="px-5 py-4 sm:px-6">
+          <Skeleton className="h-40" />
+        </div>
+      ) : catalogue.length === 0 ? (
+        <div className="flex flex-wrap gap-1.5 px-5 py-4 sm:px-6">
+          {me.permissions.map((p) => (
+            <span key={p} className="rounded-full bg-muted px-2.5 py-1 font-mono text-[0.6875rem]">
+              {p}
+            </span>
+          ))}
+        </div>
+      ) : (
+        <ul className="divide-y divide-border">
+          {granted.map((group) => (
+            <li key={group.area} className="grid grid-cols-1 gap-2 px-5 py-3 sm:grid-cols-[200px_minmax(0,1fr)] sm:items-center sm:gap-6 sm:px-6">
+              <span className="flex items-center gap-2 font-sans text-[0.875rem] font-semibold">
+                <Check size={15} className="shrink-0 text-primary" />
+                {permissionAreaLabel(group)}
+              </span>
+              <span className="flex flex-wrap gap-1.5">
+                {group.permissions.map((p) => (
+                  <span
+                    key={p.key}
+                    className={cn(
+                      'rounded-sm px-2 py-0.5 font-sans text-[0.75rem]',
+                      held.has(p.key) ? 'bg-forest-50 text-forest-800 dark:bg-forest-950 dark:text-forest-200' : 'bg-muted text-muted-foreground line-through'
+                    )}
+                  >
+                    {permissionLabel(p)}
+                  </span>
+                ))}
+              </span>
+            </li>
+          ))}
+          {withheld.length > 0 && (
+            <li className="px-5 py-3 sm:px-6">
+              <Text variant="caption" tone="muted">
+                {t('account.role.withheld', { areas: withheld.map(permissionAreaLabel).join(', ') })}
+              </Text>
+            </li>
+          )}
+        </ul>
+      )}
+    </Section>
   );
 }
 
-function AppearanceCard() {
-  useLocale();
-  const [dark, setDark] = useState(false);
-  useEffect(() => setDark(document.documentElement.classList.contains('dark')), []);
+// ── Activité ────────────────────────────────────────────────────────────────
 
-  function choose(nextDark: boolean) {
-    setDark(nextDark);
-    document.documentElement.classList.toggle('dark', nextDark);
+function ActivitySection() {
+  useLocale();
+  // Newest first, a page at a time from the audit log.
+  const list = usePagedList<AuditEntry>(({ offset, limit }) => getMyActivity(offset, limit), 'me', { pageSize: 10 });
+  const rows = list.rows;
+  const total = list.total;
+
+  return (
+    <Section icon={ActivityIcon} title={t('account.nav.activity')} subtitle={t('account.activity.subtitle', { count: total })}>
+      {rows === null ? (
+        <div className="px-5 py-4 sm:px-6">
+          <Skeleton className="h-32" />
+        </div>
+      ) : rows.length === 0 ? (
+        <div className="px-5 py-8 text-center sm:px-6">
+          <Text variant="body" tone="muted">
+            {t('account.activity.empty')}
+          </Text>
+        </div>
+      ) : (
+        <ol className="px-5 py-2 sm:px-6">
+          {rows.map((e, index) => (
+            <li key={e.id} className="relative flex gap-4 pb-4 pt-2 last:pb-2">
+              {/* The timeline: a dot per action, joined to the next by a line. */}
+              <span className="relative flex w-3 shrink-0 justify-center pt-1.5">
+                <span className="h-2.5 w-2.5 rounded-full bg-primary ring-4 ring-forest-50 dark:ring-forest-950" />
+                {index < rows.length - 1 && <span className="absolute top-5 h-[calc(100%-4px)] w-px bg-border" />}
+              </span>
+              <div className="flex min-w-0 flex-1 flex-col gap-0.5 sm:flex-row sm:items-start sm:justify-between sm:gap-4">
+                <div className="min-w-0">
+                  <Text variant="body" className="font-medium">
+                    {ACTION_LABELS[e.action] ?? tMaybe(`audit.actions.${e.action.replace(/\./g, '_')}`, e.action)}
+                  </Text>
+                  <Text variant="caption" tone="muted" className="line-clamp-1">
+                    {[e.subjectLabel, e.reason ? t('account.activity.quotedReason', { reason: e.reason }) : null].filter(Boolean).join(' · ') || '—'}
+                  </Text>
+                </div>
+                <Text variant="caption" tone="muted" className="whitespace-nowrap">
+                  {formatDateTime(e.createdAt)}
+                </Text>
+              </div>
+            </li>
+          ))}
+        </ol>
+      )}
+      {total > list.pageSize && <Pagination page={list.page} pageSize={list.pageSize} total={total} onPage={list.setPage} />}
+    </Section>
+  );
+}
+
+// ── Préférences ─────────────────────────────────────────────────────────────
+
+type Theme = 'light' | 'dark' | 'system';
+
+function PreferencesSection() {
+  useLocale();
+  const [theme, setTheme] = useState<Theme>('system');
+
+  useEffect(() => {
     try {
-      // The same key the top bar's switch writes, so the two never disagree.
-      localStorage.setItem('sougouba-admin-theme', nextDark ? 'dark' : 'light');
+      const saved = localStorage.getItem(THEME_KEY);
+      setTheme(saved === 'dark' || saved === 'light' ? saved : 'system');
+    } catch {}
+  }, []);
+
+  function choose(next: Theme) {
+    setTheme(next);
+    const dark = next === 'system' ? window.matchMedia('(prefers-color-scheme: dark)').matches : next === 'dark';
+    document.documentElement.classList.toggle('dark', dark);
+    try {
+      // The key the top bar's switch writes; no key at all is "follow the computer" (`app/layout.tsx`).
+      if (next === 'system') localStorage.removeItem(THEME_KEY);
+      else localStorage.setItem(THEME_KEY, next);
     } catch {}
   }
 
+  const options: { value: Theme; label: string; icon: LucideIcon }[] = [
+    { value: 'light', label: t('account.appearance.light'), icon: Sun },
+    { value: 'dark', label: t('account.appearance.dark'), icon: Moon },
+    { value: 'system', label: t('account.appearance.system'), icon: Monitor },
+  ];
+
   return (
-    <Card className="flex flex-col gap-3 p-5">
-      <Text variant="subtitle">{t('account.appearance.title')}</Text>
-      <div className="grid grid-cols-2 gap-2">
-        {[
-          { dark: false, label: t('account.appearance.light'), icon: Sun },
-          { dark: true, label: t('account.appearance.dark'), icon: Moon },
-        ].map((o) => (
-          <button
-            key={o.label}
-            type="button"
-            onClick={() => choose(o.dark)}
-            className={`flex cursor-pointer items-center justify-center gap-2 rounded-lg border px-3 py-2.5 font-sans text-[0.8125rem] font-semibold transition-colors ${
-              dark === o.dark ? 'border-forest-600 bg-forest-600/10' : 'border-border text-muted-foreground hover:text-foreground'
-            }`}
-          >
-            <o.icon size={15} /> {o.label}
-          </button>
-        ))}
-      </div>
-    </Card>
+    <Section icon={SlidersHorizontal} title={t('account.nav.preferences')} subtitle={t('account.preferences.subtitle')}>
+      <Row label={t('account.preferences.language')} hint={t('account.preferences.languageHint')}>
+        <Languages size={16} className="text-muted-foreground" aria-hidden />
+        <LanguageSwitch />
+      </Row>
+      <Row label={t('account.appearance.title')} hint={t('account.preferences.themeHint')}>
+        <div role="radiogroup" aria-label={t('account.appearance.title')} className="flex gap-1 rounded-full border border-border bg-card p-1">
+          {options.map((o) => (
+            <button
+              key={o.value}
+              type="button"
+              role="radio"
+              aria-checked={theme === o.value}
+              onClick={() => choose(o.value)}
+              className={cn(
+                'flex cursor-pointer items-center gap-1.5 rounded-full px-3 py-1.5 font-sans text-[0.75rem] font-semibold transition-colors',
+                theme === o.value ? 'bg-forest-600 text-white' : 'text-muted-foreground hover:text-foreground'
+              )}
+            >
+              <o.icon size={14} /> {o.label}
+            </button>
+          ))}
+        </div>
+      </Row>
+    </Section>
   );
+}
+
+function initials(name: string): string {
+  const parts = name.trim().split(/\s+/).filter(Boolean);
+  return ((parts[0]?.[0] ?? 'A') + (parts.length > 1 ? parts[parts.length - 1][0] : '')).toUpperCase();
 }
