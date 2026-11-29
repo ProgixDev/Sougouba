@@ -416,6 +416,30 @@ export async function getVendorOrderSummary(): Promise<VendorOrderSummary> {
   return api<VendorOrderSummary>('/vendors/me/orders/summary');
 }
 
+/**
+ * Whether the shop's order queue has moved — see `ordersPulse` in the API.
+ * `signature` changes when an order joins the queue, leaves it or moves a
+ * step, and at no other time: compare it, do not read it.
+ */
+export interface VendorOrdersPulse {
+  /** Orders placed and not yet answered by the shop. */
+  waiting: number;
+  /** When the newest of those was placed; null when none waits. */
+  newestWaitingAt: string | null;
+  /** Orders in progress: neither delivered nor cancelled. */
+  active: number;
+  signature: string;
+}
+
+/**
+ * One cheap read, for a screen that asks every few seconds: the order list
+ * itself is ten database reads on the server, and nearly every time the
+ * answer would be the one already on screen.
+ */
+export async function getVendorOrdersPulse(): Promise<VendorOrdersPulse> {
+  return api<VendorOrdersPulse>('/vendors/me/orders/pulse');
+}
+
 /** One page of the signed-in courier's runs, newest first. */
 export async function getCourierRunsPage(
   offset: number,

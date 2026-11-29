@@ -13,6 +13,11 @@ export const LIVE_REFRESH_MS = 10_000;
  * moved (`ORDERS_CHANGED`). A hidden tab asks for nothing here: whatever has
  * to reach a merchant who is looking elsewhere is `NewOrderWatch`'s job.
  *
+ * `everyMs: 0` leaves the clock out: for a page that something else already
+ * watches for, and that only has to read again when told. The merchant's
+ * order pages are that — `NewOrderWatch` asks the cheap question for all of
+ * them and fires the event when the answer moves.
+ *
  * Never two at a time, and not when the page first loads — every page that
  * uses this already reads then. A timer rather than a live connection: it
  * costs a few requests a minute per open page.
@@ -40,12 +45,12 @@ export function useLiveRefresh(
       }
     };
 
-    const timer = setInterval(run, everyMs);
+    const timer = everyMs > 0 ? setInterval(run, everyMs) : null;
     document.addEventListener('visibilitychange', run);
     const names = eventsKey ? eventsKey.split(' ') : [];
     for (const name of names) window.addEventListener(name, run);
     return () => {
-      clearInterval(timer);
+      if (timer) clearInterval(timer);
       document.removeEventListener('visibilitychange', run);
       for (const name of names) window.removeEventListener(name, run);
     };

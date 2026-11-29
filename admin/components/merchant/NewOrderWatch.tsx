@@ -3,7 +3,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { usePathname } from 'next/navigation';
 import { Volume2, VolumeX } from 'lucide-react';
 import { useToast } from '@/components/Toast';
-import { listMerchantOrders } from '@/lib/api/merchantOrders';
+import { getOrdersPulse } from '@/lib/api/merchantOrders';
 import {
   ORDERS_CHANGED,
   orderSoundOn,
@@ -21,9 +21,15 @@ import { t, useLocale } from '@/lib/i18n';
  * The count on the Orders entry used to be read once per page visited: "a
  * convenience count, not a live feed". But an order nobody answers is
  * cancelled after ten minutes, and a merchant editing a product had no way to
- * know one had come in. So this asks every few seconds — one row, and the
- * total — and when a *newer* order than any seen before is waiting, says so:
- * a chime, a message, and the count on the browser tab.
+ * know one had come in. So this asks every few seconds — the queue's pulse,
+ * one cheap read on the server — and when a *newer* order than any seen
+ * before is waiting, says so: a chime, a message, and the count on the
+ * browser tab.
+ *
+ * It is also the one clock for the portal's order pages. When the pulse's
+ * signature moves — an order arrived, left the queue, or moved a step — it
+ * fires `ORDERS_CHANGED`, and the lists read again then rather than each
+ * asking for themselves.
  *
  * It keeps asking while the tab is hidden, unlike the pages' own refresh: the
  * merchant looking at another tab is exactly who the chime is for. (Browsers
@@ -31,7 +37,7 @@ import { t, useLocale } from '@/lib/i18n';
  *
  * Nothing is announced for what was already waiting when the portal opened —
  * the badge shows it. And an order leaving the queue (accepted, cancelled) is
- * not news: only a later `createdAt` than the latest seen is.
+ * not news: only one placed later than the latest seen is.
  *
  * Renders nothing. `onCount` hands the frame the number for its badges.
  */
@@ -41,25 +47,24 @@ export function NewOrderWatch({ onCount }: { onCount: (waiting: number) => void 
   const pathname = usePathname();
   /** The latest order time seen waiting; null until the first read, which only sets it. */
   const latestSeen = useRef<number | null>(null);
-  const lastCount = useRef<number | null>(null);
+  const lastSignature = useRef<string | null>(null);
   const report = useRef(onCount);
   report.current = onCount;
   const say = useRef(toast);
   say.current = toast;
 
   const check = useCallback(async () => {
-    let page;
+    let pulse;
     try {
-      // One row asked for, the total read: how many orders wait, and the newest of them.
-      page = await listMerchantOrders({ status: 'pending' }, { offset: 0, limit: 1 });
+      pulse = await getOrdersPulse();
     } catch {
       // A badge and a chime are conveniences; a failed read must not take the portal down, and the next one tries again.
       return;
     }
-    report.current(page.total);
-    showWaitingInTitle(page.total);
+    report.current(pulse.waiting);
+    showWaitingInTitle(pulse.waiting);
 
-    const newest = page.items[0] ? new Date(page.items[0].createdAt).getTime() : 0;
+    const newest = pulse.newestWaitingAt ? new Date(pulse.newestWaitingAt).getTime() : 0;
     const first = latestSeen.current === null;
     const arrived = !first && newest > (latestSeen.current as number);
     latestSeen.current = Math.max(latestSeen.current ?? 0, newest);
@@ -68,9 +73,9 @@ export function NewOrderWatch({ onCount }: { onCount: (waiting: number) => void 
       if (orderSoundOn()) playOrderChime();
       say.current('info', t('portal.orders.live.newOrder'));
     }
-    // Any change in what waits — one more, or one answered — and the lists read again.
-    if (!first && (arrived || page.total !== lastCount.current)) window.dispatchEvent(new Event(ORDERS_CHANGED));
-    lastCount.current = page.total;
+    // The queue moved — one more, one answered, one a step further — and the lists read again.
+    if (!first && pulse.signature !== lastSignature.current) window.dispatchEvent(new Event(ORDERS_CHANGED));
+    lastSignature.current = pulse.signature;
   }, []);
 
   // On every page visited, as before — an order accepted on its own page is off the badge at once — and then on the clock.

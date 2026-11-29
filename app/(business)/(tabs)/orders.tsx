@@ -77,11 +77,28 @@ export default function BusinessOrdersScreen() {
 
   // While the tab is open, the queue fills by itself: the counts on every chip,
   // and the list when it is one of the two that wait on the shop.
+  //
+  // The clock asks only whether the queue has moved — one small read — and the
+  // counts and the list are fetched when it has. The first time, there is
+  // nothing to compare with, so they are fetched: an order placed in the
+  // seconds between opening the tab and that first look would otherwise wait
+  // for the next change to show. Coming back to the app, or a notification,
+  // reads everything: a complaint, say, moves no order and so not the pulse.
   const watched = WATCHED.includes(filter);
+  const lastPulse = useRef<string | null>(null);
   useLiveRefresh(
-    useCallback(async () => {
-      await Promise.all([refetchSummary(), watched ? reloadList() : undefined]);
-    }, [refetchSummary, reloadList, watched]),
+    useCallback(
+      async (reason) => {
+        if (reason === 'timer') {
+          const { signature } = await ordersApi.getVendorOrdersPulse();
+          const moved = signature !== lastPulse.current;
+          lastPulse.current = signature;
+          if (!moved) return;
+        }
+        await Promise.all([refetchSummary(), watched ? reloadList() : undefined]);
+      },
+      [refetchSummary, reloadList, watched]
+    ),
     { enabled: !!vendor && !gate }
   );
 

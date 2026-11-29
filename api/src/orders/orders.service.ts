@@ -25,6 +25,7 @@ import type {
 } from './dto/order.dto.js';
 import { OrderCancellationService } from './order-cancellation.service.js';
 import { hydrateOrders } from './order-view.js';
+import { ordersPulse, type OrdersPulse, type PulseRow } from './orders-pulse.js';
 import { assertTransition, isActiveStatus, type OrderStatus, type StatusActor } from './order-status.js';
 import { priceOrder, roundCad, toStripeAmount, type PricedLine, type PricedOrder } from './pricing.js';
 import { PaymentsService } from './payments.service.js';
@@ -488,6 +489,27 @@ export class OrdersService {
     return unwrap<Record<string, { count: number; amountCad: number }>>(
       this.db.rpc('vendor_order_summary', { p_vendor_id: vendor.id })
     );
+  }
+
+  /**
+   * Whether the caller's order queue has moved — what a merchant's open screens
+   * ask every few seconds instead of the list itself (see `orders-pulse.ts`).
+   *
+   * One read: the shop and its orders in progress together, three columns of
+   * each. The filter is on the embedded orders, so a shop with nothing in
+   * progress still comes back, with an empty queue.
+   */
+  async vendorOrdersPulse(userId: string): Promise<OrdersPulse> {
+    const shop = await unwrap<{ id: string; orders: PulseRow[] } | null>(
+      this.db
+        .from('vendors')
+        .select('id, orders(id, status, created_at)')
+        .eq('owner_id', userId)
+        .not('orders.status', 'in', '("delivered","cancelled")')
+        .maybeSingle()
+    );
+    if (!shop) throw new NotFoundException('This account has no shop');
+    return ordersPulse(shop.orders ?? []);
   }
 
   async listForVendorOwner(userId: string, query: OrderQuery): Promise<Page<unknown>> {

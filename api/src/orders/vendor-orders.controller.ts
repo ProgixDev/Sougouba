@@ -39,6 +39,16 @@ export class VendorOrdersController {
     return this.orders.vendorOrderSummary(userId);
   }
 
+  /**
+   * Whether the queue has moved since the caller last looked: one cheap read,
+   * asked every few seconds by a merchant's open screens, which fetch the list
+   * only when the answer changes. Before `:id`, for the reason above.
+   */
+  @Get('pulse')
+  pulse(@CurrentUser() userId: string) {
+    return this.orders.vendorOrdersPulse(userId);
+  }
+
   @Get(':id')
   byId(@CurrentUser() userId: string, @Param('id', ParseUUIDPipe) id: string) {
     return this.orders.byId(userId, id, 'merchant');

@@ -7,6 +7,14 @@ import { AppState, Platform } from 'react-native';
 export const LIVE_REFRESH_MS = 10_000;
 
 /**
+ * Why a refresh is running. `timer` is the clock, and nearly always finds
+ * nothing new: a screen should answer it with the cheapest question it has.
+ * `resume` (the app came back to the foreground) and `push` (a notification
+ * arrived) are reasons to believe something did change: read everything.
+ */
+export type LiveRefreshReason = 'timer' | 'resume' | 'push';
+
+/**
  * Keeps a screen current while it is being looked at.
  *
  * The merchant's order queue used to be read when its tab was opened and never
@@ -15,13 +23,13 @@ export const LIVE_REFRESH_MS = 10_000;
  * ten minutes. The notification said an order had come in; the screen under it
  * did not.
  *
- * `refresh` runs:
- * - every `everyMs`, while the screen is the one in front and the app is open —
- *   a tab nobody is looking at, or a phone in a pocket, asks for nothing;
- * - at once when the app comes back to the foreground;
- * - at once when a notification arrives, since the server sends one for most
- *   things worth refreshing for. The timer is what the screen relies on; this
- *   only spares the wait.
+ * `refresh` runs, and is told which of these it is:
+ * - `timer` — every `everyMs`, while the screen is the one in front and the app
+ *   is open; a tab nobody is looking at, or a phone in a pocket, asks for nothing;
+ * - `resume` — at once when the app comes back to the foreground;
+ * - `push` — at once when a notification arrives, since the server sends one
+ *   for most things worth refreshing for. The timer is what the screen relies
+ *   on; this only spares the wait.
  *
  * Never two at a time: a slow answer is waited for, not piled onto. It does not
  * run when the screen is first shown — every screen that uses this already
@@ -32,7 +40,7 @@ export const LIVE_REFRESH_MS = 10_000;
  * modes on a phone that keeps changing networks.
  */
 export function useLiveRefresh(
-  refresh: () => Promise<unknown> | void,
+  refresh: (reason: LiveRefreshReason) => Promise<unknown> | void,
   { enabled = true, everyMs = LIVE_REFRESH_MS }: { enabled?: boolean; everyMs?: number } = {}
 ): void {
   // The latest `refresh`, so a new closure every render does not restart the timer.
@@ -42,11 +50,11 @@ export function useLiveRefresh(
   }, [refresh]);
 
   const running = useRef(false);
-  const run = useCallback(async () => {
+  const run = useCallback(async (reason: LiveRefreshReason) => {
     if (running.current) return;
     running.current = true;
     try {
-      await latest.current();
+      await latest.current(reason);
     } catch {
       // A refresh that failed leaves the screen as it was; the next one tries again.
     } finally {
@@ -59,13 +67,13 @@ export function useLiveRefresh(
       if (!enabled) return;
 
       const timer = setInterval(() => {
-        if (AppState.currentState === 'active') void run();
+        if (AppState.currentState === 'active') void run('timer');
       }, everyMs);
       const appState = AppState.addEventListener('change', (state) => {
-        if (state === 'active') void run();
+        if (state === 'active') void run('resume');
       });
       // Not on the web build, which has no push to listen for.
-      const push = Platform.OS === 'web' ? null : Notifications.addNotificationReceivedListener(() => void run());
+      const push = Platform.OS === 'web' ? null : Notifications.addNotificationReceivedListener(() => void run('push'));
 
       return () => {
         clearInterval(timer);

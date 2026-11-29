@@ -41,10 +41,12 @@ export default function MerchantOrdersPage() {
     `${status}|${debouncedSearch}`
   );
 
-  // The page a merchant leaves open on the counter: it reads again every few
-  // seconds, and at once when a new order is announced. Quietly — the rows stay
-  // on screen while it does.
-  useLiveRefresh(list.refresh, { events: [ORDERS_CHANGED] });
+  // The page a merchant leaves open on the counter: it reads again when the
+  // queue moves — `NewOrderWatch` asks, every few seconds, and says so — and
+  // when the tab is looked at again. Quietly: the rows stay on screen while it
+  // does. No clock of its own: the list is ten reads on the server, the watch's
+  // question is one.
+  useLiveRefresh(list.refresh, { everyMs: 0, events: [ORDERS_CHANGED] });
 
   const columns: Column<Order>[] = [
     { key: 'id', header: t('portal.orders.list.columns.order'), render: (o) => <Text variant="body" className="font-semibold">#{o.id.slice(0, 8)}</Text> },

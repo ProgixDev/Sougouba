@@ -17,7 +17,6 @@ import {
 import { Reveal, SectionHeader, Skeleton, Text } from '@/components/ui';
 import { ordersApi, productsApi } from '@/data/api';
 import { usePlatformPlan } from '@/data/queries';
-import type { Page } from '@/data/http';
 import type { ID, Order, Product } from '@/data/types';
 import { useThemeColors } from '@/hooks/useColorScheme';
 import { useLiveRefresh } from '@/hooks/useLiveRefresh';
@@ -37,10 +36,6 @@ import { shopDay, shopStatusLine } from '@/lib/shopHours';
 const LOW_STOCK_THRESHOLD = 20;
 /** Enough to see the shape of the queue; the Commandes tab is one tap away for the rest. */
 const QUEUE_PREVIEW = 4;
-
-/** Who is in the queue and where each order stands — what a quiet re-read is compared against. */
-const queueSignature = (page: Page<Order>): string =>
-  `${page.total}|${page.items.map((order) => `${order.id}:${order.status}`).join(',')}`;
 
 export default function BusinessDashboardScreen() {
   const t = useT();
@@ -87,8 +82,8 @@ export default function BusinessDashboardScreen() {
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [advancingId, setAdvancingId] = useState<ID | null>(null);
-  /** The queue as it was last read, see `queueSignature`. */
-  const lastQueue = useRef('');
+  /** The queue's signature at the last look (`getVendorOrdersPulse`); null before the first. */
+  const lastQueue = useRef<string | null>(null);
 
   const load = useCallback(async () => {
     if (!vendor) return;
@@ -103,17 +98,26 @@ export default function BusinessDashboardScreen() {
     setQueue(active.items);
     setQueueTotal(active.total);
     setLowStock(low.items);
-    lastQueue.current = queueSignature(active);
   }, [vendor, loadRecent]);
 
-  // While this tab is open, the queue is asked for again every few seconds —
-  // one small read. Only when it has changed is the rest of the screen read
-  // again: the day's figures move with the orders, and not otherwise.
+  // While this tab is open, the clock asks only whether the queue has moved —
+  // one small read — and the screen is read again when it has: the day's
+  // figures move with the orders, and not otherwise. The first look has
+  // nothing to compare with and reads the screen once; coming back to the app,
+  // or a notification, always does. See the same on the Orders tab.
   useLiveRefresh(
-    useCallback(async () => {
-      const active = await ordersApi.getVendorOrdersPage('active', 0, 20);
-      if (queueSignature(active) !== lastQueue.current) await load();
-    }, [load]),
+    useCallback(
+      async (reason) => {
+        if (reason === 'timer') {
+          const { signature } = await ordersApi.getVendorOrdersPulse();
+          const moved = signature !== lastQueue.current;
+          lastQueue.current = signature;
+          if (!moved) return;
+        }
+        await load();
+      },
+      [load]
+    ),
     { enabled: !!vendor && !gate && !onHold }
   );
 

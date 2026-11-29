@@ -26,6 +26,25 @@ export async function listMerchantOrders(
   });
 }
 
+/**
+ * Whether the shop's order queue has moved — `ordersPulse` in the API. One
+ * cheap read, for `NewOrderWatch`, which asks every few seconds: the order
+ * list itself costs the server ten database reads, and nearly every time the
+ * answer would be the one already on screen. `signature` changes when an order
+ * joins the queue, leaves it or moves a step: compare it, do not read it.
+ */
+export interface OrdersPulse {
+  /** Orders placed and not yet answered by the shop. */
+  waiting: number;
+  /** When the newest of those was placed; null when none waits. */
+  newestWaitingAt: string | null;
+  /** Orders in progress: neither delivered nor cancelled. */
+  active: number;
+  signature: string;
+}
+
+export const getOrdersPulse = () => merchantApiGet<OrdersPulse>('/vendors/me/orders/pulse');
+
 /** `undefined` for an order that is not this shop's — or not there at all; the API answers both alike. */
 export async function getMerchantOrder(id: ID): Promise<Order | undefined> {
   try {

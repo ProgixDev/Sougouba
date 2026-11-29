@@ -55,11 +55,12 @@ export default function MerchantOverviewPage() {
   }, []);
 
   // "What came in last" is the part of this page that goes stale: read again
-  // on the clock and when a new order is announced. A read that fails leaves
-  // the list as it was. The figures above are for a period and wait for a reload.
+  // when the queue moves (`NewOrderWatch` says so) and when the tab is looked
+  // at again. A read that fails leaves the list as it was. The figures above
+  // are for a period and wait for a reload.
   useLiveRefresh(
     () => listMerchantOrders({}, { offset: 0, limit: 6 }).then((page) => setRecent(page.items)),
-    { events: [ORDERS_CHANGED] }
+    { everyMs: 0, events: [ORDERS_CHANGED] }
   );
 
   return (
