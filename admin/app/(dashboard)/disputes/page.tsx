@@ -14,6 +14,7 @@ import { t as translate, lazy, useLocale } from '@/lib/i18n';
 import { disputeStatusMeta, DISPUTE_REASON_LABELS } from '@/lib/statusMeta';
 import { timeAgo } from '@/lib/format';
 import type { AdminDispute, AdminDisputeStatus } from '@/lib/types';
+import { STAFF_REFRESH_MS, useLiveRefresh } from '@/lib/useLiveRefresh';
 import { usePagedList } from '@/lib/usePagedList';
 
 const TABS: { key: AdminDisputeStatus | 'all'; label: string }[] = lazy(() => ([
@@ -42,6 +43,10 @@ export default function DisputesPage() {
     ({ offset, limit, sort }) => listDisputes(tab === 'all' ? undefined : tab, { offset, limit, dir: sort?.dir }),
     tab
   );
+  // Kept current while the page is open: read again every half minute, with
+  // the rows left on screen. A queue someone is working should not need a reload
+  // to show what joined it.
+  useLiveRefresh(list.refresh, { everyMs: STAFF_REFRESH_MS });
 
 
   const columns: Column<AdminDispute>[] = [

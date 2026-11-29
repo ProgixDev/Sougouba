@@ -13,6 +13,7 @@ import { courierIssueStatusMeta, COURIER_ISSUE_REASON_LABELS } from '@/lib/statu
 import { timeAgo } from '@/lib/format';
 import { t as translate, lazy, useLocale } from '@/lib/i18n';
 import type { AdminCourierIssue, CourierIssueStatus } from '@/lib/types';
+import { STAFF_REFRESH_MS, useLiveRefresh } from '@/lib/useLiveRefresh';
 import { usePagedList } from '@/lib/usePagedList';
 
 const TABS: { key: CourierIssueStatus | 'all'; label: string }[] = lazy(() => ([
@@ -39,6 +40,10 @@ export default function CourierIssuesPage() {
     ({ offset, limit, sort }) => listCourierIssues(tab === 'all' ? undefined : tab, { offset, limit, dir: sort?.dir }),
     tab
   );
+  // Kept current while the page is open: read again every half minute, with
+  // the rows left on screen. A queue someone is working should not need a reload
+  // to show what joined it.
+  useLiveRefresh(list.refresh, { everyMs: STAFF_REFRESH_MS });
 
 
   const columns: Column<AdminCourierIssue>[] = [

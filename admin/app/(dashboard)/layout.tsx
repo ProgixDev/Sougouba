@@ -10,6 +10,7 @@ import { getSession, signOut, type AdminSession } from '@/lib/auth';
 import { t, useLocale } from '@/lib/i18n';
 import { getQueueCounts } from '@/lib/api/stats';
 import { AdminProvider, permissionForPath } from '@/lib/permissions';
+import { STAFF_REFRESH_MS, useLiveRefresh } from '@/lib/useLiveRefresh';
 
 export default function DashboardLayout({ children }: { children: React.ReactNode }) {
   useLocale();
@@ -83,9 +84,16 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
       active = false;
     };
     // Re-fetched on every navigation too, so an approve/resolve action on a detail
-    // page is reflected the moment the admin moves elsewhere — the badges are a
-    // convenience count, not a live subscription.
+    // page is reflected the moment the admin moves elsewhere.
   }, [session, me, pathname]);
+
+  // And on the clock, while the tab is looked at: a file that arrives, or a
+  // dispute that opens, while an administrator is reading something else shows
+  // on the badges without a reload. A failed read leaves them as they were.
+  useLiveRefresh(() => getQueueCounts().then(setCounts), {
+    everyMs: STAFF_REFRESH_MS,
+    enabled: Boolean(session && me?.permissions.includes('dashboard.view')),
+  });
 
   if (!session || !me) return null;
 

@@ -9,6 +9,7 @@ import { DataTable, type Column } from '@/components/data/DataTable';
 import { Avatar, BarSeries, Breakdown, KpiCard, KpiGrid, PageHeader, Ranking, SectionCard } from '@/components/insights/Insights';
 import { formatHours, getVendorInsights, shortDay, type VendorInsights } from '@/lib/api/insights';
 import { listVendors } from '@/lib/api/vendors';
+import { STAFF_REFRESH_MS, useLiveRefresh } from '@/lib/useLiveRefresh';
 import { useDebounced, usePagedList } from '@/lib/usePagedList';
 import { formatCad, formatNumber } from '@/lib/format';
 // `translate`, not `t`: this page already names its loop variables `t`.
@@ -51,6 +52,10 @@ export default function MerchantsPage() {
       listVendors({ status: tab, search: debouncedSearch }, { offset, limit, sort: sort?.key, dir: sort?.dir }),
     `${tab}|${debouncedSearch}`
   );
+  // Kept current while the page is open: read again every half minute, with
+  // the rows left on screen. A queue someone is working should not need a reload
+  // to show what joined it.
+  useLiveRefresh(list.refresh, { everyMs: STAFF_REFRESH_MS });
   // Tab counts are whole-table counts, not the current page's.
   const counts: Record<string, number> = insights?.byStatus ?? {};
 

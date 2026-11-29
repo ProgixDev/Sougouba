@@ -10,6 +10,7 @@ import { useToast } from '@/components/Toast';
 import { KpiCard, KpiGrid, PageHeader } from '@/components/insights/Insights';
 import { formatHours, getSupportInsights, type SupportInsights } from '@/lib/api/insights';
 import { listSupport, type SupportInboxItem } from '@/lib/api/support';
+import { STAFF_REFRESH_MS, useLiveRefresh } from '@/lib/useLiveRefresh';
 import { usePagedList } from '@/lib/usePagedList';
 import { formatDateTime, formatPercent } from '@/lib/format';
 // `translate`, not `t`: the tab loop below already calls its item `t`.
@@ -50,6 +51,10 @@ export default function SupportInboxPage() {
 
   // "À traiter" keeps the API's order: longest-waiting customer first.
   const list = usePagedList<SupportInboxItem>(({ offset, limit }) => listSupport(tab, offset, limit), tab);
+  // Kept current while the page is open: read again every half minute, with
+  // the rows left on screen. A queue someone is working should not need a reload
+  // to show what joined it.
+  useLiveRefresh(list.refresh, { everyMs: STAFF_REFRESH_MS });
   useEffect(() => {
     if (list.error) toast('error', list.error);
   }, [list.error, toast]);

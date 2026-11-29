@@ -1,5 +1,5 @@
 'use client';
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { AlertCircle, Ban, Clock, Package, Search, ShoppingCart, Store, Truck, Wallet } from 'lucide-react';
@@ -12,6 +12,7 @@ import { csvDate, type CsvColumn } from '@/lib/csv';
 import { Avatar, BarSeries, Breakdown, CHART, KpiCard, KpiGrid, PageHeader, SectionCard } from '@/components/insights/Insights';
 import { getOrderInsights, shortDay, type OrderInsights } from '@/lib/api/insights';
 import { listLatePickups, listOrders, listOrdersAwaitingShop, listOrdersWaitingForCourier } from '@/lib/api/orders';
+import { STAFF_REFRESH_MS, useLiveRefresh } from '@/lib/useLiveRefresh';
 import { useDebounced, usePagedList } from '@/lib/usePagedList';
 import { useToast } from '@/components/Toast';
 import { orderStatusMeta } from '@/lib/statusMeta';
@@ -41,24 +42,37 @@ export default function OrdersPage() {
   const [unanswered, setUnanswered] = useState<Awaited<ReturnType<typeof listOrdersAwaitingShop>> | null>(null);
   const [latePickups, setLatePickups] = useState<Awaited<ReturnType<typeof listLatePickups>> | null>(null);
 
+  /**
+   * The three panels of orders that are stuck — the part of this page that is
+   * about right now. Each read stands alone: one that fails leaves its panel as
+   * it was and does not hold back the others.
+   */
+  const loadStuck = useCallback(
+    () =>
+      Promise.all([
+        // Orders that are packed and that nobody is carrying. An older API has no
+        // such route; the card then simply does not appear.
+        listOrdersWaitingForCourier()
+          .then(setWaiting)
+          .catch(() => undefined),
+        // And the ones a shop never answered, that the timer did not cancel.
+        listOrdersAwaitingShop()
+          .then(setUnanswered)
+          .catch(() => undefined),
+        // And the runs a courier accepted and never came for.
+        listLatePickups()
+          .then(setLatePickups)
+          .catch(() => undefined),
+      ]),
+    []
+  );
+
   useEffect(() => {
     getOrderInsights()
       .then(setInsights)
       .catch(() => undefined);
-    // Orders that are packed and that nobody is carrying. An older API has no
-    // such route; the card then simply does not appear.
-    listOrdersWaitingForCourier()
-      .then(setWaiting)
-      .catch(() => undefined);
-    // And the ones a shop never answered, that the timer did not cancel.
-    listOrdersAwaitingShop()
-      .then(setUnanswered)
-      .catch(() => undefined);
-    // And the runs a courier accepted and never came for.
-    listLatePickups()
-      .then(setLatePickups)
-      .catch(() => undefined);
-  }, []);
+    void loadStuck();
+  }, [loadStuck]);
 
   // Debounced, because this reaches the network on every keystroke and the
   // API allows 120 requests a minute per account.
@@ -76,6 +90,12 @@ export default function OrdersPage() {
   useEffect(() => {
     if (list.error) toast('error', list.error);
   }, [list.error, toast]);
+
+  // Kept current while the page is open: every half minute the list is read
+  // again, with the rows left on screen, and so are the stuck orders above it
+  // — an order nobody is carrying is the thing an administrator has this page
+  // open for. The figures are for a period and wait for a reload.
+  useLiveRefresh(() => Promise.all([list.refresh(), loadStuck()]), { everyMs: STAFF_REFRESH_MS });
 
   const columns: Column<AdminOrderListItem>[] = [
     { key: 'id', header: t('orders.list.columns.order'), render: (o) => <Text variant="body" className="font-semibold">#{o.id.slice(0, 8)}</Text> },

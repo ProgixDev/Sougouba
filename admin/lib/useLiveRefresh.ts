@@ -5,6 +5,14 @@ import { useEffect, useRef } from 'react';
 export const LIVE_REFRESH_MS = 10_000;
 
 /**
+ * The back office's pace. Slower than a merchant's, on purpose: an order a shop
+ * has not answered is cancelled in minutes, while what staff watch — a queue of
+ * files, a dispute, an order nobody is carrying — is worked over a longer
+ * time, and the lists here are heavier reads. Two a minute per open page.
+ */
+export const STAFF_REFRESH_MS = 30_000;
+
+/**
  * Keeps a page current while it is open.
  *
  * `refresh` runs every `everyMs` while the tab is the visible one, at once when
