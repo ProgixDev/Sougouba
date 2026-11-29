@@ -164,12 +164,22 @@ const config = {
     [
       'expo-location',
       {
-        // Foreground only. A courier's position is needed while they are looking
-        // at the app, and asking for "always" would be asking for a permission
-        // the delivery flow never uses.
+        // "While using the app" only — never "always". During a run the
+        // courier's position keeps being sent while another app is in front
+        // (they are navigating), but as something the courier started and can
+        // see: the iPhone's `location` background mode with its blue
+        // indicator, and a foreground service with its notification on
+        // Android. Started that way, neither platform needs the background
+        // permission, and neither store needs its justification for one. See
+        // `lib/courierTracking.ts`.
         locationWhenInUsePermission:
-          'Sougouba utilise votre position pour vous proposer les livraisons proches et vous guider pendant vos courses.',
-        isIosBackgroundLocationEnabled: false,
+          'Sougouba utilise votre position pour vous proposer les livraisons proches et, pendant une course, pour montrer au client où en est sa commande.',
+        // Never asked for: the app only requests "while using". The system
+        // still wants the sentence present once the background mode is.
+        locationAlwaysAndWhenInUsePermission:
+          'Sougouba utilise votre position pour vous proposer les livraisons proches et, pendant une course, pour montrer au client où en est sa commande.',
+        isIosBackgroundLocationEnabled: true,
+        isAndroidForegroundServiceEnabled: true,
         isAndroidBackgroundLocationEnabled: false,
       },
     ],

@@ -48,7 +48,7 @@ import { site } from './content';
 export const REVIEWED = false;
 
 /** Shown on both documents. Bump when the text changes, not when the code does. */
-export const LAST_UPDATED = '3 septembre 2026';
+export const LAST_UPDATED = '29 novembre 2026';
 
 export const draftNotice =
   "Version de travail. Ce texte décrit le fonctionnement réel du service mais n'a pas encore été revu par un conseiller juridique, et les mentions surlignées restent à compléter. Il ne lie personne en l'état.";
@@ -201,6 +201,7 @@ export const privacy: LegalDoc = {
         p("Nous convertissons l'adresse de livraison que vous saisissez en coordonnées, pour mesurer la distance jusqu'au commerce — c'est cette distance qui détermine les frais de livraison — et pour tracer l'itinéraire affiché pendant le suivi. Nous ne suivons pas la position de votre téléphone."),
         h3('Si vous livrez'),
         p("Pendant qu'une course est en cours, l'application transmet votre position à intervalles réguliers. Elle sert à trois choses et à rien d'autre : montrer au client où en est sa commande, choisir le livreur le plus proche lorsqu'une course est offerte, et établir la distance qui détermine votre rémunération."),
+        p("Pendant une course, la transmission se poursuit lorsque l'application n'est plus à l'écran — quand vous ouvrez une application de navigation, par exemple. Votre téléphone le signale tant qu'elle dure : une notification permanente sur Android, l'indicateur de localisation sur iPhone. Elle prend fin à la remise de la commande, et si vous fermez l'application. Nous ne demandons pas l'autorisation « toujours » : celle que vous donnez, « pendant l'utilisation de l'application », suffit."),
         p("La transmission s'arrête lorsque vous vous mettez hors service. Elle ne reprend pas d'elle-même."),
         p("Les positions transmises sont conservées 30 jours, puis supprimées automatiquement chaque nuit. Ce n'est pas une intention : une tâche planifiée les efface, et le délai est celui que le service applique réellement."),
         p("Votre position n'est jamais montrée au client en dehors d'une course qui lui est destinée, ni au commerce."),

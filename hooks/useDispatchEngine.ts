@@ -3,7 +3,9 @@ import { useCallback, useEffect, useRef } from 'react';
 import { couriersApi, ordersApi } from '@/data/api';
 import type { Courier } from '@/data/types';
 import { courierPosition } from '@/lib/courierPosition';
+import { startRunTracking, stopRunTracking } from '@/lib/courierTracking';
 import { isOfferExpired } from '@/lib/dispatch';
+import { useT } from '@/lib/i18n/useT';
 import { useDispatchStore } from '@/store/useDispatchStore';
 
 /** How often the countdown on a live offer is checked. */
@@ -56,6 +58,14 @@ export function useDispatchEngine(courier: Courier | null): void {
   const busy = useRef(false);
   const lastLook = useRef(0);
 
+  // The words on Android's "position shared" notification, read when a run
+  // starts. In a ref: a change of language must not restart the tracking.
+  const t = useT();
+  const say = useRef(t);
+  useEffect(() => {
+    say.current = t;
+  }, [t]);
+
   const approved = courier?.status === 'approved';
   const idle = !online || Boolean(activeOrderId) || !approved;
 
@@ -93,15 +103,41 @@ export function useDispatchEngine(courier: Courier | null): void {
   // 2b. While carrying a run: live position for the shopper's tracking map.
   //     Strict — no fallback to the base address, which would draw a courier
   //     parked at home while they are actually on the road.
+  //
+  //     The phone is asked to keep sending it whether or not this app is in
+  //     front (`lib/courierTracking.ts`): a courier opens a navigation app the
+  //     moment a run starts, and a timer here stops with the screen. The timer
+  //     is kept for when that cannot be started — an older app build, or a
+  //     courier who has not allowed their position — and then only covers the
+  //     time the app is open, as it always did.
   useEffect(() => {
-    if (!activeOrderId) return;
+    if (!activeOrderId) {
+      // No run: nothing may be left following. Also what clears a task that
+      // outlived the app's last session.
+      void stopRunTracking();
+      return;
+    }
+    let ended = false;
+    let timer: ReturnType<typeof setInterval> | null = null;
     const ping = async () => {
       const position = await courierPosition(null);
       if (position) couriersApi.pingLocation(activeOrderId, position).catch(() => undefined);
     };
+    // One at once either way: the shopper's map should not wait for the first fix from the task.
     void ping();
-    const id = setInterval(ping, PING_MS);
-    return () => clearInterval(id);
+    void startRunTracking({
+      title: say.current('courier.tracking.notificationTitle'),
+      body: say.current('courier.tracking.notificationBody'),
+    }).then((following) => {
+      if (!ended && !following) timer = setInterval(ping, PING_MS);
+    });
+    return () => {
+      ended = true;
+      if (timer) clearInterval(timer);
+      // The run is over, or this screen is gone (signed out). A start still in
+      // flight is caught by the task itself, which stops when it finds no run.
+      void stopRunTracking();
+    };
   }, [activeOrderId]);
 
   // 3. The offer addressed to this courier.

@@ -4,6 +4,9 @@ import '@/lib/devLogs';
 // side-effect import rather than a hook because a hook is one frame too late —
 // see the module's own note.
 import '@/lib/i18n/sync';
+// Defines the task that sends a courier's position during a run. A task has
+// to exist before any screen does — the phone can call it with none mounted.
+import '@/lib/courierTracking';
 
 import '../global.css';
 

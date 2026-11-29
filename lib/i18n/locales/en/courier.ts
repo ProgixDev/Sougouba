@@ -200,6 +200,10 @@ export const courier: Widen<typeof reference> = {
       hint: 'It is used to offer you nearby runs and to guide the delivery.',
     },
   },
+  tracking: {
+    notificationTitle: 'Delivery in progress',
+    notificationBody: 'Your position is shared with the customer until hand-over.',
+  },
   gateCopy: {
     completeBody: 'A few details are still missing before you can deliver: your contact details, your vehicle and your documents.',
     pendingTitle: 'File pending',

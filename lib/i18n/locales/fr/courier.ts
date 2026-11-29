@@ -206,6 +206,11 @@ export const courier = {
       hint: 'Elle sert à vous proposer les courses proches et à guider la livraison.',
     },
   },
+  /** Android's permanent notification while a run's position is being sent — `lib/courierTracking.ts`. */
+  tracking: {
+    notificationTitle: 'Course en cours',
+    notificationBody: 'Votre position est partagée avec le client jusqu’à la remise.',
+  },
   gateCopy: {
     completeBody: 'Il reste quelques informations avant de pouvoir livrer : vos coordonnées, votre véhicule et vos documents.',
     pendingTitle: 'Dossier en attente',
