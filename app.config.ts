@@ -125,6 +125,11 @@ const config = {
         imageWidth: 260,
         resizeMode: 'contain',
         backgroundColor: '#FAF9F7',
+        // Android 12+ shows the splash logo through a circle 192 dp across and
+        // cuts off the rest. The logo is wide: its outermost letters sit 1.11×
+        // its width apart, so at 260 the "S" and the "a" were lost. At 160 the
+        // whole logo stays inside the circle, with a few dp to spare.
+        android: { imageWidth: 160 },
       },
     ],
     'expo-font',
