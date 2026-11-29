@@ -158,21 +158,88 @@ export default function VendorDetailScreen() {
     };
   });
 
+  /**
+   * The section a chip asked for, while the list may still be getting there.
+   *
+   * A section list can only jump to a row it has already drawn and measured,
+   * and a shop's later shelves are not drawn until they are scrolled near. The
+   * jump to one of them failed, and the old answer to that failure was to
+   * scroll to the *top* — so touching "Céréales & farines" lit that chip and
+   * left the shopper on the first shelf, which read as a chip that does nothing.
+   */
+  const pendingJump = useRef<{ sectionIndex: number; attempts: number } | null>(null);
+  /**
+   * The chip a shopper touched stays lit until they scroll by hand. The list's
+   * own idea of the current section is "whichever is at the top", and the last
+   * shelves can never reach the top — the list ends first — so touching
+   * "Boissons" lit it, landed, and handed the highlight straight back to the
+   * shelf above.
+   */
+  const chosenByChip = useRef(false);
+  const retryTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(
+    () => () => {
+      if (retryTimer.current) clearTimeout(retryTimer.current);
+    },
+    []
+  );
+
+  const scrollToSection = useCallback(
+    (sectionIndex: number) => {
+      listRef.current?.scrollToLocation({
+        sectionIndex,
+        // The section's first row, not its title (index 0). Titles here stick to
+        // the top, and a sticky title is measured inside its own sticky wrapper —
+        // so the list records it at position 0, and a jump to any title went to
+        // the top of the page. Rows are measured where they are; and for a row,
+        // the list adds the sticky title's height to the offset by itself, so
+        // the title still lands in view above it.
+        itemIndex: 1,
+        // Clear the pinned rail and the notch, or the heading lands under them.
+        viewOffset: insets.top + RAIL_HEIGHT,
+        animated: true,
+      });
+    },
+    [insets.top]
+  );
+
   const jumpToSection = useCallback(
     (sectionId: string) => {
       const sectionIndex = sections.findIndex((s) => s.id === sectionId);
       if (sectionIndex < 0) return;
       Haptics.selectionAsync();
       setActiveSectionId(sectionId);
-      listRef.current?.scrollToLocation({
-        sectionIndex,
-        itemIndex: 0,
-        // Clear the pinned rail and the notch, or the heading lands under them.
-        viewOffset: insets.top + RAIL_HEIGHT,
-        animated: true,
-      });
+      chosenByChip.current = true;
+      if (retryTimer.current) clearTimeout(retryTimer.current);
+      pendingJump.current = { sectionIndex, attempts: 0 };
+      scrollToSection(sectionIndex);
     },
-    [sections, insets.top]
+    [sections, scrollToSection]
+  );
+
+  /**
+   * The row asked for is not drawn yet. Head for where it should be — the
+   * list's own estimate, from the rows it has measured — which draws the rows
+   * around it, then ask for the exact place again. A few tries, a beat apart:
+   * a long shelf can need more than one hop before its rows exist.
+   */
+  const onJumpOutran = useCallback(
+    (info: { index: number; averageItemLength: number }) => {
+      const pending = pendingJump.current;
+      if (!pending) return;
+      listRef.current
+        ?.getScrollResponder()
+        ?.scrollTo({ y: Math.max(0, info.averageItemLength * info.index), animated: true });
+      if (pending.attempts >= 3) {
+        // Close enough: the shopper is at the shelf's estimated place, and the
+        // highlight follows whatever is on screen from here.
+        pendingJump.current = null;
+        return;
+      }
+      pending.attempts += 1;
+      retryTimer.current = setTimeout(() => scrollToSection(pending.sectionIndex), 250);
+    },
+    [scrollToSection]
   );
 
   if (!loading && !vendor) {
@@ -207,12 +274,14 @@ export default function VendorDetailScreen() {
         onEndReachedThreshold={0.6}
         ListFooterComponent={<ListFooter loading={shelves.loadingMore} />}
         contentContainerStyle={{ paddingBottom: insets.bottom + cartBarInset + 32 }}
-        onScrollToIndexFailed={() => {
-          // Rows are content-sized, so a long jump can outrun the measured
-          // window. Landing at the top beats not moving at all.
-          listRef.current?.scrollToLocation({ sectionIndex: 0, itemIndex: 0, animated: true });
+        // Rows are content-sized, so a jump can outrun what the list has drawn.
+        onScrollToIndexFailed={onJumpOutran}
+        // A hand on the list takes the highlight back to "what is on screen".
+        onScrollBeginDrag={() => {
+          chosenByChip.current = false;
         }}
         onViewableItemsChanged={({ viewableItems }) => {
+          if (chosenByChip.current) return;
           const first = viewableItems.find((entry) => entry.section);
           const nextId = (first?.section as MenuSection | undefined)?.id;
           if (nextId) setActiveSectionId(nextId);
