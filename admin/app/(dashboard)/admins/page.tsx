@@ -2,7 +2,7 @@
 import { Suspense, useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
-import { Check, Clock, Copy, KeyRound, Lock, Pencil, Plus, ShieldCheck, Trash2, UserCog, UserMinus, UserPlus, Users, X } from 'lucide-react';
+import { Check, Clock, Copy, KeyRound, Lock, Pencil, Plus, ShieldCheck, SlidersHorizontal, Trash2, UserCog, UserMinus, UserPlus, Users, X } from 'lucide-react';
 import { ConfirmDialog } from '@/components/ConfirmDialog';
 import { useToast } from '@/components/Toast';
 import { Card } from '@/components/ui/Card';
@@ -523,107 +523,272 @@ function AccessDialog({
   }
 
   const canSubmit = selected.size > 0 && (admin !== null || (fullName.trim().length >= 2 && email.trim().length > 0));
+  const title = admin ? translate('admins.access.titleFor', { name: admin.fullName }) : translate('admins.access.titleNew');
+  const currentRole = roles.find((r) => r.id === roleId);
+  const roleLabel = currentRole ? roleName(currentRole) : translate('admins.access.customCard');
+  // The ticks are the detail of a role: folded away until asked for, open when they are what was chosen.
+  const [detailOpen, setDetailOpen] = useState(roleId === CUSTOM);
+  const systemRoles = roles.filter((r) => r.isSystem);
+  const customRoles = roles.filter((r) => !r.isSystem);
+  const modulesOf = (permissions: string[]) => catalogue.filter((g) => g.permissions.some((p) => permissions.includes(p.key))).length;
 
   return (
     <div
       role="dialog"
       aria-modal="true"
-      aria-label={admin ? translate('admins.access.titleFor', { name: admin.fullName }) : translate('admins.access.titleNew')}
-      className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-black/50 p-4 sm:items-center"
+      aria-label={title}
+      className="fixed inset-0 z-50 flex items-end justify-center bg-black/50 sm:items-center sm:p-4"
       onMouseDown={(e) => e.target === e.currentTarget && onClose()}
     >
-      <form onSubmit={submit} className="my-6 flex w-full max-w-2xl flex-col gap-5 rounded-card bg-card p-6 shadow-xl sm:p-8">
-        <Text variant="title">{admin ? translate('admins.access.titleFor', { name: admin.fullName }) : translate('admins.access.titleNew')}</Text>
-
-        {!admin && (
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-            <Input label={translate('admins.access.fullName')} required value={fullName} onChange={(e) => setFullName(e.target.value)} />
-            <Input
-              label={translate('admins.access.email')}
-              type="email"
-              required
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              helper={translate('admins.access.emailHelper')}
-            />
+      {/* Head and foot stay put; only the middle scrolls — the button that finishes is always in view. */}
+      <form
+        onSubmit={submit}
+        className="flex max-h-[94dvh] w-full max-w-3xl flex-col overflow-hidden rounded-t-card bg-card shadow-floating sm:max-h-[min(880px,92dvh)] sm:rounded-card"
+      >
+        <header className="flex items-start justify-between gap-4 border-b border-border px-5 py-4 sm:px-6">
+          <div className="flex min-w-0 items-start gap-3">
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-forest-50 text-forest-700 dark:bg-forest-950 dark:text-forest-200">
+              {admin ? <ShieldCheck size={18} /> : <UserPlus size={18} />}
+            </div>
+            <div className="min-w-0">
+              <Text variant="title" className="text-[1.25rem]">
+                {title}
+              </Text>
+              <Text variant="caption" tone="muted">
+                {admin ? translate('admins.access.subtitleFor') : translate('admins.access.subtitleNew')}
+              </Text>
+            </div>
           </div>
-        )}
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label={translate('common.actions.close')}
+            className="flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-full text-muted-foreground hover:bg-muted hover:text-foreground"
+          >
+            <X size={18} />
+          </button>
+        </header>
 
-        <label className="flex flex-col gap-1.5">
-          <span className="font-sans text-[0.8125rem] font-semibold">{translate('admins.shared.role')}</span>
-          <select value={roleId} onChange={(e) => pickRole(e.target.value)} className={SELECT}>
-            {roles.map((r) => (
-              <option key={r.id} value={r.id}>
-                {r.isSystem ? roleName(r) : translate('admins.access.customOption', { name: r.name })}
-              </option>
-            ))}
-            <option value={CUSTOM} disabled={roleId !== CUSTOM}>
-              {translate('admins.access.customChoice')}
-            </option>
-          </select>
-          <span className="font-sans text-[0.75rem] text-muted-foreground">
-            {roleId === CUSTOM
-              ? translate('admins.access.customHint')
-              : roles.filter((r) => r.id === roleId).map(roleDescription)[0]}
-          </span>
-        </label>
-
-        <div className="flex flex-col gap-2.5">
-          <Text variant="label">
-            {translate('admins.access.modules', { on: modulesOn, total: catalogue.length })}
-          </Text>
-          <div className="grid grid-cols-1 gap-2 rounded-lg bg-muted/40 p-3 sm:grid-cols-2">
-            {catalogue.map((group) => {
-              const [view, ...actions] = group.permissions;
-              const on = selected.has(view.key);
-              return (
-                <div
-                  key={group.area}
-                  className={`flex flex-col gap-1.5 rounded-lg border px-3 py-2.5 transition-colors ${
-                    on ? 'border-forest-600/40 bg-card' : 'border-transparent'
-                  }`}
-                >
-                  <label className="flex cursor-pointer items-center gap-2.5">
-                    <input
-                      type="checkbox"
-                      checked={on}
-                      onChange={() => toggleModule(group)}
-                      className="h-4 w-4 cursor-pointer accent-forest-600"
-                    />
-                    <span className="font-sans text-[0.875rem] font-semibold">{permissionAreaLabel(group)}</span>
-                  </label>
-                  {actions.map((action) => (
-                    <label key={action.key} className="ml-6 flex cursor-pointer items-center gap-2">
-                      <input
-                        type="checkbox"
-                        checked={selected.has(action.key)}
-                        onChange={() => toggleAction(group, action.key)}
-                        className="h-3.5 w-3.5 cursor-pointer accent-forest-600"
-                      />
-                      <span className="font-sans text-[0.75rem] text-muted-foreground">{permissionLabel(action)}</span>
-                    </label>
-                  ))}
-                </div>
-              );
-            })}
-          </div>
-          {selected.has('admins.manage') && (
-            <Text variant="caption" tone="accent">
-              {translate('admins.access.adminsWarning')}
-            </Text>
+        <div className="flex min-h-0 flex-1 flex-col gap-7 overflow-y-auto px-5 py-5 sm:px-6">
+          {!admin && (
+            <DialogSection step={1} title={translate('admins.access.sectionWho')}>
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                <Input label={translate('admins.access.fullName')} required value={fullName} autoFocus onChange={(e) => setFullName(e.target.value)} />
+                <Input
+                  label={translate('admins.access.email')}
+                  type="email"
+                  required
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  helper={translate('admins.access.emailHelper')}
+                />
+              </div>
+            </DialogSection>
           )}
+
+          <DialogSection step={admin ? 1 : 2} title={translate('admins.access.sectionRole')} hint={translate('admins.access.sectionRoleHint')}>
+            <div role="radiogroup" aria-label={translate('admins.shared.role')} className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+              {[...systemRoles, ...customRoles].map((r) => {
+                const chosen = r.id === roleId;
+                return (
+                  <button
+                    key={r.id}
+                    type="button"
+                    role="radio"
+                    aria-checked={chosen}
+                    onClick={() => pickRole(r.id)}
+                    className={`flex cursor-pointer flex-col gap-1 rounded-xl border px-3.5 py-3 text-left transition-colors ${
+                      chosen ? 'border-forest-600 bg-forest-50 ring-2 ring-forest-600/15 dark:bg-forest-950' : 'border-border hover:border-forest-600/40 hover:bg-muted/40'
+                    }`}
+                  >
+                    <span className="flex items-center justify-between gap-2">
+                      <span className="flex min-w-0 items-center gap-2">
+                        <span
+                          className={`flex h-4 w-4 shrink-0 items-center justify-center rounded-full border ${
+                            chosen ? 'border-forest-600 bg-forest-600 text-white' : 'border-border-strong'
+                          }`}
+                        >
+                          {chosen && <Check size={10} strokeWidth={3.5} />}
+                        </span>
+                        <span className="truncate font-sans text-[0.875rem] font-semibold">{r.isSystem ? roleName(r) : r.name}</span>
+                      </span>
+                      <span className="shrink-0 font-sans text-[0.6875rem] font-semibold tabular text-muted-foreground">
+                        {translate('admins.access.moduleCount', { count: modulesOf(r.permissions) })}
+                      </span>
+                    </span>
+                    <span className="line-clamp-2 pl-6 font-sans text-[0.75rem] leading-snug text-muted-foreground">
+                      {r.isSystem ? roleDescription(r) : r.description || translate('admins.roles.custom')}
+                    </span>
+                  </button>
+                );
+              })}
+              {roleId === CUSTOM && (
+                // Not a choice to click: what the ticks below became.
+                <div className="flex flex-col gap-1 rounded-xl border border-terracotta-500 bg-terracotta-50 px-3.5 py-3 ring-2 ring-terracotta-500/15 dark:bg-terracotta-950">
+                  <span className="flex items-center gap-2 font-sans text-[0.875rem] font-semibold">
+                    <SlidersHorizontal size={14} className="text-terracotta-700 dark:text-terracotta-300" /> {translate('admins.access.customCard')}
+                  </span>
+                  <span className="pl-6 font-sans text-[0.75rem] leading-snug text-muted-foreground">{translate('admins.access.customHint')}</span>
+                </div>
+              )}
+            </div>
+          </DialogSection>
+
+          <DialogSection
+            step={admin ? 2 : 3}
+            title={translate('admins.access.sectionAccess')}
+            hint={translate('admins.access.modules', { on: modulesOn, total: catalogue.length })}
+            aside={
+              <button
+                type="button"
+                onClick={() => setDetailOpen((open) => !open)}
+                aria-expanded={detailOpen}
+                className="flex cursor-pointer items-center gap-1.5 rounded-full px-3 py-1.5 font-sans text-[0.8125rem] font-semibold text-primary hover:bg-muted"
+              >
+                <SlidersHorizontal size={14} />
+                {detailOpen ? translate('admins.access.hideDetail') : translate('admins.access.customize')}
+              </button>
+            }
+          >
+            {detailOpen ? (
+              <div className="overflow-hidden rounded-xl border border-border">
+                <div className="hidden grid-cols-[minmax(0,1fr)_minmax(0,1.3fr)] gap-4 bg-muted/50 px-4 py-2 sm:grid">
+                  <Text variant="label" tone="muted">{translate('admins.access.moduleColumn')}</Text>
+                  <Text variant="label" tone="muted">{translate('admins.access.actColumn')}</Text>
+                </div>
+                <ul className="divide-y divide-border">
+                  {catalogue.map((group) => {
+                    const [view, ...actions] = group.permissions;
+                    const on = selected.has(view.key);
+                    return (
+                      <li key={group.area} className="grid grid-cols-1 gap-2 px-4 py-2.5 sm:grid-cols-[minmax(0,1fr)_minmax(0,1.3fr)] sm:items-center sm:gap-4">
+                        <label className="flex cursor-pointer items-center gap-3">
+                          <MiniSwitch checked={on} onChange={() => toggleModule(group)} label={permissionAreaLabel(group)} />
+                          <span className={`font-sans text-[0.875rem] font-semibold ${on ? '' : 'text-muted-foreground'}`}>{permissionAreaLabel(group)}</span>
+                        </label>
+                        <div className="flex flex-wrap gap-1.5 pl-12 sm:pl-0">
+                          {actions.length === 0 ? (
+                            <span className="font-sans text-[0.75rem] text-muted-foreground">{translate('admins.access.viewOnly')}</span>
+                          ) : (
+                            actions.map((action) => {
+                              const granted = selected.has(action.key);
+                              return (
+                                <button
+                                  key={action.key}
+                                  type="button"
+                                  aria-pressed={granted}
+                                  onClick={() => toggleAction(group, action.key)}
+                                  className={`flex cursor-pointer items-center gap-1.5 rounded-full border px-2.5 py-1 font-sans text-[0.75rem] font-medium transition-colors ${
+                                    granted
+                                      ? 'border-forest-600 bg-forest-600 text-white'
+                                      : 'border-border text-muted-foreground hover:border-forest-600/50 hover:text-foreground'
+                                  }`}
+                                >
+                                  {granted ? <Check size={12} strokeWidth={3} /> : <Plus size={12} />}
+                                  {permissionLabel(action)}
+                                </button>
+                              );
+                            })
+                          )}
+                        </div>
+                      </li>
+                    );
+                  })}
+                </ul>
+              </div>
+            ) : (
+              // Folded: which modules, at a glance — "act" ones marked.
+              <div className="flex flex-wrap gap-1.5">
+                {catalogue
+                  .filter((g) => selected.has(g.permissions[0].key))
+                  .map((g) => {
+                    const acts = g.permissions.slice(1).some((p) => selected.has(p.key));
+                    return (
+                      <span
+                        key={g.area}
+                        className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 font-sans text-[0.75rem] font-medium ${
+                          acts ? 'bg-forest-600 text-white' : 'bg-forest-50 text-forest-800 dark:bg-forest-950 dark:text-forest-200'
+                        }`}
+                        title={acts ? translate('admins.access.canAct') : translate('admins.access.canView')}
+                      >
+                        {acts && <Pencil size={11} />}
+                        {permissionAreaLabel(g)}
+                      </span>
+                    );
+                  })}
+                {modulesOn === 0 && <Text variant="caption" tone="muted">{translate('admins.access.noModule')}</Text>}
+              </div>
+            )}
+            {selected.has('admins.manage') && (
+              <div className="mt-3 flex gap-2 rounded-xl bg-mustard-50 px-3.5 py-2.5 dark:bg-mustard-950">
+                <KeyRound size={15} className="mt-0.5 shrink-0 text-mustard-700 dark:text-mustard-300" />
+                <Text variant="caption" tone="accent">
+                  {translate('admins.access.adminsWarning')}
+                </Text>
+              </div>
+            )}
+          </DialogSection>
         </div>
 
-        <div className="flex justify-end gap-2">
-          <Button type="button" variant="ghost" onClick={onClose}>
-            {translate('common.actions.cancel')}
-          </Button>
-          <Button type="submit" disabled={busy || !canSubmit}>
-            <ShieldCheck size={15} /> {busy ? translate('admins.shared.saving') : admin ? translate('admins.access.save') : translate('admins.access.create')}
-          </Button>
-        </div>
+        <footer className="flex flex-col-reverse gap-3 border-t border-border bg-muted/30 px-5 py-3.5 sm:flex-row sm:items-center sm:justify-between sm:px-6">
+          <Text variant="caption" tone="muted" className="min-w-0 truncate">
+            {translate('admins.access.summary', { role: roleLabel, on: modulesOn, total: catalogue.length })}
+          </Text>
+          <div className="flex justify-end gap-2">
+            <Button type="button" variant="ghost" onClick={onClose}>
+              {translate('common.actions.cancel')}
+            </Button>
+            <Button type="submit" disabled={busy || !canSubmit}>
+              <ShieldCheck size={15} /> {busy ? translate('admins.shared.saving') : admin ? translate('admins.access.save') : translate('admins.access.create')}
+            </Button>
+          </div>
+        </footer>
       </form>
     </div>
+  );
+}
+
+/** A numbered part of the dialog: what to fill in, in the order it is asked. */
+function DialogSection({ step, title, hint, aside, children }: { step: number; title: string; hint?: string; aside?: React.ReactNode; children: React.ReactNode }) {
+  useLocale();
+  return (
+    <section className="flex flex-col gap-3">
+      <div className="flex items-start justify-between gap-3">
+        <div className="flex min-w-0 items-start gap-2.5">
+          <span className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-forest-600 font-sans text-[0.6875rem] font-bold text-white">
+            {step}
+          </span>
+          <div className="min-w-0">
+            <Text variant="body" className="font-semibold">
+              {title}
+            </Text>
+            {hint && (
+              <Text variant="caption" tone="muted">
+                {hint}
+              </Text>
+            )}
+          </div>
+        </div>
+        {aside}
+      </div>
+      {children}
+    </section>
+  );
+}
+
+function MiniSwitch({ checked, onChange, label }: { checked: boolean; onChange: () => void; label: string }) {
+  useLocale();
+  return (
+    <button
+      type="button"
+      role="switch"
+      aria-checked={checked}
+      aria-label={label}
+      onClick={onChange}
+      className={`relative inline-flex h-5 w-9 shrink-0 cursor-pointer items-center rounded-full transition-colors ${checked ? 'bg-forest-600' : 'bg-neutral-300 dark:bg-neutral-700'}`}
+    >
+      <span className={`inline-block h-4 w-4 rounded-full bg-white shadow transition-transform ${checked ? 'translate-x-[18px]' : 'translate-x-[2px]'}`} />
+    </button>
   );
 }
 
