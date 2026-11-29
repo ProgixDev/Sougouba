@@ -39,6 +39,13 @@ export class LoyaltyController {
       valueCad: Math.round((points / rates.pointsPerCadRedeemed) * 100) / 100,
       pointsPerCadRedeemed: rates.pointsPerCadRedeemed,
       maxRedemptionShare: rates.maxRedemptionShare,
+      // The rest of the rules the points and referral screens state. They were
+      // the app's own constants, right until an administrator changed one in
+      // the back office and the app went on promising the old figure.
+      pointsPerCad: rates.pointsPerCad,
+      pointsExpiryMonths: rates.pointsExpiryMonths,
+      referralRewardPoints: rates.referralRewardPoints,
+      referralMinFirstOrderCad: rates.referralMinFirstOrderCad,
     };
   }
 

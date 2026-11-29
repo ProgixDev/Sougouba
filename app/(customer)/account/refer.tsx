@@ -8,8 +8,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { BackHeader, Reveal, Text } from '@/components/ui';
 import { loyaltyApi } from '@/data/api';
 import {
-  REFERRAL_MIN_FIRST_ORDER_CAD,
-  REFERRAL_REWARD_POINTS,
+  DEFAULT_LOYALTY_RATES,
   pointsToDiscountCad,
   referralCodeFor,
 } from '@/data/loyalty';
@@ -31,6 +30,9 @@ export default function ReferScreen() {
   const colors = useThemeColors();
   const user = useSessionStore((s) => s.user);
   const [stats, setStats] = useState({ referredCount: 0, pointsFromReferrals: 0 });
+  // The reward and the minimum as the back office has them — what the shared
+  // message promises a friend has to be what the server will actually pay.
+  const [rates, setRates] = useState(DEFAULT_LOYALTY_RATES);
 
   useFocusEffect(
     useCallback(() => {
@@ -40,6 +42,12 @@ export default function ReferScreen() {
         .getReferralStats(user.id)
         .then((next) => {
           if (active) setStats(next);
+        })
+        .catch(() => undefined);
+      loyaltyApi
+        .getBalanceDetail()
+        .then((next) => {
+          if (active) setRates(next.rates);
         })
         .catch(() => undefined);
       return () => {
@@ -52,11 +60,11 @@ export default function ReferScreen() {
 
   const code = referralCodeFor(user.id);
   const link = `${REFERRAL_LINK_BASE}${code}`;
-  const rewardCad = formatCad(pointsToDiscountCad(REFERRAL_REWARD_POINTS));
+  const rewardCad = formatCad(pointsToDiscountCad(rates.referralRewardPoints, rates));
   const message = t('customer.referShare', {
-    points: REFERRAL_REWARD_POINTS,
+    points: rates.referralRewardPoints,
     amount: rewardCad,
-    minimum: REFERRAL_MIN_FIRST_ORDER_CAD,
+    minimum: rates.referralMinFirstOrderCad,
     code,
     link,
   });
@@ -80,12 +88,12 @@ export default function ReferScreen() {
         <Reveal>
           <View className="items-center gap-2 px-4">
             <Text variant="title" weight="bold" className="text-center text-[22px]">
-              {t('customer.account.refer.headline', { points: REFERRAL_REWARD_POINTS })}
+              {t('customer.account.refer.headline', { points: rates.referralRewardPoints })}
             </Text>
             <Text variant="body" tone="muted" className="text-center">
               {t('customer.account.refer.body', {
-                minimum: formatCad(REFERRAL_MIN_FIRST_ORDER_CAD),
-                points: REFERRAL_REWARD_POINTS,
+                minimum: formatCad(rates.referralMinFirstOrderCad),
+                points: rates.referralRewardPoints,
                 amount: rewardCad,
               })}
             </Text>

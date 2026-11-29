@@ -50,9 +50,33 @@ export function pointsEarnedFor(subtotalCad: number): number {
   return DOUBLE_POINTS_ACTIVE ? base * 2 : base;
 }
 
+/**
+ * The rules as an administrator has set them. The constants above are only
+ * the defaults: what a screen shows until the server has answered, or if it
+ * cannot — the back office can change every one of these, and a screen that
+ * stated its own copy kept promising the old figure.
+ */
+export interface LoyaltyRates {
+  pointsPerCad: number;
+  pointsPerCadRedeemed: number;
+  maxRedemptionShare: number;
+  pointsExpiryMonths: number;
+  referralRewardPoints: number;
+  referralMinFirstOrderCad: number;
+}
+
+export const DEFAULT_LOYALTY_RATES: LoyaltyRates = {
+  pointsPerCad: POINTS_PER_CAD,
+  pointsPerCadRedeemed: POINTS_PER_CAD_REDEEMED,
+  maxRedemptionShare: MAX_REDEMPTION_SHARE,
+  pointsExpiryMonths: POINTS_EXPIRY_MONTHS,
+  referralRewardPoints: REFERRAL_REWARD_POINTS,
+  referralMinFirstOrderCad: REFERRAL_MIN_FIRST_ORDER_CAD,
+};
+
 /** What a stack of points is worth off a receipt. */
-export function pointsToDiscountCad(points: number): number {
-  return Math.round((Math.max(0, points) / POINTS_PER_CAD_REDEEMED) * 100) / 100;
+export function pointsToDiscountCad(points: number, rates: LoyaltyRates = DEFAULT_LOYALTY_RATES): number {
+  return Math.round((Math.max(0, points) / rates.pointsPerCadRedeemed) * 100) / 100;
 }
 
 /**
@@ -60,9 +84,13 @@ export function pointsToDiscountCad(points: number): number {
  * by what they actually have, and rounded down to a whole point — the same
  * "round once at the boundary" discipline `data/taxes.ts` follows for money.
  */
-export function maxRedeemablePoints(subtotalCad: number, availablePoints: number): number {
-  const capCad = Math.round(Math.max(0, subtotalCad) * MAX_REDEMPTION_SHARE * 100) / 100;
-  const capPoints = Math.floor(capCad * POINTS_PER_CAD_REDEEMED);
+export function maxRedeemablePoints(
+  subtotalCad: number,
+  availablePoints: number,
+  rates: LoyaltyRates = DEFAULT_LOYALTY_RATES
+): number {
+  const capCad = Math.round(Math.max(0, subtotalCad) * rates.maxRedemptionShare * 100) / 100;
+  const capPoints = Math.floor(capCad * rates.pointsPerCadRedeemed);
   return Math.max(0, Math.min(capPoints, Math.max(0, availablePoints)));
 }
 

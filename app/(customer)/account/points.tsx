@@ -8,10 +8,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { BackHeader, EmptyState, ListFooter, Reveal, Skeleton, Text } from '@/components/ui';
 import { loyaltyApi } from '@/data/api';
 import {
-  MAX_REDEMPTION_SHARE,
-  POINTS_EXPIRY_MONTHS,
-  POINTS_PER_CAD_REDEEMED,
-  REFERRAL_REWARD_POINTS,
+  DEFAULT_LOYALTY_RATES,
   pointsToDiscountCad,
 } from '@/data/loyalty';
 import type { LoyaltyTransaction } from '@/data/types';
@@ -28,6 +25,8 @@ export default function PointsScreen() {
   const colors = useThemeColors();
   const user = useSessionStore((s) => s.user);
   const [balance, setBalance] = useState(0);
+  // The rules as the back office has them; the app's defaults until the server answers.
+  const [rates, setRates] = useState(DEFAULT_LOYALTY_RATES);
   // The ledger, newest first, a page at a time as the screen scrolls.
   const ledger = usePagedList<LoyaltyTransaction>(
     ['loyalty', 'history', user?.id],
@@ -44,9 +43,11 @@ export default function PointsScreen() {
       let active = true;
       void reload();
       loyaltyApi
-        .getBalance(user.id)
+        .getBalanceDetail()
         .then((next) => {
-          if (active) setBalance(next);
+          if (!active) return;
+          setBalance(next.points);
+          setRates(next.rates);
         })
         .catch(() => undefined);
       return () => {
@@ -89,8 +90,8 @@ export default function PointsScreen() {
                 </Text>
                 <Text variant="caption" tone="muted">
                   {t('customer.account.points.value', {
-                    amount: formatCad(pointsToDiscountCad(balance)),
-                    percent: formatPercent(MAX_REDEMPTION_SHARE),
+                    amount: formatCad(pointsToDiscountCad(balance, rates)),
+                    percent: formatPercent(rates.maxRedemptionShare),
                   })}
                 </Text>
               </View>
@@ -111,7 +112,7 @@ export default function PointsScreen() {
                   {t('customer.account.points.refer')}
                 </Text>
                 <Text variant="caption" tone="muted" className="text-[12px]">
-                  {t('customer.account.points.referTeaser', { points: REFERRAL_REWARD_POINTS })}
+                  {t('customer.account.points.referTeaser', { points: rates.referralRewardPoints })}
                 </Text>
               </View>
             </Pressable>
@@ -124,12 +125,12 @@ export default function PointsScreen() {
               <RuleRow
                 icon={Percent}
                 text={t('customer.pointsRules.redeem', {
-                  points: POINTS_PER_CAD_REDEEMED,
-                  percent: formatPercent(MAX_REDEMPTION_SHARE),
+                  points: rates.pointsPerCadRedeemed,
+                  percent: formatPercent(rates.maxRedemptionShare),
                 })}
               />
               <View className="h-px bg-border ml-16" />
-              <RuleRow icon={Clock} text={t('customer.pointsRules.expiry', { months: POINTS_EXPIRY_MONTHS })} />
+              <RuleRow icon={Clock} text={t('customer.pointsRules.expiry', { months: rates.pointsExpiryMonths })} />
             </View>
           </Reveal>
 

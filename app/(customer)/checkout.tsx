@@ -10,7 +10,7 @@ import { BackHeader, Button, Input, PriceSummary, Text } from '@/components/ui';
 import { useT } from '@/lib/i18n/useT';
 import { useThemeColors } from '@/hooks/useColorScheme';
 import { ordersApi, loyaltyApi } from '@/data/api';
-import { maxRedeemablePoints, pointsToDiscountCad } from '@/data/loyalty';
+import { DEFAULT_LOYALTY_RATES, maxRedeemablePoints, pointsToDiscountCad } from '@/data/loyalty';
 import { roundCad } from '@/data/taxes';
 import { useCartDetails } from '@/hooks/useCartDetails';
 import { formatCad } from '@/lib/format';
@@ -69,15 +69,20 @@ export default function CheckoutScreen() {
   // `ordersApi.createOrder`, against the balance the mock backend measures at
   // that moment, not the one this screen fetched a few seconds ago.
   const [pointsBalance, setPointsBalance] = useState(0);
+  // The cap and the rate as the back office has them: a preview at the app's
+  // own 20 % would promise a discount the server then charges differently.
+  const [pointsRates, setPointsRates] = useState(DEFAULT_LOYALTY_RATES);
   const [usePoints, setUsePoints] = useState(false);
   useFocusEffect(
     useCallback(() => {
       if (!user) return;
       let active = true;
       loyaltyApi
-        .getBalance(user.id)
-        .then((balance) => {
-          if (active) setPointsBalance(balance);
+        .getBalanceDetail()
+        .then((detail) => {
+          if (!active) return;
+          setPointsBalance(detail.points);
+          setPointsRates(detail.rates);
         })
         // A balance that fails to load reads as zero points, not a crash.
         .catch(() => undefined);
@@ -86,8 +91,8 @@ export default function CheckoutScreen() {
       };
     }, [user])
   );
-  const redeemablePoints = maxRedeemablePoints(subtotalCad, pointsBalance);
-  const pointsDiscountCad = usePoints ? pointsToDiscountCad(redeemablePoints) : 0;
+  const redeemablePoints = maxRedeemablePoints(subtotalCad, pointsBalance, pointsRates);
+  const pointsDiscountCad = usePoints ? pointsToDiscountCad(redeemablePoints, pointsRates) : 0;
 
   // A promo code. Nothing about it is decided here: the server says whether the
   // code exists, applies to this shop and is still live, and what it is worth —
@@ -314,7 +319,7 @@ export default function CheckoutScreen() {
                     {redeemablePoints > 0
                       ? t('customer.checkout.pointsAvailable', {
                           points: pointsBalance,
-                          amount: formatCad(pointsToDiscountCad(redeemablePoints)),
+                          amount: formatCad(pointsToDiscountCad(redeemablePoints, pointsRates)),
                         })
                       : t('customer.checkout.pointsTooFew', { points: pointsBalance })}
                   </Text>

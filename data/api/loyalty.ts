@@ -1,4 +1,5 @@
 import { api, type Page } from '../http';
+import { DEFAULT_LOYALTY_RATES, type LoyaltyRates } from '../loyalty';
 import type { ID, LoyaltyTransaction, Order } from '../types';
 
 /**
@@ -45,13 +46,27 @@ export interface BalanceDetail {
   points: number;
   /** What the points are worth today, at the current rate. */
   valueCad: number;
-  pointsPerCadRedeemed: number;
-  /** The brief's cap — "Maximum 20 % du sous-total". */
-  maxRedemptionShare: number;
+  /** Every rule the points and referral screens state, as an administrator set it. */
+  rates: LoyaltyRates;
 }
 
+/**
+ * The balance, and the rules it is spent and earned under.
+ *
+ * The rates arrive alongside the points so that no screen states a figure the
+ * back office has since changed. A server from before they were all sent
+ * leaves the missing ones at the app's defaults, which is what it was showing.
+ */
 export async function getBalanceDetail(): Promise<BalanceDetail> {
-  return api<BalanceDetail>('/me/loyalty/balance');
+  const { points, valueCad, ...sent } = await api<{ points: number; valueCad: number } & Partial<LoyaltyRates>>(
+    '/me/loyalty/balance'
+  );
+  const rates = { ...DEFAULT_LOYALTY_RATES };
+  for (const key of Object.keys(rates) as (keyof LoyaltyRates)[]) {
+    const value = sent[key];
+    if (typeof value === 'number' && Number.isFinite(value)) rates[key] = value;
+  }
+  return { points, valueCad, rates };
 }
 
 /**

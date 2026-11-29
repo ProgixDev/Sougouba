@@ -6,7 +6,13 @@ import type { Db } from '../db/client.js';
 import { camelize } from '../db/case.js';
 import { DB } from '../db/db.module.js';
 import { unwrap, unwrapRpc } from '../db/unwrap.js';
-import { pointsEarnedFor, pointsExpiryFrom, qualifiesForReferralReward } from './loyalty-rules.js';
+import {
+  liveBalance,
+  pointsEarnedFor,
+  pointsExpiryFrom,
+  qualifiesForReferralReward,
+  type LedgerMovement,
+} from './loyalty-rules.js';
 import { SettingsService } from './settings.service.js';
 
 /**
@@ -36,34 +42,21 @@ export class LoyaltyService {
   // ── reads ─────────────────────────────────────────────────────────────────
 
   /**
-   * Sum of every still-live movement.
-   *
-   * An expired earn simply stops counting — it is not deleted and no
-   * compensating row is written, so the history still shows what was earned and
-   * when. Redemptions and reversals carry no expiry, so they always count:
-   * expiring a *debit* would hand points back for something already spent.
+   * What the customer can spend right now — see `liveBalance` for why this is
+   * not the sum of the ledger.
    */
   async balance(customerId: string): Promise<number> {
-    // Summed here rather than in SQL. The rows are one customer's ledger — tens,
-    // not thousands — and PostgREST has no `sum()`; an RPC for an addition this
-    // small would be a function to maintain for no gain. `or(expires_at.is.null,
-    // expires_at.gt.now)` cannot be expressed against the database's own clock
-    // either, so the cutoff is this process's — a few milliseconds of skew on a
-    // points expiry that is measured in months.
-    const rows = await unwrap<{ points: number; expiresAt: string | null }[]>(
+    // Read whole and computed here: one customer's ledger is tens of rows, and
+    // which points a debit consumed depends on every row before it — an
+    // ordering a `sum()` cannot express. The clock is this process's, a few
+    // milliseconds against an expiry measured in months.
+    const rows = await unwrap<LedgerMovement[]>(
       this.db
         .from('loyalty_transactions')
-        .select('points, expiresAt:expires_at')
+        .select('points, reason, orderId:order_id, createdAt:created_at, expiresAt:expires_at')
         .eq('customer_id', customerId)
     );
-    const now = Date.now();
-    // An expired earn simply stops counting. Redemptions and reversals carry no
-    // expiry, so they always count: expiring a *debit* would hand points back
-    // for something already spent.
-    return rows.reduce(
-      (sum, r) => (r.expiresAt === null || Date.parse(r.expiresAt) > now ? sum + r.points : sum),
-      0
-    );
+    return liveBalance(rows);
   }
 
   /** Newest first, matching the points screen. Includes expired rows — the history is a record, not a balance. */

@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import {
   DEFAULT_LOYALTY_RATES,
   isDoublePointsActive,
+  liveBalance,
   pointsEarnedFor,
   pointsExpiryFrom,
   qualifiesForReferralReward,
@@ -88,5 +89,96 @@ describe('qualifiesForReferralReward', () => {
     // A 55 $ basket reaches 63,20 $ once tax and delivery are added. The brief
     // says the floor is on the goods, and this is where that is enforced.
     expect(qualifiesForReferralReward(55, rates())).toBe(false);
+  });
+});
+
+describe('liveBalance', () => {
+  const earn = (points: number, on: string, orderId = `earn-${on}`, expires = `${Number(on.slice(0, 4)) + 1}${on.slice(4)}`) => ({
+    points,
+    reason: 'order_delivered',
+    orderId,
+    createdAt: `${on}T12:00:00Z`,
+    expiresAt: `${expires}T12:00:00Z`,
+  });
+  const spend = (points: number, on: string, orderId = `spend-${on}`) => ({
+    points: -points,
+    reason: 'redeemed',
+    orderId,
+    createdAt: `${on}T12:00:00Z`,
+    expiresAt: null,
+  });
+  const giveBack = (points: number, on: string, orderId: string) => ({
+    points,
+    reason: 'order_refunded',
+    orderId,
+    createdAt: `${on}T12:00:00Z`,
+    expiresAt: null,
+  });
+  const takeBack = (points: number, on: string, orderId: string) => ({ ...giveBack(-points, on, orderId) });
+  const at = (day: string) => new Date(`${day}T12:00:00Z`);
+
+  it('is the plain sum while nothing has expired', () => {
+    expect(liveBalance([earn(100, '2026-01-10'), spend(30, '2026-02-01')], at('2026-03-01'))).toBe(70);
+  });
+
+  it('does not go negative once points that were partly spent expire', () => {
+    // The bug: earn 100, spend 50, and a year later the sum read −50.
+    const ledger = [earn(100, '2026-01-10'), spend(50, '2026-02-01')];
+    expect(liveBalance(ledger, at('2027-01-11'))).toBe(0);
+  });
+
+  it('loses only what was left unspent when a lot expires', () => {
+    const ledger = [earn(100, '2026-01-10'), earn(80, '2026-06-01'), spend(120, '2026-07-01')];
+    // The 120 came from the January points first (100), then 20 from June's.
+    expect(liveBalance(ledger, at('2026-12-01'))).toBe(60);
+    expect(liveBalance(ledger, at('2027-01-11'))).toBe(60); // January lot expired — it was all spent
+    expect(liveBalance(ledger, at('2027-06-02'))).toBe(0); // June lot expired with 60 left in it
+  });
+
+  it('spends the points closest to expiring first', () => {
+    const ledger = [earn(50, '2026-01-10'), earn(50, '2026-03-10'), spend(50, '2026-04-01')];
+    expect(liveBalance(ledger, at('2027-01-11'))).toBe(50); // the March lot survives the January expiry
+  });
+
+  it('cannot spend points that had already expired at the time', () => {
+    const ledger = [earn(100, '2025-01-10'), earn(40, '2026-02-01'), spend(40, '2026-03-01')];
+    expect(liveBalance(ledger, at('2026-03-02'))).toBe(0);
+  });
+
+  it('gives cancelled points back to the lots they came from, with their own expiry', () => {
+    const ledger = [
+      earn(100, '2026-01-10'),
+      spend(100, '2026-12-01', 'order-x'),
+      giveBack(100, '2026-12-02', 'order-x'),
+    ];
+    expect(liveBalance(ledger, at('2026-12-03'))).toBe(100);
+    // Returned to the January lot, so they still lapse in January — they did not become points that never expire.
+    expect(liveBalance(ledger, at('2027-01-11'))).toBe(0);
+  });
+
+  it('takes a refunded order’s points back from that order first', () => {
+    const ledger = [
+      earn(100, '2026-01-10', 'order-a'),
+      earn(60, '2026-05-10', 'order-b'),
+      takeBack(60, '2026-05-20', 'order-b'),
+    ];
+    expect(liveBalance(ledger, at('2026-06-01'))).toBe(100);
+    // Order A's points are intact, and expire on their own date.
+    expect(liveBalance(ledger, at('2027-01-11'))).toBe(0);
+  });
+
+  it('carries a debt when a refunded order’s points were already spent, and repays it from the next ones', () => {
+    const ledger = [
+      earn(100, '2026-01-10', 'order-a'),
+      spend(100, '2026-02-01'),
+      takeBack(100, '2026-03-01', 'order-a'),
+    ];
+    expect(liveBalance(ledger, at('2026-03-02'))).toBe(-100);
+    expect(liveBalance([...ledger, earn(150, '2026-04-01')], at('2026-04-02'))).toBe(50);
+  });
+
+  it('reads a credit and a debit at the same instant as credit first', () => {
+    const sameMoment = '2026-05-01';
+    expect(liveBalance([spend(20, sameMoment), earn(50, sameMoment)], at('2026-05-02'))).toBe(30);
   });
 });
