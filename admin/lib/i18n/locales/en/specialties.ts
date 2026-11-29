@@ -36,6 +36,9 @@ export const specialties: Shape<typeof fr> = {
     rename: 'Rename',
     retire: 'Retire',
     reactivate: 'Reactivate',
+    activeCount: { one: '{count} active', other: '{count} active' },
+    addTitle: 'New specialty',
+    retiredGroup: { one: 'Retired · {count}', other: 'Retired · {count}' },
   },
   toast: {
     added: '“{name}” added.',

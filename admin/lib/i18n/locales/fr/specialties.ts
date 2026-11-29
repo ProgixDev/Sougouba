@@ -35,6 +35,9 @@ export const specialties = {
     rename: 'Renommer',
     retire: 'Retirer',
     reactivate: 'Réactiver',
+    activeCount: { one: '{count} active', other: '{count} actives' },
+    addTitle: 'Nouvelle spécialité',
+    retiredGroup: { one: 'Retirée · {count}', other: 'Retirées · {count}' },
   },
   toast: {
     added: '« {name} » ajoutée.',
