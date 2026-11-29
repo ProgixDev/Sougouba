@@ -204,7 +204,7 @@ export const portal: Shape<typeof fr> = {
       suspended: 'Your shop is suspended: customers can no longer see it. Contact Sougouba support to find out more.',
       rejected: 'Your application was not accepted. Contact Sougouba support to find out more.',
       subscription_hold:
-        'Your shop is offline: customers cannot see it and you receive no new orders. Pay the subscription below to put it back online. Orders you already received carry on as usual.',
+        'Your shop is offline: customers cannot see it and you receive no new orders. The subscription card below says what is left to settle to put it back online. Orders you already received carry on as usual.',
     },
   },
 };

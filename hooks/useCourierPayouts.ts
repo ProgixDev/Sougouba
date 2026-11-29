@@ -21,6 +21,18 @@ export type PayoutState = 'loading' | 'unavailable' | 'setup' | 'review' | 'acti
 
 export interface CourierPayouts {
   state: PayoutState;
+  /**
+   * True while a courier cannot go on shift without an active payout account
+   * — an administrator's setting. False until read, and when it could not be:
+   * the server refuses the shift itself, whatever this says.
+   */
+  required: boolean;
+  /**
+   * Asks Stripe again, and answers with what it found. For the moment a
+   * courier goes on shift: an account Stripe was still verifying an hour ago
+   * may be active now, and asking is also what tells the server so.
+   */
+  check: () => Promise<PayoutState>;
   /** Delivered and not yet paid — what the next transfer carries. Null until read. */
   pendingCad: number | null;
   pendingRuns: number;
@@ -51,6 +63,7 @@ function toState(status: PayoutStatus): PayoutState {
 export function useCourierPayouts(active: boolean): CourierPayouts {
   const t = useT();
   const [state, setState] = useState<PayoutState>('loading');
+  const [required, setRequired] = useState(false);
   const [pending, setPending] = useState<{ cad: number; runs: number } | null>(null);
   const [settingUp, setSettingUp] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -72,6 +85,7 @@ export function useCourierPayouts(active: boolean): CourierPayouts {
     ]);
     const next = status.status === 'fulfilled' ? toState(status.value) : 'unavailable';
     setState(next);
+    if (status.status === 'fulfilled') setRequired(status.value.required === true);
     if (owed.status === 'fulfilled') setPending({ cad: owed.value.pendingCad, runs: owed.value.runCount });
     return next;
   }, []);
@@ -117,6 +131,8 @@ export function useCourierPayouts(active: boolean): CourierPayouts {
 
   return {
     state,
+    required,
+    check: refresh,
     pendingCad: pending?.cad ?? null,
     pendingRuns: pending?.runs ?? 0,
     setUp,

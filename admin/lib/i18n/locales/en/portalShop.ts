@@ -91,6 +91,7 @@ export const portalShop: Shape<typeof fr> = {
     },
     notice: {
       offline: 'Your shop is offline until the subscription is paid. It comes back online as soon as it is.',
+      offlinePayouts: 'Your shop is offline until your payout account is active. Set up your payouts: it goes online as soon as Stripe activates it.',
       offlineOn: 'Unless the payment is made, your shop will be taken offline on {date}.',
       required: 'The subscription is required for your shop to be online.',
       freeUntil: 'Free until {date}. Subscribe by then to keep your shop online.',

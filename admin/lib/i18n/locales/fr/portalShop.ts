@@ -98,6 +98,8 @@ export const portalShop = {
     /** Shown under the description while the subscription is required to sell. */
     notice: {
       offline: 'Votre boutique est hors ligne tant que l’abonnement n’est pas réglé. Elle revient en ligne dès le paiement.',
+      /** Offline for want of a payout account, not for the subscription. */
+      offlinePayouts: 'Votre boutique est hors ligne tant que votre compte de versement n’est pas actif. Configurez vos versements : elle passe en ligne dès que Stripe l’active.',
       offlineOn: 'Sans règlement, votre boutique sera mise hors ligne le {date}.',
       required: 'L’abonnement est requis pour que votre boutique soit en ligne.',
       /** A shop selling on its free period; `date` is the period's last day. */

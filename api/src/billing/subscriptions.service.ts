@@ -46,6 +46,12 @@ export interface MerchantSubscription {
   firstChargeAt: string | null;
   /** True for a shop that had a free period, now over — what its pay screen opens on. */
   freeEnded: boolean;
+  /**
+   * Why the shop is offline, when it is: `no_payout_account` is the one the
+   * subscription cannot fix — the shop has to set up its payouts. Null while
+   * the shop is online.
+   */
+  offlineCause: 'never_subscribed' | 'past_due' | 'canceled' | 'no_payout_account' | null;
 }
 
 type Row = Pick<
@@ -298,6 +304,7 @@ export class SubscriptionsService {
       freeUntil: billed ? null : freeUntil,
       firstChargeAt: billed ? null : firstChargeAt(freeUntil, now),
       freeEnded: Boolean(row?.free_until) && freeUntil === null,
+      offlineCause: enforced.standing.inOrder ? null : enforced.standing.cause,
     };
   }
 

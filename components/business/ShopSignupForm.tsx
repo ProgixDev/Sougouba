@@ -1,4 +1,4 @@
-import { Check, CreditCard, Landmark } from 'lucide-react-native';
+import { Check, CreditCard } from 'lucide-react-native';
 import { MotiView } from 'moti';
 import { useEffect, useState } from 'react';
 import { Controller, useForm } from 'react-hook-form';
@@ -14,15 +14,12 @@ import {
   shopAddressSchema,
   shopDocumentsSchemaFor,
   shopIdentitySchema,
-  shopPayoutSchemaFor,
   type ShopAddressInput,
   type ShopAddressValues,
   type ShopDocumentsInput,
   type ShopDocumentsOnFile,
   type ShopDocumentsValues,
   type ShopIdentityValues,
-  type ShopPayoutInput,
-  type ShopPayoutValues,
 } from '@/lib/validation/merchant';
 
 import { DeliveryGrid } from './DeliveryGrid';
@@ -34,7 +31,6 @@ export interface ShopSignupValues {
   identity: ShopIdentityValues;
   address: ShopAddressValues;
   documents: ShopDocumentsValues;
-  payout: ShopPayoutValues;
 }
 
 export interface ShopSignupFormProps {
@@ -48,7 +44,6 @@ export interface ShopSignupFormProps {
     identity: ShopIdentityValues;
     address: ShopAddressInput;
     documents: Omit<ShopDocumentsInput, 'registrationProof' | 'mapaqPermit' | 'idDocument'>;
-    payoutMethod: ShopPayoutInput['payoutMethod'];
     onFile: ShopDocumentsOnFile;
   };
   onSubmit: (values: ShopSignupValues) => Promise<void>;
@@ -64,8 +59,14 @@ const LAST_STEP = STEP_KEYS.length - 1;
  * Same stepped shape as `components/courier/CourierSignupForm.tsx`, on
  * purpose: the two paths off the role gate should not feel like two products.
  * Four steps rather than the courier's three: the client's document list
- * (2026-09-27) made the paperwork step long enough that the bank account
+ * (2026-09-27) made the paperwork step long enough that how the shop is paid
  * earned a step of its own.
+ *
+ * That last step asks nothing. It used to offer a choice — Stripe, or a
+ * document from the bank — and a shop that chose the document was never paid:
+ * nothing read it. There is one way to be paid now, Stripe, set up after
+ * approval; the step says so before the merchant sends the file, rather than
+ * after.
  * Each step is its own `useForm` with its own schema, so answers survive going
  * back and errors land where they were made.
  */
@@ -116,10 +117,6 @@ export function ShopSignupForm({ correction, onSubmit }: ShopSignupFormProps) {
       idDocument: null,
     },
   });
-  const payoutForm = useForm<ShopPayoutInput, unknown, ShopPayoutValues>({
-    resolver: i18nResolver(t, shopPayoutSchemaFor(onFile)),
-    defaultValues: { payoutMethod: correction?.payoutMethod ?? 'stripe', bankDocument: null },
-  });
 
   const chosenType = identityForm.watch('vendorType');
   const locale = useLanguageStore(selectLocale);
@@ -150,14 +147,12 @@ export function ShopSignupForm({ correction, onSubmit }: ShopSignupFormProps) {
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [chosenType, specialtiesAttempt]);
-  const payoutMethod = payoutForm.watch('payoutMethod');
-
-  async function finish(payout: ShopPayoutValues) {
+  async function finish() {
     if (!identity || !address || !documents) return;
     setFormError(null);
     setSubmitting(true);
     try {
-      await onSubmit({ identity, address, documents, payout });
+      await onSubmit({ identity, address, documents });
     } catch (error) {
       // The API's messages are written for the merchant — a document that did
       // not upload says so — so they are shown as sent.
@@ -573,60 +568,19 @@ export function ShopSignupForm({ correction, onSubmit }: ShopSignupFormProps) {
             <Text variant="caption" tone="muted" className="text-[13px] leading-[19px]">
               {t('business.shopForm.payoutNote')}
             </Text>
-            <Controller
-              control={payoutForm.control}
-              name="payoutMethod"
-              render={({ field: { onChange, value } }) => (
-                <View className="gap-2.5">
-                  {(
-                    [
-                      { key: 'stripe', icon: CreditCard },
-                      { key: 'bank_document', icon: Landmark },
-                    ] as const
-                  ).map(({ key, icon: Icon }) => {
-                    const selected = value === key;
-                    return (
-                      <Pressable
-                        key={key}
-                        accessibilityRole="radio"
-                        accessibilityState={{ selected }}
-                        onPress={() => onChange(key)}
-                        className={`rounded-2xl border-[1.5px] p-4 flex-row gap-3 ${
-                          selected ? 'border-primary bg-primary/10' : 'border-border bg-card'
-                        }`}
-                      >
-                        <Icon size={20} color={selected ? colors.primary : colors.mutedForeground} strokeWidth={2} />
-                        <View className="flex-1 gap-1">
-                          <Text variant="caption" weight="bold">
-                            {t(`business.shopForm.payout.${key}.title`)}
-                          </Text>
-                          <Text variant="caption" tone="muted" className="text-[12px] leading-[18px]">
-                            {t(`business.shopForm.payout.${key}.body`)}
-                          </Text>
-                        </View>
-                        {selected ? <Check size={16} color={colors.primary} strokeWidth={3} /> : null}
-                      </Pressable>
-                    );
-                  })}
-                </View>
-              )}
-            />
-            {payoutMethod === 'bank_document' ? (
-              <Controller
-                control={payoutForm.control}
-                name="bankDocument"
-                render={({ field: { onChange, value } }) => (
-                  <DocumentField
-                    label={t('business.shopForm.bankDocument')}
-                    helperText={t(onFile?.bank ? 'business.gate.documentOnFile' : 'business.shopForm.bankDocumentHint')}
-                    value={value}
-                    onChange={onChange}
-                    error={payoutForm.formState.errors.bankDocument?.message}
-                    required={!onFile?.bank}
-                  />
-                )}
-              />
-            ) : null}
+            {/* Stated, not chosen: there is one way to be paid. */}
+            <View className="rounded-2xl border-[1.5px] border-primary bg-primary/10 p-4 flex-row gap-3">
+              <CreditCard size={20} color={colors.primary} strokeWidth={2} />
+              <View className="flex-1 gap-1">
+                <Text variant="caption" weight="bold">
+                  {t('business.shopForm.payout.title')}
+                </Text>
+                <Text variant="caption" tone="muted" className="text-[12px] leading-[18px]">
+                  {t('business.shopForm.payout.body')}
+                </Text>
+              </View>
+              <Check size={16} color={colors.primary} strokeWidth={3} />
+            </View>
           </View>
         ) : null}
 
@@ -664,7 +618,7 @@ export function ShopSignupForm({ correction, onSubmit }: ShopSignupFormProps) {
                   setStep(3);
                 })();
               } else {
-                payoutForm.handleSubmit(finish)();
+                void finish();
               }
             }}
           />

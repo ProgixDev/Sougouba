@@ -14,6 +14,7 @@ type Subscription = {
   past_due_since?: string | null;
   free_until?: string | null;
   free_reminders?: number;
+  payouts_ready?: boolean;
 };
 
 const daysAgo = (days: number) => new Date(Date.now() - days * 86_400_000).toISOString();
@@ -42,6 +43,7 @@ function harness(setup: {
   trialDays?: number;
   fee?: number;
   stripe?: boolean;
+  payoutRequired?: boolean;
 }) {
   const shops = new Map(Object.entries(setup.shops));
   const subscriptions = new Map(Object.entries(setup.subscriptions ?? {}));
@@ -90,6 +92,7 @@ function harness(setup: {
       subscriptionGraceDays: setup.graceDays ?? 7,
       subscriptionTrialDays: setup.trialDays ?? 30,
       monthlySubscriptionCad: setup.fee ?? 70,
+      payoutAccountRequired: setup.payoutRequired ?? false,
     }),
   } as unknown as SettingsService;
   const notify = {
@@ -187,7 +190,7 @@ describe('the rule', () => {
   it('is not in force while the administrator has not required the subscription', async () => {
     const h = harness({ shops: { a: 'approved' }, required: false });
     expect((await h.service.apply('a')).outcome).toBe('unchanged');
-    expect(await h.service.rule()).toEqual({ required: false, graceDays: 7 });
+    expect(await h.service.rule()).toEqual({ required: false, graceDays: 7, payoutRequired: false });
   });
 
   it('is not in force when there is nothing a shop could subscribe to', async () => {
@@ -277,7 +280,16 @@ describe('what requiring the subscription would do', () => {
         late: { status: 'past_due', past_due_since: daysAgo(1) },
       },
     });
-    await expect(h.service.impact()).resolves.toEqual({ shops: 4, notInOrder: 2, enforceable: true, graceDays: 7, trialDays: 30 });
+    await expect(h.service.impact()).resolves.toEqual({
+      shops: 4,
+      notInOrder: 2,
+      enforceable: true,
+      graceDays: 7,
+      trialDays: 30,
+      // None of the four has an active payout account.
+      withoutPayoutAccount: 4,
+      payoutEnforceable: true,
+    });
     // Asking moved nobody.
     expect(h.rpc).not.toHaveBeenCalled();
   });
@@ -431,5 +443,78 @@ describe('the day the subscription becomes required', () => {
     });
     await expect(h.service.announce()).resolves.toBe(0);
     expect(h.notify.subscriptionNowRequired).not.toHaveBeenCalled();
+  });
+});
+
+describe('a payout account, required', () => {
+  const shops = () =>
+    harness({
+      required: false,
+      payoutRequired: true,
+      shops: { ready: 'approved', none: 'approved', unfinished: 'approved', 'just-ready': 'subscription_hold', waiting: 'pending' },
+      subscriptions: {
+        ready: { status: 'inactive', payouts_ready: true },
+        // Opened Stripe's form and left it: a row, and nothing Stripe will pay into.
+        unfinished: { status: 'inactive', payouts_ready: false },
+        'just-ready': { status: 'inactive', payouts_ready: true },
+      },
+    });
+
+  it('takes offline every shop Stripe will not pay, brings back those it now will, and says why', async () => {
+    const h = shops();
+    await expect(h.service.sweep()).resolves.toEqual({ held: 2, released: 1 });
+
+    expect(Object.fromEntries(h.shops)).toEqual({
+      ready: 'approved',
+      none: 'subscription_hold',
+      unfinished: 'subscription_hold',
+      'just-ready': 'approved',
+      waiting: 'pending',
+    });
+    expect(h.rpc).toHaveBeenCalledWith('vendor_subscription_hold', { p_vendor_id: 'none', p_hold: true, p_cause: 'no_payout_account' });
+    expect(h.notify.shopTakenOffline).toHaveBeenCalledWith('none', 'no_payout_account', false);
+    // Back for a payout account, not a payment — and logged as in order, the rule being in force.
+    expect(h.rpc).toHaveBeenCalledWith('vendor_subscription_hold', { p_vendor_id: 'just-ready', p_hold: false, p_cause: 'in_order' });
+  });
+
+  it('holds a shop that is subscribed and paid, all the same', async () => {
+    const h = harness({
+      payoutRequired: true,
+      shops: { a: 'approved' },
+      subscriptions: { a: { status: 'active', payouts_ready: false } },
+    });
+    const result = await h.service.apply('a');
+    expect(result.outcome).toBe('held');
+    expect(result.standing.cause).toBe('no_payout_account');
+  });
+
+  it('is not softened by a free period, and sends no "free period ending" reminder to a shop it holds', async () => {
+    at(MORNING);
+    const h = harness({
+      payoutRequired: true,
+      shops: { a: 'approved' },
+      subscriptions: { a: { status: 'inactive', free_until: inDays(3), payouts_ready: false } },
+    });
+    await expect(h.service.sweep()).resolves.toEqual({ held: 1, released: 0 });
+    expect(h.notify.freePeriodEnding).not.toHaveBeenCalled();
+  });
+
+  it('brings every shop back when the rule is lifted', async () => {
+    const h = harness({ required: false, payoutRequired: false, shops: { a: 'subscription_hold' } });
+    await expect(h.service.sweep()).resolves.toEqual({ held: 0, released: 1 });
+    expect(h.rpc).toHaveBeenCalledWith('vendor_subscription_hold', { p_vendor_id: 'a', p_hold: false, p_cause: 'not_required' });
+  });
+
+  it('is not in force on a server that cannot reach Stripe: no shop could ever comply', async () => {
+    const h = harness({ required: false, payoutRequired: true, stripe: false, shops: { a: 'approved' } });
+    expect((await h.service.rule()).payoutRequired).toBe(false);
+    expect((await h.service.apply('a')).outcome).toBe('unchanged');
+    expect((await h.service.impact()).payoutEnforceable).toBe(false);
+  });
+
+  it('counts, for the administrator, the live shops without an active payout account', async () => {
+    const h = shops();
+    await expect(h.service.impact()).resolves.toMatchObject({ shops: 4, withoutPayoutAccount: 2 });
+    expect(h.rpc).not.toHaveBeenCalled();
   });
 });

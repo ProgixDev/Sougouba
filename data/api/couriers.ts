@@ -280,6 +280,8 @@ export interface PayoutStatus {
   payoutsEnabled: boolean;
   /** `not_started` until the first onboarding link is asked for. */
   status: 'not_started' | 'onboarding' | 'active' | string;
+  /** True while a courier must have an active payout account to go on shift. Absent from a server older than the rule. */
+  required?: boolean;
 }
 
 export async function getPayoutStatus(): Promise<PayoutStatus> {

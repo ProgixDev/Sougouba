@@ -51,6 +51,31 @@ export const settings = {
     nowRequired: 'L’abonnement est maintenant exigé.',
     noLongerRequired: 'L’abonnement n’est plus exigé.',
   },
+  payoutRule: {
+    title: 'Compte de versement obligatoire',
+    intro:
+      'Les clients paient Sougouba, qui verse sa part à chaque commerce et à chaque livreur le vendredi, sur un compte Stripe qu’ils doivent ouvrir. Quand ce compte est exigé, un commerce n’apparaît aux clients, et un livreur ne peut se mettre en service, qu’une fois son compte actif. Sans cela, Sougouba encaisse de l’argent qu’elle ne peut pas reverser.',
+    stateOff: 'Le compte de versement n’est pas exigé : un commerce peut vendre sans en avoir.',
+    stateOn: 'Le compte de versement est exigé.',
+    impact: {
+      one: '{without} des {shops} commerces approuvés n’a pas de compte de versement actif.',
+      other: '{without} des {shops} commerces approuvés n’ont pas de compte de versement actif.',
+    },
+    impactNone: 'Les {shops} commerces approuvés ont tous un compte de versement actif.',
+    notEnforceable: 'Le compte de versement ne peut pas être exigé pour le moment : Stripe n’est pas configuré sur ce serveur.',
+    require: 'Exiger le compte de versement',
+    stopRequiring: 'Ne plus exiger le compte de versement',
+    requireTitle: 'Exiger le compte de versement ?',
+    requireBody: {
+      one: '{count} commerce sera mis hors ligne tout de suite, et son commerçant en sera avisé. Il passe en ligne dès que son compte Stripe est actif. Les livreurs sans compte actif ne pourront plus se mettre en service.',
+      other: '{count} commerces seront mis hors ligne tout de suite, et leurs commerçants en seront avisés. Ils passent en ligne dès que leur compte Stripe est actif. Les livreurs sans compte actif ne pourront plus se mettre en service.',
+    },
+    requireBodyNone: 'Aucun commerce ne sera mis hors ligne : tous ont un compte de versement actif. Les livreurs sans compte actif ne pourront plus se mettre en service.',
+    stopTitle: 'Ne plus exiger le compte de versement ?',
+    stopBody: 'Les commerces hors ligne faute de compte de versement reviennent en ligne tout de suite, et les livreurs peuvent se mettre en service sans compte.',
+    nowRequired: 'Le compte de versement est maintenant exigé.',
+    noLongerRequired: 'Le compte de versement n’est plus exigé.',
+  },
   loyalty: {
     title: 'Points Sougouba (fidélité)',
     intro: 'Règles du programme de points, coupons et parrainage.',

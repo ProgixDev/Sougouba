@@ -206,6 +206,14 @@ export const courier = {
       hint: 'Elle sert à vous proposer les courses proches et à guider la livraison.',
     },
   },
+  /** Going on shift without a payout account, while one is required — the missions screen and `useDispatchEngine`. */
+  payoutRequired: {
+    title: 'Configurez vos versements',
+    body: 'Pour vous mettre en service, votre compte de versement doit être actif : c’est là que vos courses vous sont payées.',
+    review: 'Stripe vérifie encore vos informations. Vous pourrez vous mettre en service dès que votre compte sera actif.',
+    setUp: 'Configurer',
+    later: 'Plus tard',
+  },
   /** Android's permanent notification while a run's position is being sent — `lib/courierTracking.ts`. */
   tracking: {
     notificationTitle: 'Course en cours',

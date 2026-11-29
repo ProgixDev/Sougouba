@@ -1,5 +1,6 @@
 /**
- * Whether a shop's monthly subscription lets it sell (CDC addendum v1.1, §05).
+ * Whether an approved shop may sell: its monthly subscription (CDC addendum
+ * v1.1, §05), and before that, whether there is anywhere to send its money.
  *
  * One pure function, because this answer is given in four places that must
  * never disagree: the pass that takes shops offline and brings them back, the
@@ -7,6 +8,10 @@
  * before switching the rule on.
  *
  * The rule, in full:
+ * - **No payout account, while one is required** — not in order, whatever else
+ *   is true. A shop that sells without one leaves the platform holding money
+ *   it has no way to pay out; no free period softens that, because there is
+ *   nothing to wait for but the shop itself.
  * - While the subscription is **not required**, every shop is in order.
  * - **Subscribed and paid** — in order.
  * - **Within its free period** — in order, whatever its subscription: a shop is
@@ -25,6 +30,12 @@ export interface SubscriptionRule {
   required: boolean;
   /** Days a shop keeps selling after its subscription first becomes overdue. */
   graceDays: number;
+  /**
+   * True while a shop must have an active payout account to sell — an
+   * administrator's setting, separate from the subscription and in force
+   * whether or not the subscription is.
+   */
+  payoutRequired?: boolean;
 }
 
 /** What is known about one shop's subscription. Null for a shop that never opened one. */
@@ -39,10 +50,20 @@ export interface SubscriptionFacts {
    * in the settings must not move a date a shop was already told.
    */
   freeUntil?: string | null;
+  /**
+   * Stripe will pay this shop: its payout account exists and is active, as of
+   * the last time Stripe was asked. Absent or false for a shop that never
+   * opened Stripe's form, left it unfinished, or is still being verified.
+   */
+  payoutsReady?: boolean;
 }
 
-/** Why a shop is not in order — or, for `past_due` within the grace, why it soon will not be. */
-export type SubscriptionCause = 'never_subscribed' | 'past_due' | 'canceled';
+/**
+ * Why a shop is not in order — or, for `past_due` within the grace, why it
+ * soon will not be. `no_payout_account` is the one that is not about the
+ * subscription: the shop has nowhere for its money to go.
+ */
+export type SubscriptionCause = 'never_subscribed' | 'past_due' | 'canceled' | 'no_payout_account';
 
 export interface SubscriptionStanding {
   /** The shop may sell. */
@@ -67,6 +88,10 @@ export function subscriptionStanding(
   facts: SubscriptionFacts | null,
   now: Date
 ): SubscriptionStanding {
+  // First, and whatever the subscription says: money that could not be paid out must not be taken.
+  if (rule.payoutRequired && !facts?.payoutsReady) {
+    return { inOrder: false, cause: 'no_payout_account', offlineAt: null, free: false };
+  }
   if (!rule.required) return IN_ORDER;
 
   const freeUntil = facts?.freeUntil ? new Date(facts.freeUntil).getTime() : null;

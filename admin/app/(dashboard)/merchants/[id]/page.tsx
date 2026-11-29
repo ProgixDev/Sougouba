@@ -201,9 +201,20 @@ export default function MerchantDetailPage() {
 
       {vendor.status === 'subscription_hold' ? (
         <Card elevated={false} className="border-mustard-500/40 bg-mustard-50 p-4 dark:bg-mustard-950">
-          <Text variant="label">{t('merchants.detail.subscriptionHold.title')}</Text>
+          {/* Offline for one of two reasons, and what brings it back differs. */}
+          <Text variant="label">
+            {t(
+              vendor.subscription?.offlineCause === 'no_payout_account'
+                ? 'merchants.detail.subscriptionHold.payoutTitle'
+                : 'merchants.detail.subscriptionHold.title'
+            )}
+          </Text>
           <Text variant="body" className="mt-1">
-            {t('merchants.detail.subscriptionHold.body')}
+            {t(
+              vendor.subscription?.offlineCause === 'no_payout_account'
+                ? 'merchants.detail.subscriptionHold.payoutBody'
+                : 'merchants.detail.subscriptionHold.body'
+            )}
           </Text>
         </Card>
       ) : (

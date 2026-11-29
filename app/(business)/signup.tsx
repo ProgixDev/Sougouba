@@ -77,7 +77,6 @@ export default function ShopSignupScreen() {
         contactName: file.contactName ?? '',
         contactPhone: file.contactPhone ?? '',
       },
-      payoutMethod: file.payoutMethod ?? 'stripe',
       onFile: file.documents,
     };
   }, [file]);
@@ -85,18 +84,17 @@ export default function ShopSignupScreen() {
   async function submit(values: ShopSignupValues) {
     if (!user) return;
     const { street, city, postalCode, deliveryEtaMin } = values.address;
-    const { documents, payout } = values;
+    const { documents } = values;
 
     // Uploaded only now, all together, so stepping back through the form never
     // strands a file in Storage. Each one is a signed-URL hop the API chose the
     // path for; `vendor_apply` refuses any path with nothing behind it.
     const upload = (kind: vendorsApi.RegistrationDocumentKind, doc: PickedDocument | null) =>
       doc ? vendorsApi.uploadRegistrationDocument(kind, doc) : Promise.resolve(undefined);
-    const [idDocumentPath, businessNumberDocumentPath, mapaqDocumentPath, bankDocumentPath] = await Promise.all([
+    const [idDocumentPath, businessNumberDocumentPath, mapaqDocumentPath] = await Promise.all([
       upload('id', documents.idDocument),
       upload('business_number', documents.registrationProof),
       upload('mapaq', documents.mapaqPermit),
-      upload('bank', payout.payoutMethod === 'bank_document' ? payout.bankDocument : null),
     ]);
 
     const registration = {
@@ -108,9 +106,10 @@ export default function ShopSignupScreen() {
       contactPhone: documents.contactPhone,
       mapaqNumber: documents.mapaqNumber,
       mapaqExpiresOn: documents.mapaqExpiresOn,
-      payoutMethod: payout.payoutMethod,
+      // The one way a shop is paid. The API still takes the field: builds of
+      // the app from before 2026-11-29 offered a second choice and send it.
+      payoutMethod: 'stripe' as const,
       ...(businessNumberDocumentPath ? { businessNumberDocumentPath } : {}),
-      ...(bankDocumentPath ? { bankDocumentPath } : {}),
     };
 
     if (correcting) {

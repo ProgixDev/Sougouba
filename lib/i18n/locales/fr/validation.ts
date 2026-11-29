@@ -55,8 +55,6 @@ export const validation = {
     mapaqExpired: 'Ce permis est expiré',
     mapaqPermitRequired: 'Joignez une copie du permis MAPAQ',
     idRequired: 'Joignez une pièce d’identité du dirigeant',
-    payoutRequired: 'Choisissez comment recevoir vos paiements',
-    bankDocumentRequired: 'Joignez un document officiel de votre banque',
     contactRequired: 'Nom du responsable requis',
     mapaqRequired: 'Numéro de permis MAPAQ requis',
   },

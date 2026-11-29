@@ -206,7 +206,7 @@ export const portal = {
       suspended: 'Votre boutique est suspendue : les clients ne la voient plus. Contactez le soutien Sougouba pour en savoir plus.',
       rejected: 'Votre demande d’inscription n’a pas été retenue. Contactez le soutien Sougouba pour en savoir plus.',
       subscription_hold:
-        'Votre boutique est hors ligne : les clients ne la voient pas et vous ne recevez pas de nouvelles commandes. Réglez l’abonnement ci-dessous pour la remettre en ligne. Les commandes déjà reçues se poursuivent normalement.',
+        'Votre boutique est hors ligne : les clients ne la voient pas et vous ne recevez pas de nouvelles commandes. La carte de l’abonnement ci-dessous dit ce qu’il reste à régler pour la remettre en ligne. Les commandes déjà reçues se poursuivent normalement.',
     },
   },
 };

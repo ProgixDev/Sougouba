@@ -1037,6 +1037,7 @@ export type Database = {
           free_reminders: number
           free_until: string | null
           past_due_since: string | null
+          payouts_ready: boolean
           price_cad: number | null
           status: Database["public"]["Enums"]["subscription_status"]
           stripe_connect_account_id: string | null
@@ -1052,6 +1053,7 @@ export type Database = {
           free_reminders?: number
           free_until?: string | null
           past_due_since?: string | null
+          payouts_ready?: boolean
           price_cad?: number | null
           status?: Database["public"]["Enums"]["subscription_status"]
           stripe_connect_account_id?: string | null
@@ -1067,6 +1069,7 @@ export type Database = {
           free_reminders?: number
           free_until?: string | null
           past_due_since?: string | null
+          payouts_ready?: boolean
           price_cad?: number | null
           status?: Database["public"]["Enums"]["subscription_status"]
           stripe_connect_account_id?: string | null
@@ -1656,6 +1659,7 @@ export type Database = {
           monthly_subscription_cad: number
           no_courier_alert_min: number
           no_courier_cancel_min: number
+          payout_account_required: boolean
           points_expiry_months: number
           points_per_cad: number
           points_per_cad_redeemed: number
@@ -1682,6 +1686,7 @@ export type Database = {
           monthly_subscription_cad?: number
           no_courier_alert_min?: number
           no_courier_cancel_min?: number
+          payout_account_required?: boolean
           points_expiry_months?: number
           points_per_cad?: number
           points_per_cad_redeemed?: number
@@ -1708,6 +1713,7 @@ export type Database = {
           monthly_subscription_cad?: number
           no_courier_alert_min?: number
           no_courier_cancel_min?: number
+          payout_account_required?: boolean
           points_expiry_months?: number
           points_per_cad?: number
           points_per_cad_redeemed?: number
@@ -3111,6 +3117,7 @@ export type Database = {
           monthly_subscription_cad: number
           no_courier_alert_min: number
           no_courier_cancel_min: number
+          payout_account_required: boolean
           points_expiry_months: number
           points_per_cad: number
           points_per_cad_redeemed: number

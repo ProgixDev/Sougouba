@@ -339,6 +339,12 @@ export interface MerchantSubscription {
   firstChargeAt?: string | null;
   /** True for a shop that had a free period, now over. */
   freeEnded?: boolean;
+  /**
+   * Why the shop is offline, when it is. `no_payout_account` is the one the
+   * subscription cannot fix: the shop has to set up its payouts. Absent from
+   * a server older than that rule, where offline always meant the subscription.
+   */
+  offlineCause?: 'never_subscribed' | 'past_due' | 'canceled' | 'no_payout_account' | null;
 }
 
 export async function getMySubscription(): Promise<MerchantSubscription> {
@@ -382,6 +388,8 @@ export interface MerchantPayoutStatus {
   onboarded: boolean;
   /** Stripe will actually send money to their bank. */
   payoutsEnabled: boolean;
+  /** True while a shop must have an active payout account to sell. Absent from a server older than the rule. */
+  required?: boolean;
 }
 
 export async function getPayoutStatus(): Promise<MerchantPayoutStatus> {

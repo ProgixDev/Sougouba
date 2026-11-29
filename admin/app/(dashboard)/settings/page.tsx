@@ -12,6 +12,7 @@ import { t, useLocale } from '@/lib/i18n';
 import type { PlatformSettings } from '@/lib/types';
 import { useAdmin } from '@/lib/permissions';
 import { PageHeader } from '@/components/insights/Insights';
+import { PayoutRuleCard } from './PayoutRuleCard';
 import { SubscriptionRuleCard } from './SubscriptionRuleCard';
 
 /**
@@ -180,6 +181,11 @@ export default function SettingsPage() {
       {/* Hidden against an API that does not know the rule yet, like the delay cards below. */}
       {settings && settings.subscriptionRequired !== undefined && (
         <SubscriptionRuleCard settings={settings} canManage={can('settings.manage')} onSaved={setSettings} />
+      )}
+
+      {/* The other condition for selling. Hidden, likewise, against an API that does not know it. */}
+      {settings && settings.payoutAccountRequired !== undefined && (
+        <PayoutRuleCard settings={settings} canManage={can('settings.manage')} onSaved={setSettings} />
       )}
 
       <Card className="p-6">

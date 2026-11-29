@@ -13,6 +13,7 @@ import type { ID, Order } from '@/data/types';
 import { useLiveRefresh } from '@/hooks/useLiveRefresh';
 import { usePagedList } from '@/hooks/usePagedList';
 import { useOwnerVendor } from '@/hooks/useOwnerVendor';
+import { useShopHold } from '@/hooks/useShopHold';
 import { useTabBarInset } from '@/hooks/useTabBarInset';
 import { customerName } from '@/lib/customerNames';
 import { useT } from '@/lib/i18n/useT';
@@ -45,6 +46,7 @@ export default function BusinessOrdersScreen() {
   const t = useT();
   const tabBarInset = useTabBarInset();
   const { vendor, loading: vendorLoading, gate, onHold, reload } = useOwnerVendor();
+  const hold = useShopHold(onHold);
   const [filter, setFilter] = useState<Filter>('active');
   const [advancingId, setAdvancingId] = useState<ID | null>(null);
 
@@ -152,9 +154,9 @@ export default function BusinessOrdersScreen() {
       <CounterHeader title={t('business.metrics.orders')} eyebrow={vendor?.name} />
 
       {/* Above the queue, not instead of it: orders already received still have to be prepared. */}
-      {onHold ? (
+      {hold === 'subscription' || hold === 'payouts' ? (
         <View className="pt-4">
-          <SubscriptionHoldBanner />
+          <SubscriptionHoldBanner cause={hold} />
         </View>
       ) : null}
 

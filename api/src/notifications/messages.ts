@@ -310,25 +310,27 @@ export const merchantCopy = {
       l,
       {
         title: 'Votre boutique est hors ligne',
-        body: afterFreePeriod && cause !== 'past_due'
+        body: afterFreePeriod && (cause === 'never_subscribed' || cause === 'canceled')
           ? 'Votre période gratuite est terminée. Souscrivez l’abonnement depuis l’application pour la remettre en ligne.'
           : {
               never_subscribed: 'Souscrivez l’abonnement Sougouba depuis votre profil pour la mettre en ligne.',
               past_due: 'Le paiement de l’abonnement est en retard. Réglez-le depuis votre profil pour la remettre en ligne.',
               canceled: 'Votre abonnement a pris fin. Réabonnez-vous depuis votre profil pour la remettre en ligne.',
+              no_payout_account: 'Configurez vos versements depuis l’application : sans compte où vous payer, les clients ne peuvent pas commander.',
             }[cause],
       },
       {
         title: 'Your shop is offline',
-        body: afterFreePeriod && cause !== 'past_due'
+        body: afterFreePeriod && (cause === 'never_subscribed' || cause === 'canceled')
           ? 'Your free period is over. Subscribe from the app to put your shop back online.'
           : {
               never_subscribed: 'Subscribe to Sougouba from your profile to put it online.',
               past_due: 'The subscription payment is late. Pay it from your profile to put the shop back online.',
               canceled: 'Your subscription has ended. Subscribe again from your profile to put the shop back online.',
+              no_payout_account: 'Set up your payouts from the app: with no account to pay you into, customers cannot order.',
             }[cause],
       },
-    )) as Copy<{ cause: 'never_subscribed' | 'past_due' | 'canceled'; afterFreePeriod?: boolean }>,
+    )) as Copy<{ cause: 'never_subscribed' | 'past_due' | 'canceled' | 'no_payout_account'; afterFreePeriod?: boolean }>,
 
   /** The subscription has just become required, and this shop was given a free period from today. */
   subscriptionNowRequired: (({ freeUntil }, l) =>
@@ -363,23 +365,26 @@ export const merchantCopy = {
       l,
       {
         title: 'Votre boutique est de nouveau en ligne',
-        body: 'Votre abonnement est en règle : vous pouvez recevoir des commandes.',
+        // Said without naming what was settled: it is sent for a subscription paid and for payouts set up alike.
+        body: 'Tout est en règle : vous pouvez recevoir des commandes.',
       },
       {
         title: 'Your shop is back online',
-        body: 'Your subscription is in order — you can take orders again.',
+        body: 'Everything is in order — you can take orders again.',
       },
     )) as Copy<Record<string, never>>,
 };
 
 /** Merchant or courier: the back office approved their application. */
 export const applicationCopy = {
-  vendorApproved: (({ name, awaitingSubscription, freeUntil }, l) =>
+  vendorApproved: (({ name, awaitingSubscription, awaitingPayouts, freeUntil }, l) =>
     pick(
       l,
       {
         title: 'Votre boutique est approuvée',
-        body: awaitingSubscription
+        body: awaitingPayouts
+          ? `Dernière étape : configurez vos versements depuis l’application pour mettre ${name} en ligne.`
+          : awaitingSubscription
           ? `Souscrivez l’abonnement depuis votre profil pour mettre ${name} en ligne.`
           : freeUntil
             ? `${name} est en ligne, gratuitement jusqu’au ${lastDay(freeUntil, l)}. Abonnez-vous d’ici là pour le rester.`
@@ -387,13 +392,15 @@ export const applicationCopy = {
       },
       {
         title: 'Your shop is approved',
-        body: awaitingSubscription
+        body: awaitingPayouts
+          ? `One last step: set up your payouts from the app to put ${name} online.`
+          : awaitingSubscription
           ? `Subscribe from your profile to put ${name} online.`
           : freeUntil
             ? `${name} is live, free until ${lastDay(freeUntil, l)}. Subscribe by then to stay online.`
             : `${name} is live — you can start taking orders.`,
       },
-    )) as Copy<{ name: string; awaitingSubscription: boolean; freeUntil?: string | null }>,
+    )) as Copy<{ name: string; awaitingSubscription: boolean; awaitingPayouts?: boolean; freeUntil?: string | null }>,
 
   courierApproved: ((_, l) =>
     pick(

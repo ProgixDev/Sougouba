@@ -10,8 +10,10 @@ import {
   GettingStartedCard,
   OrderQueueCard,
   PendingApproval,
+  ShopHoldLoading,
   SlabMetric,
   StatColumns,
+  SubscriptionHoldBanner,
   SubscriptionPaywall,
 } from '@/components/business';
 import { Reveal, SectionHeader, Skeleton, Text } from '@/components/ui';
@@ -22,6 +24,7 @@ import { useThemeColors } from '@/hooks/useColorScheme';
 import { useLiveRefresh } from '@/hooks/useLiveRefresh';
 import { useMerchantSubscription } from '@/hooks/useMerchantSubscription';
 import { useOwnerVendor } from '@/hooks/useOwnerVendor';
+import { useShopHold } from '@/hooks/useShopHold';
 import { useShopSetup } from '@/hooks/useShopSetup';
 import { useVendorRecentOrders } from '@/hooks/useVendorRecentOrders';
 import { useTabBarInset } from '@/hooks/useTabBarInset';
@@ -43,7 +46,9 @@ export default function BusinessDashboardScreen() {
   const colors = useThemeColors();
   const { vendor, loading: vendorLoading, gate, onHold, accepted, reload: reloadVendor } = useOwnerVendor();
   const plan = usePlatformPlan();
-  // Not while the shop is offline for it: the pay screen below reads it itself.
+  // Why the shop is offline, when it is: its subscription, or no payout account yet.
+  const hold = useShopHold(onHold);
+  // Not while the shop is offline: `useShopHold` reads it then, and the pay screen does.
   const billing = useMerchantSubscription(accepted && !onHold);
   const { reload: reloadBilling } = billing;
   const { steps: setupSteps, reload: reloadSetup } = useShopSetup(vendor, accepted, billing.subscription);
@@ -187,10 +192,15 @@ export default function BusinessDashboardScreen() {
     return <PendingApproval state={gate} onRefresh={reloadVendor} />;
   }
 
-  // Approved, but offline for its subscription: nothing here can be sold from
-  // until it is paid. The order queue and the money screens stay open — see
-  // `SubscriptionPaywall`.
-  if (onHold) {
+  // Approved, but offline. For its subscription, nothing here can be sold from
+  // until it is paid: the pay screen stands in, and the order queue and the
+  // money screens stay open — see `SubscriptionPaywall`. For want of a payout
+  // account, the shop is still setting itself up and keeps this screen, under
+  // a line that says so (below).
+  if (hold === 'loading') {
+    return <ShopHoldLoading />;
+  }
+  if (hold === 'subscription') {
     return <SubscriptionPaywall onChanged={reloadVendor} />;
   }
 
@@ -215,6 +225,13 @@ export default function BusinessDashboardScreen() {
           </View>
           {day ? <DayStrip day={day} orders={todayOrders} loading={busy} /> : null}
         </CounterHeader>
+
+        {/* Before the figures: an empty queue means something else when no customer can order yet. */}
+        {hold === 'payouts' ? (
+          <View className="mt-5">
+            <SubscriptionHoldBanner cause="payouts" />
+          </View>
+        ) : null}
 
         {/* Above the queue, which stays empty until these are done: a shop with no product has nothing to order. */}
         {setupSteps ? (

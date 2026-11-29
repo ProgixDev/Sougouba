@@ -231,6 +231,8 @@ export interface AdminVendorDetail {
     offlineAt: string | null;
     /** True when what keeps the shop selling is its free period; `offlineAt` is then that period's end. */
     free: boolean;
+    /** Why the shop is offline under the rules in force — its subscription, or no payout account — or null. */
+    offlineCause: 'never_subscribed' | 'past_due' | 'canceled' | 'no_payout_account' | null;
   };
 
   /**

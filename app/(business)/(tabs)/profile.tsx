@@ -475,6 +475,10 @@ function HoursRow({ entry, isToday }: { entry: VendorHours; isToday: boolean }) 
  */
 /** Offline, about to be, or simply required — null while the subscription has no bearing on the shop being online. */
 function subscriptionNotice(t: TFunction, subscription: MerchantSubscription): string | null {
+  // Offline for want of a payout account: paying the subscription would not bring the shop back.
+  if (subscription.offline && subscription.offlineCause === 'no_payout_account') {
+    return t('business.subscription.offlinePayouts');
+  }
   if (subscription.offline) return t('business.subscription.offline');
   // Selling on its free period: the last day of it, and what keeps the shop online after.
   if (subscription.required && subscription.freeUntil) {

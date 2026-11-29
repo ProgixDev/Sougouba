@@ -54,6 +54,11 @@ export class SettingsService {
       // nothing there grants a free period, and an administrator about to
       // require the subscription must not be told that shops will get one.
       subscriptionTrialDays: Number(row.subscriptionTrialDays ?? 0),
+      // Whether a shop must have an active payout account to sell, and a
+      // courier to go on shift. Left out — not `false` — against a database
+      // `0067` has not reached: the back office shows the switch only when the
+      // answer exists, and a switch that saves nothing must not be offered.
+      payoutAccountRequired: row.payoutAccountRequired === undefined ? undefined : row.payoutAccountRequired === true,
     };
   }
 

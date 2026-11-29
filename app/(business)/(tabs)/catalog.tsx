@@ -9,6 +9,7 @@ import {
   CounterHeader,
   LOW_STOCK_THRESHOLD,
   PendingApproval,
+  ShopHoldLoading,
   SubscriptionPaywall,
   catalogFilterCount,
   catalogFilterQuery,
@@ -22,6 +23,7 @@ import { Badge, CatalogImage, EmptyState, ListFooter, Reveal, Skeleton, Text } f
 import { categoriesApi, productsApi } from '@/data/api';
 import type { Category, Product } from '@/data/types';
 import { useOwnerVendor } from '@/hooks/useOwnerVendor';
+import { useShopHold } from '@/hooks/useShopHold';
 import { useDebounce } from '@/hooks/useDebounce';
 import { usePagedList } from '@/hooks/usePagedList';
 import { useTabBarInset } from '@/hooks/useTabBarInset';
@@ -44,6 +46,7 @@ export default function BusinessCatalogScreen() {
   const L = useLocalized();
   const tabBarInset = useTabBarInset();
   const { vendor, loading: vendorLoading, gate, onHold, reload } = useOwnerVendor();
+  const hold = useShopHold(onHold);
 
   const [categories, setCategories] = useState<Category[]>([]);
   const [query, setQuery] = useState('');
@@ -150,8 +153,12 @@ export default function BusinessCatalogScreen() {
     return <PendingApproval state={gate} onRefresh={reload} />;
   }
 
-  // Offline for its subscription: see `SubscriptionPaywall`.
-  if (onHold) {
+  // Offline for its subscription: see `SubscriptionPaywall`. A shop offline
+  // for want of a payout account keeps this screen — it is still setting up.
+  if (hold === 'loading') {
+    return <ShopHoldLoading />;
+  }
+  if (hold === 'subscription') {
     return <SubscriptionPaywall onChanged={reload} />;
   }
 

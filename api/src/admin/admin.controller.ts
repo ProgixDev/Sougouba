@@ -19,6 +19,7 @@ import { AdminGuard } from '../auth/admin.guard.js';
 import { CurrentUser } from '../auth/current-user.decorator.js';
 import { SupabaseAuthGuard } from '../auth/supabase-auth.guard.js';
 import { ZodValidationPipe } from '../common/pipes/zod-validation.pipe.js';
+import { ConnectService } from '../billing/connect.service.js';
 import { SubscriptionEnforcementService } from '../billing/subscription-enforcement.service.js';
 import { SettingsService } from '../loyalty/settings.service.js';
 import { AdminService } from './admin.service.js';
@@ -101,8 +102,13 @@ function requireReason(body: ReviewDecisionInput): ReviewDecisionInput {
   return body;
 }
 
-/** The settings a change of which moves shops: the subscription rule, and the fee it rests on. */
-const SUBSCRIPTION_RULE_KEYS = ['subscriptionRequired', 'subscriptionGraceDays', 'monthlySubscriptionCad'] as const;
+/** The settings a change of which moves shops: the subscription rule, the fee it rests on, and the payout-account rule. */
+const SUBSCRIPTION_RULE_KEYS = [
+  'subscriptionRequired',
+  'subscriptionGraceDays',
+  'monthlySubscriptionCad',
+  'payoutAccountRequired',
+] as const;
 
 /**
  * The back office. **Guard order matters**: `SupabaseAuthGuard` proves who is
@@ -131,7 +137,8 @@ export class AdminController {
     private readonly receipts: ReceiptsService,
     private readonly cancellation: OrderCancellationService,
     private readonly stalledOrders: StalledOrdersService,
-    private readonly subscriptionEnforcement: SubscriptionEnforcementService
+    private readonly subscriptionEnforcement: SubscriptionEnforcementService,
+    private readonly connect: ConnectService
   ) {}
 
   @RequirePermission('dashboard.view')
@@ -701,6 +708,12 @@ export class AdminController {
     // shop is settled now, so the form's answer is true the moment it is saved
     // rather than an hour later. Compared, not assumed from the body: the
     // settings form resends every field it shows on each save.
+    // A payout account has just become required. What is written down about
+    // each shop's account may be old — nothing tells this server when Stripe
+    // activates one — so Stripe is asked again before any shop is moved on it.
+    if (!before.payoutAccountRequired && updated.payoutAccountRequired) {
+      await this.connect.refreshVendorReadiness();
+    }
     if (SUBSCRIPTION_RULE_KEYS.some((key) => before[key] !== updated[key])) {
       await this.subscriptionEnforcement.sweep();
     }
@@ -719,7 +732,11 @@ export class AdminController {
    */
   @RequirePermission('settings.view')
   @Get('settings/subscription-impact')
-  subscriptionImpact() {
+  async subscriptionImpact() {
+    // The count of shops without a payout account is only as good as what is
+    // written down: ask Stripe first, so the number shown is the number that
+    // would go offline. A Stripe that cannot be reached leaves the old answers.
+    await this.connect.refreshVendorReadiness().catch(() => undefined);
     return this.subscriptionEnforcement.impact();
   }
 

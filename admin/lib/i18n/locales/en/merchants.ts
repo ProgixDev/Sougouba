@@ -11,7 +11,7 @@ export const merchants: Shape<typeof fr> = {
       approved: 'Approved',
       suspended: 'Suspended',
       rejected: 'Rejected',
-      subscription_hold: 'Subscription unpaid',
+      subscription_hold: 'Offline',
     },
     columns: {
       shop: 'Shop',
@@ -73,6 +73,8 @@ export const merchants: Shape<typeof fr> = {
       body: 'This shop is approved, but its monthly subscription is not in order. Customers no longer see it and it receives no orders. It comes back online by itself as soon as the subscription is paid.',
       graceTitle: 'Subscription payment overdue',
       graceBody: 'This shop is still selling. Unless the payment is made, it will be taken offline on {date}.',
+      payoutTitle: 'Offline: payout account to set up',
+      payoutBody: 'This shop is approved, but it has no active Stripe payout account, and one is required to sell. Customers do not see it. It goes online by itself as soon as Stripe activates its account.',
       freeTitle: 'On its free period',
       freeBody: 'This shop sells without a subscription until {date} included. It is reminded 7 days, then 2 days before, and will be taken offline the next day if it has not subscribed.',
     },

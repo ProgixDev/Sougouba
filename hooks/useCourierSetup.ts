@@ -33,6 +33,15 @@ export interface CourierSetup {
   settingUpPayouts: boolean;
   /** Why the form could not be opened, worded for the courier. */
   payoutError: string | null;
+  /**
+   * What stands between this courier and a shift, as far as their payout
+   * account goes: nothing (null), a form to fill in (`setup`), or Stripe still
+   * verifying a form that is filled in (`review`). Only while an account is
+   * required. Asks Stripe again before answering — see `check` in
+   * `useCourierPayouts` — and answers null when Stripe cannot be asked: the
+   * server is the one that refuses, and it will.
+   */
+  shiftBlocker: () => Promise<'setup' | 'review' | null>;
   reload: () => Promise<void>;
 }
 
@@ -152,12 +161,22 @@ export function useCourierSetup(active: boolean, hasPhoto: boolean): CourierSetu
     return list.every((step) => step.done) ? null : list;
   }, [active, payouts.state, payoutsDone, hasPhoto, notifications, location]);
 
+  const { required: payoutRequired, state: payoutState, check: checkPayouts } = payouts;
+  const shiftBlocker = useCallback(async (): Promise<'setup' | 'review' | null> => {
+    if (!payoutRequired || payoutState === 'active') return null;
+    // Asked again before refusing: Stripe may have finished verifying since
+    // this was last read, and asking is what tells the server so too.
+    const found = await checkPayouts();
+    return found === 'setup' || found === 'review' ? found : null;
+  }, [payoutRequired, payoutState, checkPayouts]);
+
   return {
     steps,
     allow,
     setUpPayouts: payouts.setUp,
     settingUpPayouts: payouts.settingUp,
     payoutError: payouts.error,
+    shiftBlocker,
     reload,
   };
 }

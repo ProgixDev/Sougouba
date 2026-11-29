@@ -50,8 +50,6 @@ export const validation: Widen<typeof reference> = {
     mapaqExpired: 'This permit has expired',
     mapaqPermitRequired: 'Attach a copy of the MAPAQ permit',
     idRequired: 'Attach the officer’s photo ID',
-    payoutRequired: 'Choose how to receive your payouts',
-    bankDocumentRequired: 'Attach an official document from your bank',
     contactRequired: 'Contact name required',
     mapaqRequired: 'MAPAQ permit number required',
   },

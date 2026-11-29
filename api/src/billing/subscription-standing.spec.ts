@@ -189,3 +189,51 @@ describe('when a shop that subscribes now is first charged', () => {
     expect(firstChargeAt(daysAgo(2), NOW)).toBeNull();
   });
 });
+
+describe('a shop with nowhere for its money to go', () => {
+  const needsAccount = { required: false, graceDays: 7, payoutRequired: true };
+  const ready = (status: SubscriptionFacts['status'], payoutsReady: boolean): SubscriptionFacts => ({
+    status,
+    pastDueSince: null,
+    freeUntil: null,
+    payoutsReady,
+  });
+  const offline = { inOrder: false, cause: 'no_payout_account', offlineAt: null, free: false };
+
+  it('is offline while a payout account is required and it has none — with or without a row', () => {
+    expect(subscriptionStanding(needsAccount, null, NOW)).toEqual(offline);
+    expect(subscriptionStanding(needsAccount, ready('inactive', false), NOW)).toEqual(offline);
+  });
+
+  it('sells once Stripe will pay it, the subscription not being required', () => {
+    expect(subscriptionStanding(needsAccount, ready('inactive', true), NOW)).toEqual({
+      inOrder: true,
+      cause: null,
+      offlineAt: null,
+      free: false,
+    });
+  });
+
+  it('is offline for it whatever its subscription — paid up, or on a free period', () => {
+    const both = { required: true, graceDays: 7, payoutRequired: true };
+    expect(subscriptionStanding(both, ready('active', false), NOW)).toEqual(offline);
+    // The free period softens the subscription, not this: there is nothing to wait for but the shop.
+    expect(subscriptionStanding(both, { ...ready('inactive', false), freeUntil: inDays(20) }, NOW)).toEqual(offline);
+  });
+
+  it('then answers to its subscription like any other shop', () => {
+    const both = { required: true, graceDays: 7, payoutRequired: true };
+    expect(subscriptionStanding(both, ready('active', true), NOW).inOrder).toBe(true);
+    expect(subscriptionStanding(both, ready('inactive', true), NOW)).toMatchObject({ inOrder: false, cause: 'never_subscribed' });
+    expect(subscriptionStanding(both, { ...ready('inactive', true), freeUntil: inDays(20) }, NOW)).toMatchObject({
+      inOrder: true,
+      free: true,
+    });
+  });
+
+  it('means nothing while a payout account is not required', () => {
+    const neither = { required: false, graceDays: 7, payoutRequired: false };
+    expect(subscriptionStanding(neither, ready('inactive', false), NOW).inOrder).toBe(true);
+    expect(subscriptionStanding({ required: false, graceDays: 7 }, null, NOW).inOrder).toBe(true);
+  });
+});

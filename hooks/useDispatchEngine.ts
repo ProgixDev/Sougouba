@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useRef } from 'react';
+import { Alert } from 'react-native';
 
 import { couriersApi, ordersApi } from '@/data/api';
+import { ApiError } from '@/data/http';
 import type { Courier } from '@/data/types';
 import { courierPosition } from '@/lib/courierPosition';
 import { startRunTracking, stopRunTracking } from '@/lib/courierTracking';
@@ -83,7 +85,20 @@ export function useDispatchEngine(courier: Courier | null): void {
     let cancelled = false;
     (async () => {
       const position = online ? await courierPosition(base) : undefined;
-      if (!cancelled) await couriersApi.setShift(online, position).catch(() => undefined);
+      if (cancelled) return;
+      try {
+        await couriersApi.setShift(online, position);
+      } catch (error) {
+        // 428: a payout account is required and this courier's is not active.
+        // The missions screen checks before flipping the switch; this is for
+        // when it could not — the switch must not stay on for a courier the
+        // server never put in the pool. Any other failure is retried by the
+        // next change, as before.
+        if (online && error instanceof ApiError && error.status === 428) {
+          useDispatchStore.getState().goOffline();
+          Alert.alert(say.current('courier.payoutRequired.title'), say.current('courier.payoutRequired.body'));
+        }
+      }
     })();
     return () => {
       cancelled = true;

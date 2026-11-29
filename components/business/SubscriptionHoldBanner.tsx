@@ -8,20 +8,25 @@ import { useT } from '@/lib/i18n/useT';
 import { routes } from '@/lib/routes';
 
 /**
- * The shop is approved but offline: its monthly subscription is not in order,
- * so customers do not see it and no new order can reach it.
+ * The shop is approved but offline, so customers do not see it and no new
+ * order can reach it. For one of two reasons (`useShopHold`):
  *
- * Shown where a merchant looks first — the dashboard and the order queue —
- * because an empty queue otherwise reads as a quiet day. Orders already
- * received are still there to be prepared, which is why this sits above the
- * screen rather than replacing it the way `PendingApproval` does.
+ * - `subscription` — its monthly subscription is not in order. Shown on the
+ *   order queue, the one tab the pay screen does not replace, because an empty
+ *   queue otherwise reads as a quiet day. It points at the profile, where the
+ *   plan card is.
+ * - `payouts` — it has no active payout account, while one is required. Shown
+ *   on the dashboard and the order queue of a shop that is still setting
+ *   itself up. It points at the payouts screen, where Stripe's form opens and
+ *   where a form already sent says that Stripe is verifying it.
  *
- * It only points at the profile: the subscription is started and paid from the
- * plan card there, the one place in the app that opens Stripe for it.
+ * Orders already received are still there to be prepared, which is why this
+ * sits above the screen rather than replacing it the way `PendingApproval` does.
  */
-export function SubscriptionHoldBanner() {
+export function SubscriptionHoldBanner({ cause = 'subscription' }: { cause?: 'subscription' | 'payouts' }) {
   const t = useT();
   const colors = useThemeColors();
+  const copy = cause === 'payouts' ? 'business.payoutHold' : 'business.subscriptionHold';
 
   return (
     <View
@@ -38,19 +43,19 @@ export function SubscriptionHoldBanner() {
         </View>
         <View className="flex-1 gap-0.5">
           <Text variant="caption" weight="bold" className="text-[14px]">
-            {t('business.subscriptionHold.title')}
+            {t(`${copy}.title`)}
           </Text>
           <Text variant="caption" tone="muted" className="text-[12px] leading-[18px]">
-            {t('business.subscriptionHold.body')}
+            {t(`${copy}.body`)}
           </Text>
         </View>
       </View>
       <Button
-        label={t('business.subscriptionHold.cta')}
+        label={t(`${copy}.cta`)}
         variant="primary"
         size="sm"
         fullWidth
-        onPress={() => router.push(routes.businessProfile)}
+        onPress={() => router.push(cause === 'payouts' ? routes.businessStatements : routes.businessProfile)}
       />
     </View>
   );

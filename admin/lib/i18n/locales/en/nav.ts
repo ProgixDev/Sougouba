@@ -41,7 +41,7 @@ export const nav: Shape<typeof fr> = {
     statusChangesRequested: 'Application to correct',
     statusSuspended: 'Shop suspended',
     statusRejected: 'Application not accepted',
-    statusSubscriptionHold: 'Offline: subscription to pay',
+    statusSubscriptionHold: 'Offline: action needed',
     bellPending: 'Orders are waiting for your confirmation',
     bellEmpty: 'Nothing is waiting for you right now.',
   },

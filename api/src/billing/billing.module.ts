@@ -65,6 +65,8 @@ import { StatementsService } from './statements/statements.service.js';
   ],
   exports: [
     AnalyticsService,
+    // The back office asks it to re-read every shop's payout account before acting on them all.
+    ConnectService,
     PayoutsService,
     PayoutsScheduler,
     SubscriptionsService,

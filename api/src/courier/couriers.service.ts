@@ -1,14 +1,6 @@
 import { randomUUID } from 'node:crypto';
 
-import {
-  BadRequestException,
-  ConflictException,
-  Inject,
-  Injectable,
-  InternalServerErrorException,
-  Logger,
-  NotFoundException,
-} from '@nestjs/common';
+import { BadRequestException, ConflictException, HttpException, HttpStatus, Inject, Injectable, InternalServerErrorException, Logger, NotFoundException } from '@nestjs/common';
 import type { PostgrestError } from '@supabase/supabase-js';
 
 import { REGISTRATION_DOCUMENT_TYPES } from '../catalog/dto/vendor.dto.js';
@@ -373,6 +365,14 @@ export class CouriersService {
       );
     }
 
+    // No shift without somewhere to be paid, while that is required: a courier
+    // who delivers with no payout account is owed money that cannot be sent.
+    // Its own status, so the app can tell this refusal from the others and
+    // open Stripe's form rather than show a sentence.
+    if (input.isOnline && (await this.payoutAccountMissing(courierId))) {
+      throw new HttpException('Configurez vos versements avant de vous mettre en service', HttpStatus.PRECONDITION_REQUIRED);
+    }
+
     await unwrap(
       this.db
         .from('couriers')
@@ -387,6 +387,27 @@ export class CouriersService {
     );
 
     return this.byId(courierId);
+  }
+
+  /**
+   * Whether a payout account is required and this courier has none that
+   * Stripe will pay into.
+   *
+   * Read from what `ConnectService.courierStatus` last wrote down — this
+   * module has no way to ask Stripe. The courier's app reads that status on
+   * its first-steps card and again when refused here, so what is written is
+   * fresh by the time it matters. `*`, so a database that migration `0067` has
+   * not reached simply has no such rule.
+   */
+  private async payoutAccountMissing(courierId: string): Promise<boolean> {
+    const settings = await unwrap<Record<string, unknown> | null>(
+      this.db.from('platform_settings').select('*').eq('id', 1).maybeSingle()
+    );
+    if (settings?.payout_account_required !== true) return false;
+    const payout = await unwrap<{ status: string } | null>(
+      this.db.from('courier_payouts').select('status').eq('courier_id', courierId).maybeSingle()
+    );
+    return payout?.status !== 'active';
   }
 
   /**

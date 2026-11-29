@@ -235,7 +235,7 @@ export class NotifyService {
   /** The shop left the catalogue because its subscription is not in order. */
   async shopTakenOffline(
     vendorId: string,
-    cause: 'never_subscribed' | 'past_due' | 'canceled',
+    cause: 'never_subscribed' | 'past_due' | 'canceled' | 'no_payout_account',
     // The shop had a free period and it ran out: it is told that, not asked to "subscribe" as if it were new.
     afterFreePeriod = false,
   ): Promise<void> {
@@ -352,7 +352,8 @@ export class NotifyService {
     // A shop approved while the subscription is required is not live yet: it
     // is told what puts it online rather than that it is. One approved onto a
     // free period is live, and is told until when.
-    opts: { awaitingSubscription?: boolean; freeUntil?: string | null } = {},
+    // `awaitingPayouts`: approved, and offline until it has somewhere for its money to go.
+    opts: { awaitingSubscription?: boolean; awaitingPayouts?: boolean; freeUntil?: string | null } = {},
   ): Promise<void> {
     await this.guard('applicationApproved', async () => {
       if (kind === 'vendor') {
@@ -365,10 +366,15 @@ export class NotifyService {
         );
         if (!vendor) return;
         const awaitingSubscription = opts.awaitingSubscription === true;
+        const awaitingPayouts = opts.awaitingPayouts === true;
         await this.push.send([vendor.ownerId], {
           content: (l) =>
-            applicationCopy.vendorApproved({ name: vendor.name, awaitingSubscription, freeUntil: opts.freeUntil ?? null }, l),
-          url: awaitingSubscription ? '/(business)/(tabs)/profile' : '/(business)/(tabs)/dashboard',
+            applicationCopy.vendorApproved(
+              { name: vendor.name, awaitingSubscription, awaitingPayouts, freeUntil: opts.freeUntil ?? null },
+              l,
+            ),
+          // The dashboard for a shop that has payouts to set up: its first-steps card is there.
+          url: awaitingSubscription && !awaitingPayouts ? '/(business)/(tabs)/profile' : '/(business)/(tabs)/dashboard',
           channel: 'orders',
         });
         return;

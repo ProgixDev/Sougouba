@@ -105,6 +105,9 @@ export class SubscriptionEnforcementService {
     return {
       required: settings.subscriptionRequired && this.billable(settings.monthlySubscriptionCad),
       graceDays: settings.subscriptionGraceDays,
+      // Only where a payout account can be opened at all: without Stripe on this
+      // server no shop could ever comply, and every one would go offline for good.
+      payoutRequired: settings.payoutAccountRequired === true && Boolean(this.config.get('STRIPE_SECRET_KEY', { infer: true })),
     };
   }
 
@@ -133,11 +136,12 @@ export class SubscriptionEnforcementService {
    */
   async sweep(): Promise<{ held: number; released: number }> {
     const rule = await this.rule();
-    // With the rule off there is nobody to take offline: only shops still held
-    // need a look, to be brought back.
+    // With both rules off there is nobody to take offline: only shops still
+    // held need a look, to be brought back.
+    const enforcing = rule.required || rule.payoutRequired === true;
     const [shops, facts] = await Promise.all([
-      this.shops(rule.required ? ['approved', 'subscription_hold'] : ['subscription_hold']),
-      rule.required ? this.facts() : Promise.resolve(new Map<string, ShopFacts>()),
+      this.shops(enforcing ? ['approved', 'subscription_hold'] : ['subscription_hold']),
+      enforcing ? this.facts() : Promise.resolve(new Map<string, ShopFacts>()),
     ]);
 
     const now = new Date();
@@ -193,7 +197,17 @@ export class SubscriptionEnforcementService {
    * `enforceable` is false when requiring it would do nothing at all — no fee
    * is set, or this server cannot reach Stripe.
    */
-  async impact(): Promise<{ shops: number; notInOrder: number; enforceable: boolean; graceDays: number; trialDays: number }> {
+  async impact(): Promise<{
+    shops: number;
+    notInOrder: number;
+    enforceable: boolean;
+    graceDays: number;
+    trialDays: number;
+    /** Live shops with no active payout account — who requiring one would take offline. */
+    withoutPayoutAccount: number;
+    /** False when requiring a payout account would do nothing: this server cannot reach Stripe. */
+    payoutEnforceable: boolean;
+  }> {
     const [settings, rule, shops, facts] = await Promise.all([
       this.settings.all(),
       this.rule(),
@@ -201,6 +215,7 @@ export class SubscriptionEnforcementService {
       this.facts(),
     ]);
     const now = new Date();
+    // The subscription alone, as if required: the payout rule has its own count below.
     const asRequired: SubscriptionRule = { required: true, graceDays: rule.graceDays };
     // Counted without the free period: these are the shops that have paid for
     // nothing, which is what the administrator is asking. Whether they go
@@ -216,6 +231,8 @@ export class SubscriptionEnforcementService {
       graceDays: rule.graceDays,
       // What every live shop is given, from that day, when the rule is switched on.
       trialDays: settings.subscriptionTrialDays,
+      withoutPayoutAccount: shops.filter((shop) => !facts.get(shop.id)?.payoutsReady).length,
+      payoutEnforceable: Boolean(this.config.get('STRIPE_SECRET_KEY', { infer: true })),
     };
   }
 
@@ -236,7 +253,11 @@ export class SubscriptionEnforcementService {
 
     // What the log says moved it. Coming back is either the payment, or the
     // rule itself being lifted.
-    const cause = hold ? (standing.cause ?? 'never_subscribed') : rule.required ? 'in_order' : 'not_required';
+    const cause = hold
+      ? (standing.cause ?? 'never_subscribed')
+      : rule.required || rule.payoutRequired
+        ? 'in_order'
+        : 'not_required';
     const moved = await unwrapRpc<boolean>(
       this.db.rpc('vendor_subscription_hold', { p_vendor_id: shop.id, p_hold: hold, p_cause: cause })
     );
@@ -366,6 +387,7 @@ interface FactsRow {
   past_due_since?: string | null;
   free_until?: string | null;
   free_reminders?: number | null;
+  payouts_ready?: boolean | null;
 }
 
 /** The shop had a free period and it has run out — what its owner is told differs from a shop that never had one. */
@@ -377,4 +399,5 @@ const toFacts = (row: FactsRow): ShopFacts => ({
   pastDueSince: row.past_due_since ?? null,
   freeUntil: row.free_until ?? null,
   freeReminders: row.free_reminders ?? 0,
+  payoutsReady: row.payouts_ready === true,
 });

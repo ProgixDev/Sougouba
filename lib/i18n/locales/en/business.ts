@@ -237,6 +237,7 @@ export const business: Widen<typeof reference> = {
     pastDue: 'Payment declined. Update your card to pay the subscription.',
     offline: 'Your shop is offline until the subscription is paid. It comes back online as soon as it is.',
     offlineOn: 'Unless the payment is made, your shop will be taken offline on %{date}.',
+    offlinePayouts: 'Your shop is offline until your payout account is active. Set up your payouts from "Payouts and statements".',
     required: 'The subscription is required for your shop to be online.',
     freeUntil: 'Free until %{date}. Subscribe by then to keep your shop online.',
     firstCharge: 'If you subscribe today, your card is not charged until %{date}.',
@@ -248,6 +249,11 @@ export const business: Widen<typeof reference> = {
     title: 'Your shop is offline',
     body: 'Customers cannot see it and you receive no new orders until the subscription is paid. Orders you already received carry on.',
     cta: 'Pay the subscription',
+  },
+  payoutHold: {
+    title: 'Your shop is not online yet',
+    body: 'Customers cannot order until your payout account is active: Sougouba needs to know where to pay you. You can prepare your catalogue in the meantime.',
+    cta: 'See my payouts',
   },
   paywall: {
     title: 'Subscribe to keep selling',
@@ -394,19 +400,11 @@ export const business: Widen<typeof reference> = {
     mapaqPermit: 'Copy of the MAPAQ permit',
     idDocument: 'Officer’s photo ID',
     idDocumentHint: 'Driver’s licence, passport or health insurance card, currently valid.',
-    payoutNote: 'Your sales are paid into the business’s bank account. Choose how to share it with us.',
+    payoutNote: 'Your sales are paid every Friday into the business’s bank account, through Stripe. Nothing to provide now.',
     payout: {
-      stripe: {
-        title: 'Stripe Connect',
-        body: 'You’ll enter your bank details on Stripe’s secure page once your shop is approved. No existing Stripe account needed.',
-      },
-      bank_document: {
-        title: 'Official bank document',
-        body: 'Attach a void cheque or a letter from your bank, in the business’s name.',
-      },
+      title: 'Payouts through Stripe',
+      body: 'Once your shop is approved, you’ll enter your bank details on Stripe’s secure page, from the app. A few minutes, no existing Stripe account needed. It is the last step before selling.',
     },
-    bankDocument: 'Bank document',
-    bankDocumentHint: 'A PDF issued by the bank, in the business’s legal name.',
     category: 'Category',
     halal: 'Halal certified',
     halalHint: 'Shown on your listing. Proof of certification may be requested.',

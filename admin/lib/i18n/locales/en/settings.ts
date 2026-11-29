@@ -52,6 +52,31 @@ export const settings: Shape<typeof fr> = {
     nowRequired: 'The subscription is now required.',
     noLongerRequired: 'The subscription is no longer required.',
   },
+  payoutRule: {
+    title: 'Payout account required',
+    intro:
+      'Customers pay Sougouba, which pays each shop and each courier its share on Fridays, into a Stripe account they have to open. When that account is required, a shop is shown to customers, and a courier can go on shift, only once their account is active. Otherwise Sougouba takes money it cannot pay out.',
+    stateOff: 'The payout account is not required: a shop can sell without one.',
+    stateOn: 'The payout account is required.',
+    impact: {
+      one: '{without} of the {shops} approved shops has no active payout account.',
+      other: '{without} of the {shops} approved shops have no active payout account.',
+    },
+    impactNone: 'All {shops} approved shops have an active payout account.',
+    notEnforceable: 'The payout account cannot be required for now: Stripe is not configured on this server.',
+    require: 'Require the payout account',
+    stopRequiring: 'Stop requiring the payout account',
+    requireTitle: 'Require the payout account?',
+    requireBody: {
+      one: '{count} shop will be taken offline right away, and its merchant will be told. It goes online as soon as its Stripe account is active. Couriers without an active account will no longer be able to go on shift.',
+      other: '{count} shops will be taken offline right away, and their merchants will be told. They go online as soon as their Stripe account is active. Couriers without an active account will no longer be able to go on shift.',
+    },
+    requireBodyNone: 'No shop will be taken offline: all of them have an active payout account. Couriers without an active account will no longer be able to go on shift.',
+    stopTitle: 'Stop requiring the payout account?',
+    stopBody: 'Shops offline for want of a payout account come back online right away, and couriers can go on shift without one.',
+    nowRequired: 'The payout account is now required.',
+    noLongerRequired: 'The payout account is no longer required.',
+  },
   loyalty: {
     title: 'Sougouba points (loyalty)',
     intro: 'Rules for the points program, coupons and referrals.',

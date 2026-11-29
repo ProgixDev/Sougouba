@@ -6,7 +6,7 @@ export const status = {
     approved: 'Approuvé',
     suspended: 'Suspendu',
     rejected: 'Refusé',
-    subscription_hold: 'Abonnement non réglé',
+    subscription_hold: 'Hors ligne',
   },
   order: {
     pending: 'En attente',

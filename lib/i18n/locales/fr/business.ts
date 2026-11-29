@@ -243,6 +243,8 @@ export const business = {
     /** Under the standing, while the subscription is required to sell. */
     offline: 'Votre boutique est hors ligne tant que l’abonnement n’est pas réglé. Elle revient en ligne dès le paiement.',
     offlineOn: 'Sans règlement, votre boutique sera mise hors ligne le %{date}.',
+    /** Offline for want of a payout account, not for the subscription. */
+    offlinePayouts: 'Votre boutique est hors ligne tant que votre compte de versement n’est pas actif. Configurez vos versements depuis « Versements et relevés ».',
     required: 'L’abonnement est requis pour que votre boutique soit en ligne.',
     /** A shop selling on its free period; `date` is the period's last day. */
     freeUntil: 'Gratuit jusqu’au %{date}. Abonnez-vous d’ici là pour que votre boutique reste en ligne.',
@@ -257,6 +259,12 @@ export const business = {
     title: 'Votre boutique est hors ligne',
     body: 'Les clients ne la voient pas et vous ne recevez pas de nouvelles commandes tant que l’abonnement n’est pas réglé. Les commandes déjà reçues se poursuivent.',
     cta: 'Régler l’abonnement',
+  },
+  /** `SubscriptionHoldBanner`, `cause="payouts"` — an approved shop with no active payout account, while one is required. */
+  payoutHold: {
+    title: 'Votre boutique n’est pas encore en ligne',
+    body: 'Les clients ne peuvent pas commander tant que votre compte de versement n’est pas actif : Sougouba doit savoir où vous payer. Vous pouvez préparer votre catalogue en attendant.',
+    cta: 'Voir mes versements',
   },
   /** `SubscriptionPaywall` — the screen an offline shop's dashboard, catalogue and figures give way to. */
   paywall: {
@@ -411,19 +419,12 @@ export const business = {
     idDocument: 'Pièce d’identité du dirigeant',
     idDocumentHint: 'Permis de conduire, passeport ou carte d’assurance maladie, en cours de validité.',
     payoutNote:
-      'Vos ventes sont versées sur le compte bancaire de l’entreprise. Choisissez comment nous le transmettre.',
+      'Vos ventes sont versées chaque vendredi sur le compte bancaire de l’entreprise, par Stripe. Rien à fournir maintenant.',
+    /** The sign-up's last step: one way to be paid, stated rather than chosen. */
     payout: {
-      stripe: {
-        title: 'Stripe Connect',
-        body: 'Vous saisirez vos coordonnées bancaires sur la page sécurisée de Stripe, une fois votre boutique approuvée. Aucun compte Stripe préalable n’est nécessaire.',
-      },
-      bank_document: {
-        title: 'Document officiel de la banque',
-        body: 'Joignez un spécimen de chèque ou une lettre de votre institution, au nom de l’entreprise.',
-      },
+      title: 'Versements par Stripe',
+      body: 'Une fois votre boutique approuvée, vous saisirez vos coordonnées bancaires sur la page sécurisée de Stripe, depuis l’application. Quelques minutes, sans compte Stripe préalable. C’est la dernière étape avant de vendre.',
     },
-    bankDocument: 'Document bancaire',
-    bankDocumentHint: 'PDF émis par la banque, au nom légal de l’entreprise.',
     category: 'Catégorie',
     halal: 'Certifié halal',
     halalHint: 'Affiché sur votre fiche. Une preuve de certification peut vous être demandée.',

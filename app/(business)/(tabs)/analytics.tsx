@@ -9,6 +9,7 @@ import {
   CounterHeader,
   PayoutSummary,
   PendingApproval,
+  ShopHoldLoading,
   SubscriptionPaywall,
   SlabMetric,
   StatColumns,
@@ -18,6 +19,7 @@ import { Badge, Reveal, Skeleton, Text } from '@/components/ui';
 import { usePlatformPlan } from '@/data/queries';
 import type { OrderStatus } from '@/data/types';
 import { useOwnerVendor } from '@/hooks/useOwnerVendor';
+import { useShopHold } from '@/hooks/useShopHold';
 import { useVendorRecentOrders } from '@/hooks/useVendorRecentOrders';
 import { useTabBarInset } from '@/hooks/useTabBarInset';
 import { useThemeColors } from '@/hooks/useColorScheme';
@@ -33,6 +35,7 @@ export default function BusinessAnalyticsScreen() {
   const t = useT();
   const tabBarInset = useTabBarInset();
   const { vendor, loading: vendorLoading, gate, onHold, reload: reloadVendor } = useOwnerVendor();
+  const hold = useShopHold(onHold);
   const plan = usePlatformPlan();
   const { width } = useWindowDimensions();
   const colors = useThemeColors();
@@ -101,8 +104,12 @@ export default function BusinessAnalyticsScreen() {
     return <PendingApproval state={gate} onRefresh={reloadVendor} />;
   }
 
-  // Offline for its subscription: see `SubscriptionPaywall`.
-  if (onHold) {
+  // Offline for its subscription: see `SubscriptionPaywall`. A shop offline
+  // for want of a payout account keeps this screen — it is still setting up.
+  if (hold === 'loading') {
+    return <ShopHoldLoading />;
+  }
+  if (hold === 'subscription') {
     return <SubscriptionPaywall onChanged={reloadVendor} />;
   }
 

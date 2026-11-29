@@ -147,9 +147,32 @@ describe('pushes about the shop’s subscription', () => {
     expect(approved.en.body).toBe('Épicerie Dakar is live, free until December 29. Subscribe by then to stay online.');
   });
 
+  it('tells a shop offline for want of a payout account what to set up — free period or not', async () => {
+    const none = await pushed((n) => n.shopTakenOffline(SHOP, 'no_payout_account'));
+    expect(none.fr.body).toBe(
+      'Configurez vos versements depuis l’application : sans compte où vous payer, les clients ne peuvent pas commander.'
+    );
+    expect(none.en.body).toBe('Set up your payouts from the app: with no account to pay you into, customers cannot order.');
+    // A free period that ran out is not why this shop is offline, and paying would not bring it back.
+    const afterFree = await pushed((n) => n.shopTakenOffline(SHOP, 'no_payout_account', true));
+    expect(afterFree.fr.body).toBe(none.fr.body);
+  });
+
+  it('tells a shop approved without a payout account that setting one up is the last step', async () => {
+    const approved = await pushed((n) =>
+      n.applicationApproved('vendor', SHOP, { awaitingSubscription: true, awaitingPayouts: true })
+    );
+    // The dashboard, where the first-steps card leads to Stripe's form.
+    expect(approved.url).toBe('/(business)/(tabs)/dashboard');
+    expect(approved.fr.body).toBe('Dernière étape : configurez vos versements depuis l’application pour mettre Épicerie Dakar en ligne.');
+    expect(approved.en.body).toBe('One last step: set up your payouts from the app to put Épicerie Dakar online.');
+  });
+
   it('tells the owner when the shop is back', async () => {
     const back = await pushed((n) => n.shopBackOnline(SHOP));
     expect(back.fr.title).toBe('Votre boutique est de nouveau en ligne');
+    // One sentence for a subscription paid and for payouts set up alike.
+    expect(back.fr.body).toBe('Tout est en règle : vous pouvez recevoir des commandes.');
     expect(back.en.title).toBe('Your shop is back online');
   });
 

@@ -83,8 +83,8 @@ export const MAX_DOCUMENT_BYTES = 10 * 1024 * 1024;
 /**
  * The client's registration list (2026-09-27): legal name, NEQ *or* a proof of
  * registration, TPS/TVQ numbers, a valid MAPAQ permit, and the authorised
- * officer's ID and contact details. The bank account is its own step — see
- * `shopPayoutSchema`.
+ * officer's ID and contact details. The bank account is not asked for here:
+ * Stripe collects it, on its own page, once the shop is approved.
  *
  * `api/`'s `applyVendorSchema` holds the same rules; this copy exists
  * so errors land on the field as it is left rather than after a round trip.
@@ -162,30 +162,6 @@ export function shopDocumentsSchemaFor(onFile: ShopDocumentsOnFile = NOTHING_ON_
 export const shopDocumentsSchema = shopDocumentsSchemaFor();
 export type ShopDocumentsInput = z.input<typeof shopDocumentsSchema>;
 export type ShopDocumentsValues = z.infer<typeof shopDocumentsSchema>;
-
-/**
- * How the shop gets paid. Not every merchant has — or wants — a Stripe
- * account, so the client asked for a choice: Stripe Connect (set up after
- * approval, on Stripe's own pages — the API refuses to open a Connect account
- * for a shop that may yet be rejected), or an official document from the bank
- * now.
- */
-export function shopPayoutSchemaFor(onFile: ShopDocumentsOnFile = NOTHING_ON_FILE) {
-  return z
-    .object({
-      payoutMethod: z.enum(['stripe', 'bank_document'], { message: 'validation.merchant.payoutRequired' }),
-      bankDocument: pickedDocumentSchema.nullable(),
-    })
-    .superRefine((values, ctx) => {
-      if (values.payoutMethod === 'bank_document' && !values.bankDocument && !onFile.bank) {
-        ctx.addIssue({ code: 'custom', path: ['bankDocument'], message: 'validation.merchant.bankDocumentRequired' });
-      }
-    });
-}
-
-export const shopPayoutSchema = shopPayoutSchemaFor();
-export type ShopPayoutInput = z.input<typeof shopPayoutSchema>;
-export type ShopPayoutValues = z.infer<typeof shopPayoutSchema>;
 
 /** `31/12/2027` → `2027-12-31`, or null for anything that is not a real day. */
 export function parseDayMonthYear(value: string): string | null {

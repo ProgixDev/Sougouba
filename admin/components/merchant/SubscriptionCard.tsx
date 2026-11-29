@@ -66,7 +66,12 @@ export function SubscriptionCard({ reloadKey, onLoaded }: { reloadKey: number; o
   const notice = !subscription
     ? null
     : subscription.offline
-      ? t('portalShop.subscription.notice.offline')
+      ? // Offline for want of a payout account: paying the subscription would not bring the shop back.
+        t(
+          subscription.offlineCause === 'no_payout_account'
+            ? 'portalShop.subscription.notice.offlinePayouts'
+            : 'portalShop.subscription.notice.offline'
+        )
       : // Selling on its free period: its last day, and what keeps the shop online after.
         subscription.required && subscription.freeUntil
         ? t('portalShop.subscription.notice.freeUntil', { date: lastFreeDay(subscription.freeUntil) })

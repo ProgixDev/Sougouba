@@ -63,6 +63,8 @@ export interface Subscription {
   freeUntil?: string | null;
   /** When the card would first be charged if the shop subscribed now — never before its free period ends. Null: at once. */
   firstChargeAt?: string | null;
+  /** Why the shop is offline, when it is. `no_payout_account` is the one the subscription cannot fix. */
+  offlineCause?: 'never_subscribed' | 'past_due' | 'canceled' | 'no_payout_account' | null;
 }
 
 export const getMySubscription = () => merchantApiGet<Subscription>('/vendors/me/subscription');

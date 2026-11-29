@@ -217,6 +217,13 @@ export const updateSettingsSchema = z
      */
     subscriptionTrialDays: z.number().int().min(0).max(365, '365 jours au plus').optional(),
     /**
+     * Whether a shop must have an active Stripe payout account to sell, and a
+     * courier to go on shift. Turning it on takes every shop without one
+     * offline at once — there is no grace: money taken for a shop that cannot
+     * be paid has nowhere to go. `GET settings/subscription-impact` says how many.
+     */
+    payoutAccountRequired: z.boolean().optional(),
+    /**
      * Retention periods, in days. Editable because the privacy policy publishes
      * them: a number the client cannot change without a migration is a number
      * that goes stale and turns a published policy into a lie.

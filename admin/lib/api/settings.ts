@@ -41,6 +41,10 @@ export interface SubscriptionImpact {
   graceDays: number;
   /** The free period every live shop is given, from that day, when the rule is switched on. 0: none. */
   trialDays?: number;
+  /** Live shops with no active payout account — who requiring one would take offline. Absent from an older API. */
+  withoutPayoutAccount?: number;
+  /** False when requiring a payout account would do nothing: the server cannot reach Stripe. */
+  payoutEnforceable?: boolean;
 }
 
 /**

@@ -293,6 +293,8 @@ export interface AdminVendorDetail {
     offlineAt?: string | null;
     /** True when what keeps the shop selling is its free period: it has not paid, and is not asked to yet. */
     free?: boolean;
+    /** Why the shop is offline under the rules in force — its subscription, or no payout account — or null. */
+    offlineCause?: 'never_subscribed' | 'past_due' | 'canceled' | 'no_payout_account' | null;
   };
   /** The fields added with the client's 2026-09-27 list are null on files submitted before it. */
   registration: {
@@ -447,6 +449,12 @@ export interface PlatformSettings {
    * database older than migration 0066, where nothing grants one.
    */
   subscriptionTrialDays?: number;
+  /**
+   * Whether a shop must have an active Stripe payout account to sell, and a
+   * courier to go on shift. Absent from an API or a database older than
+   * migration 0067.
+   */
+  payoutAccountRequired?: boolean;
   pointsPerCad: number;
   pointsPerCadRedeemed: number;
   maxRedemptionShare: number;

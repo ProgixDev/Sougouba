@@ -39,7 +39,7 @@ export const nav = {
     statusChangesRequested: 'Dossier à corriger',
     statusSuspended: 'Boutique suspendue',
     statusRejected: 'Demande non retenue',
-    statusSubscriptionHold: 'Hors ligne : abonnement à régler',
+    statusSubscriptionHold: 'Hors ligne : action requise',
     bellPending: 'Des commandes attendent votre confirmation',
     bellEmpty: 'Rien ne vous attend pour le moment.',
   },

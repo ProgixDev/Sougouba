@@ -284,6 +284,7 @@ export class ApprovalsService {
             status: subscription.status,
             pastDueSince: subscription.past_due_since ?? null,
             freeUntil: subscription.free_until ?? null,
+            payoutsReady: subscription.payouts_ready === true,
           }
         : null,
       new Date()
@@ -371,6 +372,8 @@ export class ApprovalsService {
         offlineAt: standing.offlineAt,
         // Selling on its free period: `offlineAt` is then that period's end.
         free: standing.free,
+        // Why the shop is offline, or would be: its subscription, or no payout account.
+        offlineCause: standing.inOrder ? null : standing.cause,
       },
       registration: reg
         ? {
@@ -444,9 +447,14 @@ export class ApprovalsService {
     // says the same thing, once. With a free period (granted by the approval
     // itself, in the database) the shop is live, and is told until when.
     const { outcome, standing } = await this.enforcement.apply(vendorId, { silent: true });
-    const awaitingSubscription = outcome === 'held';
+    const held = outcome === 'held';
+    // Offline until it has a payout account, when one is required: a newly
+    // approved shop never has one yet — the form only opens after approval.
+    const awaitingPayouts = held && standing.cause === 'no_payout_account';
+    const awaitingSubscription = held;
     await this.notify.applicationApproved('vendor', vendorId, {
       awaitingSubscription,
+      awaitingPayouts,
       freeUntil: standing.free ? standing.offlineAt : null,
     });
     return { ...camelize<Record<string, unknown>>(updated), ...(awaitingSubscription ? { status: 'subscription_hold' } : {}) };

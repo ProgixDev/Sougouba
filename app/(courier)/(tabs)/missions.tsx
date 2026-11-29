@@ -1,7 +1,7 @@
 import { router, useFocusEffect } from 'expo-router';
 import { Power } from 'lucide-react-native';
 import { useCallback, useEffect, useState } from 'react';
-import { StyleSheet, View, type LayoutChangeEvent } from 'react-native';
+import { Alert, StyleSheet, View, type LayoutChangeEvent } from 'react-native';
 
 import { CourierGate, CourierHeader, CourierSetupCard, MissionSheet, OfferCard } from '@/components/courier';
 import { useT } from '@/lib/i18n/useT';
@@ -91,6 +91,28 @@ export default function MissionsScreen() {
   const courierApproved = courier?.status === 'approved';
   const setup = useCourierSetup(courierApproved, Boolean(courier?.photoUrl));
   const photo = useCourierPhoto(courierId, reload);
+
+  // Going on shift. While a payout account is required, a courier without an
+  // active one is told so here, with the way to fix it one tap away — rather
+  // than flipping a switch the server then refuses. The server refuses it all
+  // the same (`useDispatchEngine` handles that); this is the polite version.
+  const { shiftBlocker, setUpPayouts } = setup;
+  const startShift = useCallback(async () => {
+    const blocker = await shiftBlocker();
+    if (!blocker) {
+      goOnline();
+      return;
+    }
+    if (blocker === 'review') {
+      // The form is done: there is nothing for the courier to do but wait for Stripe.
+      Alert.alert(t('courier.payoutRequired.title'), t('courier.payoutRequired.review'));
+      return;
+    }
+    Alert.alert(t('courier.payoutRequired.title'), t('courier.payoutRequired.body'), [
+      { text: t('courier.payoutRequired.later'), style: 'cancel' },
+      { text: t('courier.payoutRequired.setUp'), onPress: () => void setUpPayouts() },
+    ]);
+  }, [shiftBlocker, goOnline, setUpPayouts, t]);
 
   const loadRun = useCallback(async () => {
     if (!activeOrderId) {
@@ -216,7 +238,7 @@ export default function MissionsScreen() {
         >
           <CourierHeader
             online={online}
-          onToggle={online ? goOffline : goOnline}
+          onToggle={online ? goOffline : () => void startShift()}
             earningsTodayCad={todayCad}
             runsToday={runsToday}
           />

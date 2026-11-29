@@ -200,6 +200,13 @@ export const courier: Widen<typeof reference> = {
       hint: 'It is used to offer you nearby runs and to guide the delivery.',
     },
   },
+  payoutRequired: {
+    title: 'Set up your payouts',
+    body: 'To go on shift, your payout account must be active: it is where your deliveries are paid.',
+    review: 'Stripe is still checking your details. You can go on shift as soon as your account is active.',
+    setUp: 'Set up',
+    later: 'Later',
+  },
   tracking: {
     notificationTitle: 'Delivery in progress',
     notificationBody: 'Your position is shared with the customer until hand-over.',

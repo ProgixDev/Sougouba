@@ -160,6 +160,27 @@ export function SubscriptionPaywall({ onChanged }: SubscriptionPaywallProps) {
   );
 }
 
+/**
+ * What an offline shop's tab shows for the moment it takes to learn *why* the
+ * shop is offline (`useShopHold`). Neither the pay screen nor the tab: showing
+ * either first and the other a beat later reads as the app changing its mind.
+ */
+export function ShopHoldLoading() {
+  const tabBarInset = useTabBarInset();
+  return (
+    <SafeAreaView className="flex-1 bg-background" edges={['top']}>
+      <View style={{ padding: 20, paddingBottom: tabBarInset + 28, gap: 20 }}>
+        <View className="gap-4 pt-6">
+          <Skeleton width={64} height={64} radius={32} />
+          <Skeleton height={34} radius={10} />
+          <Skeleton height={54} radius={10} />
+        </View>
+        <Skeleton height={170} radius={20} />
+      </View>
+    </SafeAreaView>
+  );
+}
+
 /** The Shop tab's menu row, for the two screens this one leaves open. */
 function OpenRow({
   icon: Icon,
