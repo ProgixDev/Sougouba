@@ -38,5 +38,23 @@ export const shopIssues = {
       noteLabel: 'Réponse au commerce',
     },
     resolved: 'Signalement marqué comme traité. Le commerce est prévenu.',
+    reportedBy: 'Signalé par {shop} le {date}',
+    statusResolved: 'Traité',
+    answer: 'Réponse de Sougouba',
+    /** Under an open report: what the answer is for, and what to do before writing it. */
+    openHint:
+      'Le commerce lira votre réponse sous son message. Joignez-le si besoin — ses coordonnées sont à droite —, puis marquez le signalement traité.',
+    contacts: {
+      title: 'Contacts',
+      shop: 'Commerce',
+      customer: 'Client',
+      courier: 'Livreur',
+      contactName: 'Contact : {name}',
+      call: 'Appeler {name}',
+      write: 'Écrire à {name}',
+      noPhone: 'Pas de numéro',
+      noCourier: 'Aucun livreur sur cette commande',
+      unavailable: 'Les coordonnées n’ont pas pu être lues.',
+    },
   },
 };

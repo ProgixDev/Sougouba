@@ -160,6 +160,26 @@ export interface AdminShopIssue {
   courierName: string | null;
 }
 
+/** A way to reach one person on an order. Any field may be missing: not everyone gave a phone. */
+export interface OrderContact {
+  id: ID | null;
+  name: string | null;
+  phone: string | null;
+  email?: string | null;
+}
+
+/** `GET /admin/shop-issues/:orderId` — the report, the order, and how to reach the people on it. */
+export interface AdminShopIssueDetail extends AdminShopIssue {
+  /** The same as a dispute's. Null when the order could not be read; absent from an older API. */
+  context?: AdminDisputeDetail['context'];
+  /** Null when they could not be read; absent from an older API. */
+  contacts?: {
+    shop: OrderContact & { contactName: string | null };
+    customer: OrderContact;
+    courier: OrderContact | null;
+  } | null;
+}
+
 /**
  * A file's status as the back office sees it. The same unions as the mobile
  * app's now: `data/types.ts` used to stop at `'suspended'`, when the app had

@@ -1,13 +1,13 @@
 import { apiGet, apiGetOrNull, apiPatch, type Page, type PageQuery } from './client';
-import type { AdminShopIssue, CourierIssueStatus, ID } from '../types';
+import type { AdminShopIssue, AdminShopIssueDetail, CourierIssueStatus, ID } from '../types';
 
 /** What shops reported on their orders. Keyed by order id, one page by report date — like the couriers' queue. */
 export async function listShopIssues(status: CourierIssueStatus | undefined, page: PageQuery): Promise<Page<AdminShopIssue>> {
   return apiGet<Page<AdminShopIssue>>('/admin/shop-issues', { status, offset: page.offset, limit: page.limit, dir: page.dir });
 }
 
-export async function getShopIssue(orderId: ID): Promise<AdminShopIssue | null> {
-  return apiGetOrNull<AdminShopIssue>(`/admin/shop-issues/${orderId}`);
+export async function getShopIssue(orderId: ID): Promise<AdminShopIssueDetail | null> {
+  return apiGetOrNull<AdminShopIssueDetail>(`/admin/shop-issues/${orderId}`);
 }
 
 /**

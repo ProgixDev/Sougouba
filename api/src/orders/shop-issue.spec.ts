@@ -176,3 +176,62 @@ describe('the back office closing a shop’s report', () => {
     expect(h.shopIssueResolved).not.toHaveBeenCalled();
   });
 });
+
+describe('the back office reading a shop’s report', () => {
+  const report = { orderId: 'order-1', reason: 'customer', message: 'I will explain in a call', status: 'open' };
+
+  /** The order's people as the embedded read returns them, and their accounts as `admin_auth_users` does. */
+  function admin(order: Record<string, unknown> | null, accounts: { id: string; email: string | null; phone: string | null }[] = []) {
+    const from = vi.fn(() => {
+      const q = { select: () => q, eq: () => q, maybeSingle: async () => ({ data: order, error: null }) };
+      return q;
+    });
+    const rpc = vi.fn(async () => ({ data: accounts, error: null }));
+    const service = new AdminService({ from, rpc } as unknown as Db, {} as never, {} as unknown as NotifyService);
+    vi.spyOn(service, 'listShopIssues').mockResolvedValue({ items: [report], total: 1, limit: 1, offset: 0 } as never);
+    // The order card is the dispute page's, tested with it: here only that it comes along.
+    (service as unknown as { disputeContext: () => Promise<unknown> }).disputeContext = async () => ({ totalCad: 7.43 });
+    return { service, rpc };
+  }
+
+  const order = {
+    customerId: 'customer-1',
+    customerName: 'Awa D.',
+    vendors: { id: 'shop-1', name: 'Épicerie Dakar', ownerId: 'owner-1', vendor_registrations: [{ contactName: 'Moussa', contactPhone: '514 555 0123' }] },
+    order_deliveries: [{ couriers: { id: 'courier-1', fullName: 'Mohamed K.', phone: '438 555 0199' } }],
+  };
+
+  it('comes with the order and how to reach the shop, the customer and the courier', async () => {
+    const h = admin(order, [
+      { id: 'owner-1', email: 'shop@example.test', phone: null },
+      { id: 'customer-1', email: 'awa@example.test', phone: '' },
+    ]);
+    await expect(h.service.shopIssueDetail('order-1')).resolves.toEqual({
+      ...report,
+      context: { totalCad: 7.43 },
+      contacts: {
+        shop: { id: 'shop-1', name: 'Épicerie Dakar', contactName: 'Moussa', phone: '514 555 0123', email: 'shop@example.test' },
+        // An empty phone on the account is no phone, not a blank line to call.
+        customer: { id: 'customer-1', name: 'Awa D.', phone: null, email: 'awa@example.test' },
+        courier: { id: 'courier-1', name: 'Mohamed K.', phone: '438 555 0199' },
+      },
+    });
+    expect(h.rpc).toHaveBeenCalledWith('admin_auth_users', { p_ids: ['owner-1', 'customer-1'] });
+  });
+
+  it('falls back on the owner’s account phone when the registration has none, and says when no courier took the run', async () => {
+    const h = admin(
+      { ...order, vendors: { ...order.vendors, vendor_registrations: [] }, order_deliveries: [] },
+      [{ id: 'owner-1', email: null, phone: '+15145550000' }]
+    );
+    const detail = (await h.service.shopIssueDetail('order-1')) as { contacts: Record<string, unknown> };
+    expect(detail.contacts.shop).toMatchObject({ contactName: null, phone: '+15145550000', email: null });
+    expect(detail.contacts.courier).toBeNull();
+  });
+
+  it('still opens when the people on the order cannot be read: contacts are help, not the report', async () => {
+    const h = admin(null);
+    await expect(h.service.shopIssueDetail('order-1')).resolves.toMatchObject({ ...report, contacts: null });
+    expect(h.rpc).not.toHaveBeenCalled();
+  });
+});

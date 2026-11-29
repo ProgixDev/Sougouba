@@ -439,11 +439,70 @@ export class AdminService {
   // ── shop issues ───────────────────────────────────────────────────────────
 
   /** Same projection as the queue, for the same reason as `disputeDetail`. */
+  /**
+   * A report, with what acting on it needs in view: the order (as a dispute
+   * shows it) and how to reach the three people on it. A shop that writes
+   * "I will explain in a call" has said where the rest of the report is.
+   */
   async shopIssueDetail(orderId: string) {
     const page = await this.listShopIssues({ limit: 1, offset: 0, orderId });
-    const [row] = page.items;
+    const [row] = page.items as Record<string, unknown>[];
     if (!row) throw new NotFoundException('No shop issue on this order');
-    return row;
+    const [context, contacts] = await Promise.all([this.disputeContext(orderId), this.orderContacts(orderId)]);
+    return { ...row, context, contacts };
+  }
+
+  /**
+   * The shop, the customer and the courier of an order, with a way to reach
+   * each: the shop's contact from its registration and its owner's email, the
+   * customer's account email and phone, the courier's phone. Never fails the
+   * page: like the order context, it is there to help.
+   */
+  private async orderContacts(orderId: string) {
+    const { data, error } = await this.db
+      .from('orders')
+      .select(
+        `customerId:customer_id, customerName:customer_name,
+         vendors!inner(id, name, ownerId:owner_id, vendor_registrations(contactName:contact_name, contactPhone:contact_phone)),
+         order_deliveries(couriers(id, fullName:full_name, phone))`
+      )
+      .eq('id', orderId)
+      .maybeSingle();
+    if (error || !data) {
+      if (error) this.logger.warn(`Contacts for order ${orderId} could not be read: ${error.message}`);
+      return null;
+    }
+    const order = data as Record<string, any>;
+    const vendor = one<any>(order.vendors);
+    const registration = one<any>(vendor?.vendor_registrations);
+    const courier = one<any>(one<any>(order.order_deliveries)?.couriers);
+
+    const ids = [vendor?.ownerId, order.customerId].filter((id): id is string => Boolean(id));
+    const { data: accounts, error: authError } = ids.length
+      ? await this.db.rpc('admin_auth_users', { p_ids: ids })
+      : { data: [], error: null };
+    if (authError) this.logger.warn(`Account contacts for order ${orderId} could not be read: ${authError.message}`);
+    const account = (id: string | null | undefined) =>
+      (accounts as { id: string; email: string | null; phone: string | null }[] | null)?.find((a) => a.id === id);
+    const owner = account(vendor?.ownerId);
+    const customer = account(order.customerId);
+
+    return {
+      shop: {
+        id: vendor?.id ?? null,
+        name: vendor?.name ?? null,
+        contactName: registration?.contactName || null,
+        phone: registration?.contactPhone || owner?.phone || null,
+        email: owner?.email || null,
+      },
+      customer: {
+        id: order.customerId ?? null,
+        name: order.customerName || null,
+        phone: customer?.phone || null,
+        email: customer?.email || null,
+      },
+      courier: courier ? { id: courier.id, name: courier.fullName ?? null, phone: courier.phone || null } : null,
+    };
   }
 
   /**

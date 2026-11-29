@@ -39,5 +39,22 @@ export const shopIssues: Shape<typeof fr> = {
       noteLabel: 'Answer to the shop',
     },
     resolved: 'Report marked as dealt with. The shop is told.',
+    reportedBy: 'Reported by {shop} on {date}',
+    statusResolved: 'Dealt with',
+    answer: 'Sougouba’s answer',
+    openHint:
+      'The shop will read your answer under its message. Reach it if needed — its details are on the right — then mark the report as dealt with.',
+    contacts: {
+      title: 'Contacts',
+      shop: 'Shop',
+      customer: 'Customer',
+      courier: 'Courier',
+      contactName: 'Contact: {name}',
+      call: 'Call {name}',
+      write: 'Email {name}',
+      noPhone: 'No phone number',
+      noCourier: 'No courier on this order',
+      unavailable: 'The contact details could not be read.',
+    },
   },
 };
