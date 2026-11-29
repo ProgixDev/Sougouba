@@ -2,7 +2,7 @@
 import { Suspense, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
-import { EyeOff, Package, Search, ShieldAlert, Star, TicketPercent } from 'lucide-react';
+import { Eye, EyeOff, Package, RotateCcw, Search, ShieldAlert, Star, TicketPercent, Trash2 } from 'lucide-react';
 import { ConfirmDialog } from '@/components/ConfirmDialog';
 import { useToast } from '@/components/Toast';
 import { Card } from '@/components/ui/Card';
@@ -26,7 +26,7 @@ import {
   type ReviewAction,
   type ReviewFilter,
 } from '@/lib/api/moderation';
-import { KpiCard, KpiGrid, PageHeader } from '@/components/insights/Insights';
+import { Avatar, KpiCard, KpiGrid, PageHeader } from '@/components/insights/Insights';
 import { getModerationInsights, type ModerationInsights } from '@/lib/api/insights';
 import { formatCad, formatDate, formatDateTime, formatNumber } from '@/lib/format';
 import { t as translate, lazy, useLocale } from '@/lib/i18n';
@@ -297,67 +297,95 @@ function ReviewsTab({ ask }: { ask: (a: PendingAction) => void }) {
         </Card>
       ) : (
         <div className="flex flex-col gap-3">
-          {rows.map((r) => (
-            <Card key={r.orderId} className={`flex flex-col gap-3 p-5 ${r.removedAt ? 'opacity-60' : ''}`}>
-              <div className="flex flex-wrap items-start justify-between gap-3">
-                <div>
-                  <Text variant="body" className="font-semibold">
-                    {r.vendor?.name ?? '—'} · {r.vendorRating}/5
-                    {r.courierRating !== null ? ` · ${translate('moderation.reviews.courierRating', { rating: r.courierRating })}` : ''}
-                  </Text>
-                  <Text variant="caption" tone="muted">
-                    {r.customerName ?? translate('moderation.reviews.customerFallback')} · {formatDateTime(r.createdAt)} ·{' '}
-                    <Link href={`/orders/${r.orderId}`} className="text-primary hover:underline">
-                      {translate('moderation.reviews.orderLink', { id: r.orderId.slice(0, 8) })}
-                    </Link>
-                  </Text>
+          {rows.map((r) => {
+            const low = r.vendorRating <= 2 || (r.courierRating !== null && r.courierRating <= 2);
+            const customer = r.customerName ?? translate('moderation.reviews.customerFallback');
+            return (
+              <Card key={r.orderId} as="article" className={`overflow-hidden ${r.removedAt ? 'opacity-60' : ''}`}>
+                <div className="flex flex-wrap items-start justify-between gap-3 px-5 pt-4">
+                  <div className="flex min-w-0 items-center gap-3">
+                    <Avatar name={customer} size={36} />
+                    <div className="min-w-0">
+                      <Text variant="body" className="truncate font-semibold">
+                        {customer}
+                      </Text>
+                      <Text variant="caption" tone="muted">
+                        {formatDateTime(r.createdAt)} ·{' '}
+                        <Link href={`/orders/${r.orderId}`} className="text-primary hover:underline">
+                          {translate('moderation.reviews.orderLink', { id: r.orderId.slice(0, 8) })}
+                        </Link>
+                      </Text>
+                    </div>
+                  </div>
+                  <div className="flex flex-wrap gap-1.5">
+                    {low && !r.removedAt && <Badge tone="secondary">{translate('moderation.reviews.lowBadge')}</Badge>}
+                    {r.commentHiddenAt && <Badge tone="warning">{translate('moderation.reviews.commentHiddenBadge')}</Badge>}
+                    {r.removedAt && <Badge tone="destructive">{translate('moderation.reviews.removedBadge')}</Badge>}
+                  </div>
                 </div>
-                <div className="flex gap-2">
-                  {r.removedAt && <Badge tone="destructive">{translate('moderation.reviews.removedBadge')}</Badge>}
-                  {r.commentHiddenAt && <Badge tone="warning">{translate('moderation.reviews.commentHiddenBadge')}</Badge>}
+
+                {/* Who was rated, and how: the shop, then the courier when there was one. */}
+                <div className="grid grid-cols-1 gap-3 px-5 pt-4 sm:grid-cols-2">
+                  <RatingBlock
+                    label={translate('moderation.reviews.shopLabel')}
+                    name={r.vendor?.name ?? '—'}
+                    href={r.vendor ? `/merchants/${r.vendor.id}` : undefined}
+                    rating={r.vendorRating}
+                  />
+                  {r.courierRating !== null && (
+                    <RatingBlock label={translate('moderation.reviews.courierLabel')} name={r.courierName ?? '—'} rating={r.courierRating} />
+                  )}
                 </div>
-              </div>
 
-              {r.comment ? (
-                <Text variant="body" className={r.commentHiddenAt ? 'text-muted-foreground line-through' : ''}>
-                  {translate('moderation.reviews.quotedComment', { comment: r.comment })}
-                </Text>
-              ) : (
-                <Text variant="caption" tone="muted">
-                  {translate('moderation.reviews.noComment')}
-                </Text>
-              )}
-              {r.moderationReason && (
-                <Text variant="caption" tone="muted">
-                  {translate('moderation.reasonLine', { reason: r.moderationReason })}
-                </Text>
-              )}
-
-              {canAct && (
-              <div className="flex flex-wrap gap-2">
-                {r.comment &&
-                  (r.commentHiddenAt ? (
-                    <Button size="sm" variant="ghost" onClick={() => act(r, 'show_comment')}>
-                      {translate('moderation.reviews.showComment')}
-                    </Button>
+                <div className="px-5 pt-3">
+                  {r.comment ? (
+                    <blockquote
+                      className={`rounded-xl border-l-[3px] border-forest-600/40 bg-muted/50 px-4 py-2.5 font-sans text-[0.875rem] leading-relaxed ${
+                        r.commentHiddenAt ? 'text-muted-foreground line-through' : 'text-foreground'
+                      }`}
+                    >
+                      {translate('moderation.reviews.quotedComment', { comment: r.comment })}
+                    </blockquote>
                   ) : (
-                    <Button size="sm" variant="ghost" onClick={() => act(r, 'hide_comment')}>
-                      <EyeOff size={14} /> {translate('moderation.reviews.hideComment')}
-                    </Button>
-                  ))}
-                {r.removedAt ? (
-                  <Button size="sm" variant="outline" onClick={() => act(r, 'restore')}>
-                    {translate('moderation.reviews.restore')}
-                  </Button>
+                    <Text variant="caption" tone="muted" className="italic">
+                      {translate('moderation.reviews.noComment')}
+                    </Text>
+                  )}
+                  {r.moderationReason && (
+                    <Text variant="caption" tone="muted" className="mt-2">
+                      {translate('moderation.reasonLine', { reason: r.moderationReason })}
+                    </Text>
+                  )}
+                </div>
+
+                {canAct ? (
+                  <div className="mt-4 flex flex-wrap justify-end gap-2 border-t border-border bg-muted/20 px-5 py-3">
+                    {r.comment &&
+                      (r.commentHiddenAt ? (
+                        <Button size="sm" variant="ghost" onClick={() => act(r, 'show_comment')}>
+                          <Eye size={14} /> {translate('moderation.reviews.showComment')}
+                        </Button>
+                      ) : (
+                        <Button size="sm" variant="ghost" onClick={() => act(r, 'hide_comment')}>
+                          <EyeOff size={14} /> {translate('moderation.reviews.hideComment')}
+                        </Button>
+                      ))}
+                    {r.removedAt ? (
+                      <Button size="sm" variant="outline" onClick={() => act(r, 'restore')}>
+                        <RotateCcw size={14} /> {translate('moderation.reviews.restore')}
+                      </Button>
+                    ) : (
+                      <Button size="sm" variant="danger" onClick={() => act(r, 'remove')}>
+                        <Trash2 size={14} /> {translate('moderation.reviews.removeReview')}
+                      </Button>
+                    )}
+                  </div>
                 ) : (
-                  <Button size="sm" variant="destructive" onClick={() => act(r, 'remove')}>
-                    {translate('moderation.reviews.removeReview')}
-                  </Button>
+                  <div className="pb-4" />
                 )}
-              </div>
-              )}
-            </Card>
-          ))}
+              </Card>
+            );
+          })}
         </div>
       )}
       {rows && rows.length > 0 && (
@@ -441,7 +469,7 @@ function CouponsTab({ ask }: { ask: (a: PendingAction) => void }) {
         c.active && canAct ? (
           <Button
             size="sm"
-            variant="destructive"
+            variant="danger"
             onClick={(e) => {
               e.stopPropagation();
               ask({
@@ -565,7 +593,7 @@ function ProductsTab({ ask }: { ask: (a: PendingAction) => void }) {
         ) : (
           <Button
             size="sm"
-            variant="destructive"
+            variant="danger"
             onClick={(e) => {
               e.stopPropagation();
               ask({
@@ -612,6 +640,40 @@ function ProductsTab({ ask }: { ask: (a: PendingAction) => void }) {
           emptyDescription={translate('moderation.products.emptyDescription')}
         />
       </Card>
+    </div>
+  );
+}
+
+/** One side of a review: who was rated, with the stars as stars. */
+function RatingBlock({ label, name, href, rating }: { label: string; name: string; href?: string; rating: number }) {
+  useLocale();
+  const low = rating <= 2;
+  return (
+    <div className="flex items-center justify-between gap-3 rounded-xl border border-border px-3.5 py-2.5">
+      <div className="min-w-0">
+        <Text variant="label" tone="muted">
+          {label}
+        </Text>
+        {href ? (
+          <Link href={href} className="block truncate font-sans text-[0.875rem] font-semibold text-primary hover:underline">
+            {name}
+          </Link>
+        ) : (
+          <Text variant="body" className="truncate font-semibold">
+            {name}
+          </Text>
+        )}
+      </div>
+      <div className="flex shrink-0 flex-col items-end gap-0.5" aria-label={translate('moderation.reviews.ratingOutOf', { rating })}>
+        <span className="flex gap-0.5" aria-hidden>
+          {[1, 2, 3, 4, 5].map((n) => (
+            <Star key={n} size={14} className={n <= rating ? (low ? 'fill-terracotta-500 text-terracotta-500' : 'fill-mustard-500 text-mustard-500') : 'text-border-strong'} />
+          ))}
+        </span>
+        <span className={`font-sans text-[0.75rem] font-bold tabular ${low ? 'text-terracotta-700 dark:text-terracotta-300' : 'text-muted-foreground'}`}>
+          {translate('moderation.reviews.ratingOutOf', { rating })}
+        </span>
+      </div>
     </div>
   );
 }

@@ -54,6 +54,10 @@ export const moderation = {
     hideComment: 'Masquer le commentaire',
     restore: 'Rétablir l’avis',
     removeReview: 'Retirer l’avis',
+    shopLabel: 'Commerce',
+    courierLabel: 'Livreur',
+    lowBadge: 'Note basse',
+    ratingOutOf: '{rating}/5',
   },
   coupons: {
     filters: {

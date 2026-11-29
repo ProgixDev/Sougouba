@@ -1,7 +1,7 @@
 import { cn } from '@/lib/cn';
 import type { ReactNode } from 'react';
 
-type Variant = 'primary' | 'cta' | 'outline' | 'ghost' | 'destructive' | 'mustard';
+type Variant = 'primary' | 'cta' | 'outline' | 'ghost' | 'destructive' | 'danger' | 'mustard';
 type Size = 'sm' | 'md' | 'lg';
 
 /**
@@ -21,6 +21,8 @@ const variants: Record<Variant, string> = {
   outline: 'bg-transparent text-foreground border-[1.5px] border-border-strong',
   ghost: 'bg-transparent text-foreground',
   destructive: 'bg-destructive text-destructive-foreground shadow-[0_3px_9px_rgba(220,38,38,.16)]',
+  /** Outlined red: a destructive action repeated on every row of a list, where a filled one would shout. */
+  danger: 'bg-transparent text-destructive border-[1.5px] border-destructive/35 hover:bg-destructive/5',
   mustard: 'bg-mustard-400 text-mustard-950',
 };
 

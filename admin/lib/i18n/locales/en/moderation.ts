@@ -56,6 +56,10 @@ export const moderation: Shape<typeof fr> = {
     hideComment: 'Hide the comment',
     restore: 'Restore the review',
     removeReview: 'Remove the review',
+    shopLabel: 'Shop',
+    courierLabel: 'Courier',
+    lowBadge: 'Low rating',
+    ratingOutOf: '{rating}/5',
   },
   coupons: {
     filters: {
