@@ -1,6 +1,6 @@
 'use client';
 import { useEffect, useState } from 'react';
-import { Card } from '@/components/ui/Card';
+import { Landmark } from 'lucide-react';
 import { Text } from '@/components/ui/Text';
 import { Button } from '@/components/ui/Button';
 import { ConfirmDialog } from '@/components/ConfirmDialog';
@@ -8,6 +8,7 @@ import { useToast } from '@/components/Toast';
 import { getSubscriptionImpact, updateSettings, type SubscriptionImpact } from '@/lib/api/settings';
 import { t, useLocale } from '@/lib/i18n';
 import type { PlatformSettings } from '@/lib/types';
+import { SettingsSection, StatusPill } from './SettingsUi';
 
 /**
  * Whether a shop must have an active Stripe payout account to sell, and a
@@ -66,42 +67,42 @@ export function PayoutRuleCard({
   const enforceable = impact?.payoutEnforceable === true;
 
   return (
-    <Card className="p-6">
-      <Text variant="subtitle" className="mb-1">
-        {t('settings.payoutRule.title')}
-      </Text>
-      <Text variant="caption" tone="muted" className="mb-4">
-        {t('settings.payoutRule.intro')}
-      </Text>
-
-      <Text variant="body" className="font-medium">
-        {required ? t('settings.payoutRule.stateOn') : t('settings.payoutRule.stateOff')}
-      </Text>
-      {impact && known && (
-        <Text variant="body" tone="muted" className="mt-1">
-          {!enforceable
-            ? t('settings.payoutRule.notEnforceable')
-            : without === 0
-              ? t('settings.payoutRule.impactNone', { shops: impact.shops })
-              : t('settings.payoutRule.impact', { count: without, without, shops: impact.shops })}
-        </Text>
-      )}
-
-      {canManage && (
-        <div className="mt-5 flex flex-wrap gap-2.5">
-          {required ? (
-            <Button variant="outline" onClick={() => setDialog('stop')} disabled={busy}>
-              {t('settings.payoutRule.stopRequiring')}
-            </Button>
-          ) : (
-            // Not offered while it could do nothing but harm: without Stripe on
-            // the server, no shop could ever open the account that brings it back.
-            <Button variant="primary" onClick={() => setDialog('require')} disabled={busy || !known || !enforceable}>
-              {t('settings.payoutRule.require')}
-            </Button>
-          )}
+    <>
+      <SettingsSection
+        icon={Landmark}
+        title={t('settings.payoutRule.title')}
+        subtitle={t('settings.payoutRule.intro')}
+        aside={<StatusPill on={required} onLabel={t('settings.selling.on')} offLabel={t('settings.selling.off')} />}
+      >
+        <div className="flex flex-wrap items-center justify-between gap-4 px-5 py-4 sm:px-6">
+          <div className="min-w-0 max-w-[60ch]">
+            <Text variant="body" className="font-semibold">
+              {required ? t('settings.payoutRule.stateOn') : t('settings.payoutRule.stateOff')}
+            </Text>
+            {impact && known && (
+              <Text variant="caption" tone="muted" className="mt-0.5">
+                {!enforceable
+                  ? t('settings.payoutRule.notEnforceable')
+                  : without === 0
+                    ? t('settings.payoutRule.impactNone', { shops: impact.shops })
+                    : t('settings.payoutRule.impact', { count: without, without, shops: impact.shops })}
+              </Text>
+            )}
+          </div>
+          {canManage &&
+            (required ? (
+              <Button variant="outline" size="sm" onClick={() => setDialog('stop')} disabled={busy}>
+                {t('settings.payoutRule.stopRequiring')}
+              </Button>
+            ) : (
+              // Not offered while it could do nothing but harm: without Stripe on
+              // the server, no shop could ever open the account that brings it back.
+              <Button variant="primary" size="sm" onClick={() => setDialog('require')} disabled={busy || !known || !enforceable}>
+                {t('settings.payoutRule.require')}
+              </Button>
+            ))}
         </div>
-      )}
+      </SettingsSection>
 
       <ConfirmDialog
         open={dialog === 'require'}
@@ -124,6 +125,6 @@ export function PayoutRuleCard({
         onConfirm={() => save(false, t('settings.payoutRule.noLongerRequired'))}
         onCancel={() => setDialog(null)}
       />
-    </Card>
+    </>
   );
 }

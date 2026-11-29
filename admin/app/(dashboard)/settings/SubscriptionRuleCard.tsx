@@ -1,8 +1,7 @@
 'use client';
 import { useEffect, useState } from 'react';
-import { Card } from '@/components/ui/Card';
+import { CreditCard } from 'lucide-react';
 import { Text } from '@/components/ui/Text';
-import { Input } from '@/components/ui/Input';
 import { Button } from '@/components/ui/Button';
 import { ConfirmDialog } from '@/components/ConfirmDialog';
 import { useToast } from '@/components/Toast';
@@ -10,6 +9,7 @@ import { getSubscriptionImpact, updateSettings, type SubscriptionImpact } from '
 import { formatDate } from '@/lib/format';
 import { t, useLocale } from '@/lib/i18n';
 import type { PlatformSettings } from '@/lib/types';
+import { NumberField, SettingRow, SettingsSection, StatusPill } from './SettingsUi';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -71,76 +71,64 @@ export function SubscriptionRuleCard({
   const lastFreeDay = formatDate(new Date(Date.now() + trial * DAY_MS).toISOString());
 
   return (
-    <Card className="p-6">
-      <Text variant="subtitle" className="mb-1">
-        {t('settings.subscriptionRule.title')}
-      </Text>
-      <Text variant="caption" tone="muted" className="mb-4">
-        {t('settings.subscriptionRule.intro')}
-      </Text>
-
-      <Text variant="body" className="font-medium">
-        {required ? t('settings.subscriptionRule.stateOn') : t('settings.subscriptionRule.stateOff')}
-      </Text>
-      {impact && (
-        <Text variant="body" tone="muted" className="mt-1">
-          {!impact.enforceable
-            ? t('settings.subscriptionRule.notEnforceable')
-            : offline === 0
-              ? t('settings.subscriptionRule.impactNone', { shops: impact.shops })
-              : t('settings.subscriptionRule.impact', { count: offline, notInOrder: offline, shops: impact.shops })}
-        </Text>
-      )}
-
-      <div className="mt-5 grid grid-cols-1 gap-4 sm:grid-cols-2">
-        <Input
-          label={t('settings.subscriptionRule.trialDays')}
-          type="number"
-          step="1"
-          min={0}
-          max={365}
-          value={trialDays}
-          onChange={(e) => setTrialDays(e.target.value)}
-          helper={t('settings.subscriptionRule.trialHelper')}
-          disabled={!canManage}
-        />
-        <Input
-          label={t('settings.subscriptionRule.graceDays')}
-          type="number"
-          step="1"
-          min={0}
-          max={60}
-          value={graceDays}
-          onChange={(e) => setGraceDays(e.target.value)}
-          helper={t('settings.subscriptionRule.graceHelper')}
-          disabled={!canManage}
-        />
-      </div>
-
-      {canManage && (
-        <div className="mt-5 flex flex-wrap gap-2.5">
-          <Button
-            variant="outline"
-            onClick={() =>
-              save({ subscriptionGraceDays: days, subscriptionTrialDays: trial }, t('settings.subscriptionRule.graceSaved'))
-            }
-            disabled={busy || delaysUnchanged}
-          >
-            {t('settings.subscriptionRule.saveGrace')}
-          </Button>
-          {required ? (
-            <Button variant="outline" onClick={() => setDialog('stop')} disabled={busy}>
-              {t('settings.subscriptionRule.stopRequiring')}
-            </Button>
-          ) : (
-            // Not offered while it could do nothing but harm: with no fee set or no
-            // Stripe, there is nothing a shop could pay to come back.
-            <Button variant="primary" onClick={() => setDialog('require')} disabled={busy || !impact?.enforceable}>
-              {t('settings.subscriptionRule.require')}
-            </Button>
-          )}
+    <>
+      <SettingsSection
+        icon={CreditCard}
+        title={t('settings.subscriptionRule.title')}
+        subtitle={t('settings.subscriptionRule.intro')}
+        aside={<StatusPill on={required} onLabel={t('settings.selling.on')} offLabel={t('settings.selling.off')} />}
+      >
+        <div className="flex flex-wrap items-center justify-between gap-4 px-5 py-4 sm:px-6">
+          <div className="min-w-0 max-w-[60ch]">
+            <Text variant="body" className="font-semibold">
+              {required ? t('settings.subscriptionRule.stateOn') : t('settings.subscriptionRule.stateOff')}
+            </Text>
+            {impact && (
+              <Text variant="caption" tone="muted" className="mt-0.5">
+                {!impact.enforceable
+                  ? t('settings.subscriptionRule.notEnforceable')
+                  : offline === 0
+                    ? t('settings.subscriptionRule.impactNone', { shops: impact.shops })
+                    : t('settings.subscriptionRule.impact', { count: offline, notInOrder: offline, shops: impact.shops })}
+              </Text>
+            )}
+          </div>
+          {canManage &&
+            (required ? (
+              <Button variant="outline" size="sm" onClick={() => setDialog('stop')} disabled={busy}>
+                {t('settings.subscriptionRule.stopRequiring')}
+              </Button>
+            ) : (
+              // Not offered while it could do nothing but harm: with no fee set or no
+              // Stripe, there is nothing a shop could pay to come back.
+              <Button variant="primary" size="sm" onClick={() => setDialog('require')} disabled={busy || !impact?.enforceable}>
+                {t('settings.subscriptionRule.require')}
+              </Button>
+            ))}
         </div>
-      )}
+
+        <SettingRow label={t('settings.subscriptionRule.trialDays')} hint={t('settings.subscriptionRule.trialHelper')} htmlFor="subscription-trial">
+          <NumberField id="subscription-trial" value={trialDays} onChange={setTrialDays} unit={t('settings.units.days')} min={0} max={365} disabled={!canManage} />
+        </SettingRow>
+        <SettingRow label={t('settings.subscriptionRule.graceDays')} hint={t('settings.subscriptionRule.graceHelper')} htmlFor="subscription-grace">
+          <NumberField id="subscription-grace" value={graceDays} onChange={setGraceDays} unit={t('settings.units.days')} min={0} max={60} disabled={!canManage} />
+        </SettingRow>
+        {canManage && (
+          // The two delays save on their own: they never switch the rule on or off.
+          <div className="flex justify-end bg-muted/30 px-5 py-3 sm:px-6">
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() =>
+                save({ subscriptionGraceDays: days, subscriptionTrialDays: trial }, t('settings.subscriptionRule.graceSaved'))
+              }
+              disabled={busy || delaysUnchanged}
+            >
+              {t('settings.subscriptionRule.saveGrace')}
+            </Button>
+          </div>
+        )}
+      </SettingsSection>
 
       <ConfirmDialog
         open={dialog === 'require'}
@@ -174,6 +162,6 @@ export function SubscriptionRuleCard({
         onConfirm={() => save({ subscriptionRequired: false }, t('settings.subscriptionRule.noLongerRequired'))}
         onCancel={() => setDialog(null)}
       />
-    </Card>
+    </>
   );
 }
