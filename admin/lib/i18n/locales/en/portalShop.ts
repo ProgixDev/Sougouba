@@ -93,7 +93,9 @@ export const portalShop: Shape<typeof fr> = {
       offline: 'Your shop is offline until the subscription is paid. It comes back online as soon as it is.',
       offlineOn: 'Unless the payment is made, your shop will be taken offline on {date}.',
       required: 'The subscription is required for your shop to be online.',
+      freeUntil: 'Free until {date}. Subscribe by then to keep your shop online.',
     },
+    firstCharge: 'If you subscribe today, your card is not charged until {date}.',
   },
   payouts: {
     title: 'Payouts',

@@ -73,6 +73,9 @@ export const merchants = {
       body: 'Ce commerce est approuvé, mais son abonnement mensuel n’est pas en règle. Les clients ne le voient plus et il ne reçoit plus de commandes. Il revient en ligne de lui-même dès que l’abonnement est payé.',
       graceTitle: 'Paiement de l’abonnement en retard',
       graceBody: 'Ce commerce vend encore. Sans règlement, il sera mis hors ligne le {date}.',
+      /** `date` is the free period's last day. */
+      freeTitle: 'Période gratuite en cours',
+      freeBody: 'Ce commerce vend sans abonnement jusqu’au {date} inclus. Il est prévenu 7 jours puis 2 jours avant, et sera mis hors ligne le lendemain s’il ne s’est pas abonné.',
     },
     registration: {
       title: "Dossier d'inscription",
@@ -120,6 +123,8 @@ export const merchants = {
       withPrice: '{state} — {price}/mois',
       ended: 'Terminé',
       none: 'Non souscrit',
+      endedFree: 'Terminé, période gratuite jusqu’au {date}',
+      noneFree: 'Non souscrit, période gratuite jusqu’au {date}',
     },
     statements: {
       title: 'Relevés mensuels',

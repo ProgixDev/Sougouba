@@ -18,7 +18,7 @@ export const settings: Shape<typeof fr> = {
   subscriptionRule: {
     title: 'Subscription required to sell',
     intro:
-      'When the subscription is required, an approved shop is shown to customers and receives orders only while its subscription is in order. Orders already placed are carried through. The shop comes back online by itself as soon as the subscription is paid.',
+      'When the subscription is required, an approved shop is shown to customers and receives orders only while its subscription is in order, or during its free period. Orders already placed are carried through. The shop comes back online by itself as soon as the subscription is paid.',
     stateOff: 'The subscription is not required: every approved shop can sell.',
     stateOn: 'The subscription is required.',
     impact: {
@@ -28,16 +28,23 @@ export const settings: Shape<typeof fr> = {
     impactNone: 'All {shops} approved shops have a subscription in order.',
     notEnforceable:
       'The subscription cannot be required for now: no monthly amount is set, or Stripe is not configured on this server.',
+    trialDays: 'Free period (days)',
+    trialHelper:
+      'A shop sells without a subscription for this many days after it is approved. Applies to shops approved from now on: a date a shop was already told does not change. 0 = no free period.',
     graceDays: 'Time allowed after a failed payment (days)',
     graceHelper: 'The shop keeps selling during this time, while Stripe retries the card. 0 = offline at the first failure.',
-    saveGrace: 'Save the time allowed',
-    graceSaved: 'Time allowed saved.',
+    saveGrace: 'Save the delays',
+    graceSaved: 'Delays saved.',
     require: 'Require the subscription',
     stopRequiring: 'Stop requiring the subscription',
     requireTitle: 'Require the subscription?',
     requireBody: {
       one: '{count} shop will be taken offline right away, and its merchant will be told. It comes back online as soon as the subscription is paid.',
       other: '{count} shops will be taken offline right away, and their merchants will be told. They come back online as soon as the subscription is paid.',
+    },
+    requireBodyFree: {
+      one: '{count} shop has no subscription in order. It stays online for free for {days} days, until {date} included. Its merchant is told right away, then 7 days and 2 days before the end. Without a subscription by then, it will be taken offline.',
+      other: '{count} shops have no subscription in order. They stay online for free for {days} days, until {date} included. Their merchants are told right away, then 7 days and 2 days before the end. Without a subscription by then, they will be taken offline.',
     },
     requireBodyNone: 'No shop will be taken offline: all of them have a subscription in order.',
     stopTitle: 'Stop requiring the subscription?',

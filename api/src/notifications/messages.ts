@@ -42,6 +42,16 @@ export function day(iso: string, locale: Locale): string {
   }).format(new Date(iso));
 }
 
+/**
+ * The last day of a period that ends at `iso`. A shop's free period ends at
+ * midnight, so the instant it ends belongs to the day *after* its last free
+ * day: "free until the 30th" for a shop taken offline as the 30th begins would
+ * cost it the day it thought it had.
+ */
+export function lastDay(iso: string, locale: Locale): string {
+  return day(new Date(new Date(iso).getTime() - 1).toISOString(), locale);
+}
+
 type Copy<P> = (params: P, locale: Locale) => PushContent;
 
 const pick = (locale: Locale, fr: PushContent, en: PushContent) =>
@@ -295,26 +305,58 @@ export const merchantCopy = {
       },
     )) as Copy<{ offlineAt: string | null }>,
 
-  shopTakenOffline: (({ cause }, l) =>
+  shopTakenOffline: (({ cause, afterFreePeriod }, l) =>
     pick(
       l,
       {
         title: 'Votre boutique est hors ligne',
-        body: {
-          never_subscribed: 'Souscrivez l’abonnement Sougouba depuis votre profil pour la mettre en ligne.',
-          past_due: 'Le paiement de l’abonnement est en retard. Réglez-le depuis votre profil pour la remettre en ligne.',
-          canceled: 'Votre abonnement a pris fin. Réabonnez-vous depuis votre profil pour la remettre en ligne.',
-        }[cause],
+        body: afterFreePeriod && cause !== 'past_due'
+          ? 'Votre période gratuite est terminée. Souscrivez l’abonnement depuis l’application pour la remettre en ligne.'
+          : {
+              never_subscribed: 'Souscrivez l’abonnement Sougouba depuis votre profil pour la mettre en ligne.',
+              past_due: 'Le paiement de l’abonnement est en retard. Réglez-le depuis votre profil pour la remettre en ligne.',
+              canceled: 'Votre abonnement a pris fin. Réabonnez-vous depuis votre profil pour la remettre en ligne.',
+            }[cause],
       },
       {
         title: 'Your shop is offline',
-        body: {
-          never_subscribed: 'Subscribe to Sougouba from your profile to put it online.',
-          past_due: 'The subscription payment is late. Pay it from your profile to put the shop back online.',
-          canceled: 'Your subscription has ended. Subscribe again from your profile to put the shop back online.',
-        }[cause],
+        body: afterFreePeriod && cause !== 'past_due'
+          ? 'Your free period is over. Subscribe from the app to put your shop back online.'
+          : {
+              never_subscribed: 'Subscribe to Sougouba from your profile to put it online.',
+              past_due: 'The subscription payment is late. Pay it from your profile to put the shop back online.',
+              canceled: 'Your subscription has ended. Subscribe again from your profile to put the shop back online.',
+            }[cause],
       },
-    )) as Copy<{ cause: 'never_subscribed' | 'past_due' | 'canceled' }>,
+    )) as Copy<{ cause: 'never_subscribed' | 'past_due' | 'canceled'; afterFreePeriod?: boolean }>,
+
+  /** The subscription has just become required, and this shop was given a free period from today. */
+  subscriptionNowRequired: (({ freeUntil }, l) =>
+    pick(
+      l,
+      {
+        title: 'L’abonnement Sougouba devient obligatoire',
+        body: `Votre boutique reste en ligne gratuitement jusqu’au ${lastDay(freeUntil, l)}. Abonnez-vous d’ici là pour continuer à vendre.`,
+      },
+      {
+        title: 'The Sougouba subscription is now required',
+        body: `Your shop stays online for free until ${lastDay(freeUntil, l)}. Subscribe by then to keep selling.`,
+      },
+    )) as Copy<{ freeUntil: string }>,
+
+  /** The shop is selling on its free period, which ends on `freeUntil`. */
+  freePeriodEnding: (({ freeUntil }, l) =>
+    pick(
+      l,
+      {
+        title: `Votre période gratuite se termine le ${lastDay(freeUntil, l)}`,
+        body: 'Souscrivez l’abonnement d’ici là pour que votre boutique reste en ligne.',
+      },
+      {
+        title: `Your free period ends on ${lastDay(freeUntil, l)}`,
+        body: 'Subscribe by then to keep your shop online.',
+      },
+    )) as Copy<{ freeUntil: string }>,
 
   shopBackOnline: ((_params, l) =>
     pick(
@@ -332,22 +374,26 @@ export const merchantCopy = {
 
 /** Merchant or courier: the back office approved their application. */
 export const applicationCopy = {
-  vendorApproved: (({ name, awaitingSubscription }, l) =>
+  vendorApproved: (({ name, awaitingSubscription, freeUntil }, l) =>
     pick(
       l,
       {
         title: 'Votre boutique est approuvée',
         body: awaitingSubscription
           ? `Souscrivez l’abonnement depuis votre profil pour mettre ${name} en ligne.`
-          : `${name} est en ligne : vous pouvez recevoir des commandes.`,
+          : freeUntil
+            ? `${name} est en ligne, gratuitement jusqu’au ${lastDay(freeUntil, l)}. Abonnez-vous d’ici là pour le rester.`
+            : `${name} est en ligne : vous pouvez recevoir des commandes.`,
       },
       {
         title: 'Your shop is approved',
         body: awaitingSubscription
           ? `Subscribe from your profile to put ${name} online.`
-          : `${name} is live — you can start taking orders.`,
+          : freeUntil
+            ? `${name} is live, free until ${lastDay(freeUntil, l)}. Subscribe by then to stay online.`
+            : `${name} is live — you can start taking orders.`,
       },
-    )) as Copy<{ name: string; awaitingSubscription: boolean }>,
+    )) as Copy<{ name: string; awaitingSubscription: boolean; freeUntil?: string | null }>,
 
   courierApproved: ((_, l) =>
     pick(
@@ -472,3 +518,52 @@ export const chatCopy = {
     );
   }) as Copy<{ name: string; text: string }>,
 };
+
+// ── email ───────────────────────────────────────────────────────────────────
+
+/**
+ * The free period's reminder, as an email. In both languages, French first:
+ * unlike a push, an email is not sent to a device whose language is known.
+ *
+ * `chargedOn` is the day the card would be charged if the merchant subscribed
+ * today — never before the free period ends, which is the sentence that makes
+ * subscribing early cost nothing.
+ */
+export function freePeriodEndingMail(input: {
+  shop: string;
+  freeUntil: string;
+  priceCad: number;
+  chargedOn: string | null;
+}): { subject: string; text: string } {
+  const { shop, freeUntil, priceCad, chargedOn } = input;
+  const part = (l: Locale): string[] =>
+    l === 'fr'
+      ? [
+          'Bonjour,',
+          '',
+          `La période gratuite de ${shop} sur Sougouba se termine le ${lastDay(freeUntil, l)}.`,
+          '',
+          `Pour que votre boutique reste en ligne après cette date, souscrivez l’abonnement mensuel de ${money(priceCad, l)} depuis l’application : onglet Boutique, puis « Souscrire l’abonnement ».` +
+            (chargedOn ? ` Votre carte ne sera pas débitée avant le ${day(chargedOn, l)}.` : ''),
+          '',
+          'Sans abonnement d’ici là, votre boutique sera mise hors ligne le lendemain : les clients ne la verront plus et vous ne recevrez plus de nouvelles commandes. Les commandes déjà reçues se poursuivent, et la boutique revient en ligne dès que l’abonnement est souscrit.',
+          '',
+          'L’équipe Sougouba',
+        ]
+      : [
+          'Hello,',
+          '',
+          `${shop}'s free period on Sougouba ends on ${lastDay(freeUntil, l)}.`,
+          '',
+          `To keep your shop online after that date, start the ${money(priceCad, l)} monthly subscription from the app: Shop tab, then "Subscribe".` +
+            (chargedOn ? ` Your card will not be charged before ${day(chargedOn, l)}.` : ''),
+          '',
+          'Without a subscription by then, your shop will be taken offline the next day: customers will no longer see it and you will receive no new orders. Orders already received are carried through, and the shop comes back online as soon as you subscribe.',
+          '',
+          'The Sougouba team',
+        ];
+  return {
+    subject: `Votre période gratuite Sougouba se termine le ${lastDay(freeUntil, 'fr')}`,
+    text: [...part('fr'), '', '———', '', ...part('en')].join('\n'),
+  };
+}

@@ -1,16 +1,33 @@
 import type { ConfigService } from '@nestjs/config';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import type { Env } from '../config/env.js';
 import type { Db } from '../db/client.js';
 import type { SettingsService } from '../loyalty/settings.service.js';
+import type { MailService } from '../mail/mail.service.js';
 import type { NotifyService } from '../notifications/notify.service.js';
 import { SubscriptionEnforcementService } from './subscription-enforcement.service.js';
 
 type ShopStatus = 'pending' | 'approved' | 'suspended' | 'rejected' | 'subscription_hold';
-type Subscription = { status: 'inactive' | 'active' | 'past_due' | 'canceled'; past_due_since?: string | null };
+type Subscription = {
+  status: 'inactive' | 'active' | 'past_due' | 'canceled';
+  past_due_since?: string | null;
+  free_until?: string | null;
+  free_reminders?: number;
+};
 
 const daysAgo = (days: number) => new Date(Date.now() - days * 86_400_000).toISOString();
+const inDays = (days: number) => new Date(Date.now() + days * 86_400_000).toISOString();
+
+/** 10:00 in Montréal on a winter day: inside the hours a reminder is sent. */
+const MORNING = new Date('2026-12-10T15:00:00.000Z');
+/** 01:00 in Montréal the same day. */
+const NIGHT = new Date('2026-12-10T06:00:00.000Z');
+const at = (now: Date) => vi.useFakeTimers({ toFake: ['Date'], now });
+
+afterEach(() => {
+  vi.useRealTimers();
+});
 
 /**
  * A database holding shops and their subscriptions, the two settings, and a
@@ -22,22 +39,37 @@ function harness(setup: {
   subscriptions?: Record<string, Subscription>;
   required?: boolean;
   graceDays?: number;
+  trialDays?: number;
   fee?: number;
   stripe?: boolean;
 }) {
   const shops = new Map(Object.entries(setup.shops));
   const subscriptions = new Map(Object.entries(setup.subscriptions ?? {}));
 
-  /** One PostgREST query: filters pile up, and it answers as a list or as one row. */
+  /**
+   * One PostgREST query: filters pile up, and it answers as a list or as one
+   * row. An `update` is applied to whatever the filters left when the query is
+   * closed by `select`, and answers with the rows it changed.
+   */
   function query(table: string) {
     let rows: Record<string, unknown>[] =
       table === 'vendors'
-        ? [...shops].map(([id, status]) => ({ id, status }))
+        ? [...shops].map(([id, status]) => ({ id, status, name: `Shop ${id}`, ownerId: `owner-${id}` }))
         : [...subscriptions].map(([vendor_id, row]) => ({ vendor_id, ...row }));
+    let patch: Partial<Subscription> | null = null;
     const q = {
-      select: () => q,
+      select: () => {
+        if (!patch) return q;
+        for (const row of rows) {
+          const id = row.vendor_id as string;
+          subscriptions.set(id, { ...(subscriptions.get(id) as Subscription), ...patch });
+        }
+        return Promise.resolve({ data: rows, error: null });
+      },
+      update: (values: Partial<Subscription>) => ((patch = values), q),
       order: () => q,
       eq: (column: string, value: unknown) => ((rows = rows.filter((r) => r[column] === value)), q),
+      lt: (column: string, value: number) => ((rows = rows.filter((r) => Number(r[column] ?? 0) < value)), q),
       in: (column: string, values: unknown[]) => ((rows = rows.filter((r) => values.includes(r[column]))), q),
       range: (from: number, to: number) => Promise.resolve({ data: rows.slice(from, to + 1), error: null }),
       maybeSingle: () => Promise.resolve({ data: rows[0] ?? null, error: null }),
@@ -56,19 +88,28 @@ function harness(setup: {
     all: async () => ({
       subscriptionRequired: setup.required ?? true,
       subscriptionGraceDays: setup.graceDays ?? 7,
+      subscriptionTrialDays: setup.trialDays ?? 30,
       monthlySubscriptionCad: setup.fee ?? 70,
     }),
   } as unknown as SettingsService;
-  const notify = { shopTakenOffline: vi.fn(async () => undefined), shopBackOnline: vi.fn(async () => undefined) };
+  const notify = {
+    shopTakenOffline: vi.fn(async () => undefined),
+    shopBackOnline: vi.fn(async () => undefined),
+    freePeriodEnding: vi.fn(async () => undefined),
+    subscriptionNowRequired: vi.fn(async () => undefined),
+  };
   const config = { get: () => ((setup.stripe ?? true) ? 'sk_test_x' : undefined) } as unknown as ConfigService<Env, true>;
+  const mail = { send: vi.fn(async (_mail: { to: string; subject: string; text: string }) => undefined) };
+  const auth = { admin: { getUserById: async (id: string) => ({ data: { user: { email: `${id}@example.test` } } }) } };
 
   const service = new SubscriptionEnforcementService(
-    { from: query, rpc } as unknown as Db,
+    { from: query, rpc, auth } as unknown as Db,
     settings,
     notify as unknown as NotifyService,
-    config
+    config,
+    mail as unknown as MailService
   );
-  return { service, shops, rpc, notify, status: (id: string) => shops.get(id) };
+  return { service, shops, subscriptions, rpc, notify, mail, status: (id: string) => shops.get(id) };
 }
 
 describe('one shop, settled', () => {
@@ -79,7 +120,7 @@ describe('one shop, settled', () => {
     expect(result.outcome).toBe('held');
     expect(h.status('a')).toBe('subscription_hold');
     expect(h.rpc).toHaveBeenCalledWith('vendor_subscription_hold', { p_vendor_id: 'a', p_hold: true, p_cause: 'never_subscribed' });
-    expect(h.notify.shopTakenOffline).toHaveBeenCalledWith('a', 'never_subscribed');
+    expect(h.notify.shopTakenOffline).toHaveBeenCalledWith('a', 'never_subscribed', false);
   });
 
   it('comes back the moment its subscription is in order', async () => {
@@ -112,7 +153,7 @@ describe('one shop, settled', () => {
 
     const after = harness({ shops: { a: 'approved' }, subscriptions: { a: { status: 'past_due', past_due_since: daysAgo(8) } } });
     expect((await after.service.apply('a')).outcome).toBe('held');
-    expect(after.notify.shopTakenOffline).toHaveBeenCalledWith('a', 'past_due');
+    expect(after.notify.shopTakenOffline).toHaveBeenCalledWith('a', 'past_due', false);
   });
 
   it('never touches a shop an administrator has pending, rejected or suspended', async () => {
@@ -236,13 +277,159 @@ describe('what requiring the subscription would do', () => {
         late: { status: 'past_due', past_due_since: daysAgo(1) },
       },
     });
-    await expect(h.service.impact()).resolves.toEqual({ shops: 4, notInOrder: 2, enforceable: true, graceDays: 7 });
+    await expect(h.service.impact()).resolves.toEqual({ shops: 4, notInOrder: 2, enforceable: true, graceDays: 7, trialDays: 30 });
     // Asking moved nobody.
     expect(h.rpc).not.toHaveBeenCalled();
+  });
+
+  it('counts a shop on its free period too: it has paid for nothing', async () => {
+    const h = harness({
+      shops: { paid: 'approved', free: 'approved' },
+      subscriptions: { paid: { status: 'active' }, free: { status: 'inactive', free_until: inDays(20) } },
+      trialDays: 14,
+    });
+    await expect(h.service.impact()).resolves.toMatchObject({ shops: 2, notInOrder: 1, trialDays: 14 });
   });
 
   it('says when requiring it would do nothing at all', async () => {
     const h = harness({ required: false, shops: { a: 'approved' }, fee: 0 });
     expect((await h.service.impact()).enforceable).toBe(false);
+  });
+});
+
+describe('a shop on its free period', () => {
+  it('sells without a subscription until the period ends', async () => {
+    const h = harness({ shops: { a: 'approved' }, subscriptions: { a: { status: 'inactive', free_until: inDays(12) } } });
+    const result = await h.service.apply('a');
+
+    expect(result.outcome).toBe('unchanged');
+    expect(result.standing).toMatchObject({ inOrder: true, free: true, cause: 'never_subscribed' });
+    expect(h.status('a')).toBe('approved');
+    expect(h.rpc).not.toHaveBeenCalled();
+  });
+
+  it('goes offline when the period is over and nothing was subscribed — and is told it was the free period', async () => {
+    const h = harness({ shops: { a: 'approved' }, subscriptions: { a: { status: 'inactive', free_until: daysAgo(1) } } });
+    await expect(h.service.sweep()).resolves.toEqual({ held: 1, released: 0 });
+
+    expect(h.status('a')).toBe('subscription_hold');
+    expect(h.notify.shopTakenOffline).toHaveBeenCalledWith('a', 'never_subscribed', true);
+  });
+
+  it('comes back when it is given a new one — the rule switched off and on again', async () => {
+    const h = harness({ shops: { a: 'subscription_hold' }, subscriptions: { a: { status: 'inactive', free_until: inDays(30) } } });
+    await expect(h.service.sweep()).resolves.toEqual({ held: 0, released: 1 });
+    expect(h.status('a')).toBe('approved');
+  });
+});
+
+describe('the reminders before a free period ends', () => {
+  const ending = (days: number, sent = 0) =>
+    harness({
+      shops: { a: 'approved' },
+      subscriptions: { a: { status: 'inactive', free_until: inDays(days), free_reminders: sent } },
+    });
+
+  it('says nothing while more than a week is left', async () => {
+    at(MORNING);
+    const h = ending(20);
+    await h.service.sweep();
+    expect(h.notify.freePeriodEnding).not.toHaveBeenCalled();
+    expect(h.mail.send).not.toHaveBeenCalled();
+  });
+
+  it('reminds once a week ahead, by push and by email — and not again on the next pass', async () => {
+    at(MORNING);
+    const h = ending(6);
+    await h.service.sweep();
+    await h.service.sweep();
+
+    expect(h.notify.freePeriodEnding).toHaveBeenCalledTimes(1);
+    expect(h.notify.freePeriodEnding).toHaveBeenCalledWith('a', h.subscriptions.get('a')?.free_until);
+    expect(h.subscriptions.get('a')?.free_reminders).toBe(1);
+
+    expect(h.mail.send).toHaveBeenCalledTimes(1);
+    const mail = h.mail.send.mock.calls[0][0];
+    expect(mail.to).toBe('owner-a@example.test');
+    // Both languages, and the promise that subscribing now charges nothing before the period ends.
+    expect(mail.text).toContain('La période gratuite de Shop a');
+    expect(mail.text).toContain("Shop a's free period");
+    expect(mail.text).toContain('Votre carte ne sera pas débitée avant le');
+  });
+
+  it('reminds a second time two days ahead', async () => {
+    at(MORNING);
+    const h = ending(1.5, 1);
+    await h.service.sweep();
+    expect(h.notify.freePeriodEnding).toHaveBeenCalledTimes(1);
+    expect(h.subscriptions.get('a')?.free_reminders).toBe(2);
+
+    await h.service.sweep();
+    expect(h.notify.freePeriodEnding).toHaveBeenCalledTimes(1);
+  });
+
+  it('sends one reminder, not two, to a shop that reaches the last two days having had none', async () => {
+    at(MORNING);
+    const h = ending(1);
+    await h.service.sweep();
+    expect(h.notify.freePeriodEnding).toHaveBeenCalledTimes(1);
+    expect(h.subscriptions.get('a')?.free_reminders).toBe(2);
+  });
+
+  it('waits for the morning rather than waking the merchant', async () => {
+    at(NIGHT);
+    const h = ending(6);
+    await h.service.sweep();
+    expect(h.notify.freePeriodEnding).not.toHaveBeenCalled();
+    expect(h.subscriptions.get('a')?.free_reminders).toBe(0);
+
+    vi.setSystemTime(MORNING);
+    await h.service.sweep();
+    expect(h.notify.freePeriodEnding).toHaveBeenCalledTimes(1);
+  });
+
+  it('leaves alone a shop that has subscribed, and one whose subscription is not required', async () => {
+    at(MORNING);
+    const subscribed = harness({
+      shops: { a: 'approved' },
+      subscriptions: { a: { status: 'active', free_until: inDays(3) } },
+    });
+    await subscribed.service.sweep();
+    expect(subscribed.notify.freePeriodEnding).not.toHaveBeenCalled();
+
+    const optional = harness({
+      required: false,
+      shops: { a: 'approved' },
+      subscriptions: { a: { status: 'inactive', free_until: inDays(3) } },
+    });
+    await optional.service.sweep();
+    expect(optional.notify.freePeriodEnding).not.toHaveBeenCalled();
+  });
+});
+
+describe('the day the subscription becomes required', () => {
+  it('tells every shop on a free period until when — and nobody else', async () => {
+    const h = harness({
+      shops: { free: 'approved', paid: 'approved', none: 'approved', waiting: 'pending' },
+      subscriptions: {
+        free: { status: 'inactive', free_until: inDays(30) },
+        paid: { status: 'active', free_until: inDays(30) },
+        // No free period: this shop is told it is offline, by the pass, not that it has time.
+        none: { status: 'inactive' },
+      },
+    });
+    await expect(h.service.announce()).resolves.toBe(1);
+    expect(h.notify.subscriptionNowRequired).toHaveBeenCalledTimes(1);
+    expect(h.notify.subscriptionNowRequired).toHaveBeenCalledWith('free', h.subscriptions.get('free')?.free_until);
+  });
+
+  it('says nothing while the subscription is not required', async () => {
+    const h = harness({
+      required: false,
+      shops: { free: 'approved' },
+      subscriptions: { free: { status: 'inactive', free_until: inDays(30) } },
+    });
+    await expect(h.service.announce()).resolves.toBe(0);
+    expect(h.notify.subscriptionNowRequired).not.toHaveBeenCalled();
   });
 });

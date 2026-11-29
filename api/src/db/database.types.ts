@@ -1034,6 +1034,8 @@ export type Database = {
           cancel_at: string | null
           created_at: string
           current_period_end: string | null
+          free_reminders: number
+          free_until: string | null
           past_due_since: string | null
           price_cad: number | null
           status: Database["public"]["Enums"]["subscription_status"]
@@ -1047,6 +1049,8 @@ export type Database = {
           cancel_at?: string | null
           created_at?: string
           current_period_end?: string | null
+          free_reminders?: number
+          free_until?: string | null
           past_due_since?: string | null
           price_cad?: number | null
           status?: Database["public"]["Enums"]["subscription_status"]
@@ -1060,6 +1064,8 @@ export type Database = {
           cancel_at?: string | null
           created_at?: string
           current_period_end?: string | null
+          free_reminders?: number
+          free_until?: string | null
           past_due_since?: string | null
           price_cad?: number | null
           status?: Database["public"]["Enums"]["subscription_status"]
@@ -1659,6 +1665,7 @@ export type Database = {
           shop_confirm_remind_min: number
           subscription_grace_days: number
           subscription_required: boolean
+          subscription_trial_days: number
           updated_at: string
         }
         Insert: {
@@ -1684,6 +1691,7 @@ export type Database = {
           shop_confirm_remind_min?: number
           subscription_grace_days?: number
           subscription_required?: boolean
+          subscription_trial_days?: number
           updated_at?: string
         }
         Update: {
@@ -1709,6 +1717,7 @@ export type Database = {
           shop_confirm_remind_min?: number
           subscription_grace_days?: number
           subscription_required?: boolean
+          subscription_trial_days?: number
           updated_at?: string
         }
         Relationships: []
@@ -3111,6 +3120,7 @@ export type Database = {
           shop_confirm_remind_min: number
           subscription_grace_days: number
           subscription_required: boolean
+          subscription_trial_days: number
           updated_at: string
         }
         SetofOptions: {

@@ -9,6 +9,7 @@ import {
   CounterHeader,
   PayoutSummary,
   PendingApproval,
+  SubscriptionPaywall,
   SlabMetric,
   StatColumns,
   onSlab,
@@ -31,7 +32,7 @@ const RANGES = [7, 30] as const;
 export default function BusinessAnalyticsScreen() {
   const t = useT();
   const tabBarInset = useTabBarInset();
-  const { vendor, loading: vendorLoading, gate, reload: reloadVendor } = useOwnerVendor();
+  const { vendor, loading: vendorLoading, gate, onHold, reload: reloadVendor } = useOwnerVendor();
   const plan = usePlatformPlan();
   const { width } = useWindowDimensions();
   const colors = useThemeColors();
@@ -98,6 +99,11 @@ export default function BusinessAnalyticsScreen() {
   // and for the merchant it is a different sentence — see `PendingApproval`.
   if (gate) {
     return <PendingApproval state={gate} onRefresh={reloadVendor} />;
+  }
+
+  // Offline for its subscription: see `SubscriptionPaywall`.
+  if (onHold) {
+    return <SubscriptionPaywall onChanged={reloadVendor} />;
   }
 
   return (

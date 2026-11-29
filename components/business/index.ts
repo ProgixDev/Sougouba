@@ -21,4 +21,5 @@ export type { ShopSignupFormProps, ShopSignupValues } from './ShopSignupForm';
 export { ProductForm } from './ProductForm';
 export { StatColumns } from './StatColumns';
 export { SubscriptionHoldBanner } from './SubscriptionHoldBanner';
+export { SubscriptionPaywall } from './SubscriptionPaywall';
 export type { StatColumn } from './StatColumns';

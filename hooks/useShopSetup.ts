@@ -2,9 +2,10 @@ import { useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import { productsApi, vendorsApi } from '@/data/api';
+import type { MerchantSubscription } from '@/data/api/vendors';
 import type { Vendor } from '@/data/types';
 
-export type ShopSetupStepKey = 'products' | 'cover' | 'payouts';
+export type ShopSetupStepKey = 'products' | 'cover' | 'payouts' | 'subscription';
 
 export interface ShopSetupStep {
   key: ShopSetupStepKey;
@@ -36,8 +37,18 @@ export interface ShopSetup {
  * `active` is false until the shop is approved: the first two can be done
  * while waiting, but the API refuses to open a payout account for a file an
  * administrator may still reject.
+ *
+ * A fourth step while the monthly subscription is required to sell: a shop
+ * starts on a free period, and this is where it is told until when and can
+ * subscribe before it ends. `subscription` is the caller's reading of it
+ * (`useMerchantSubscription`) — the row opens Stripe through that same hook,
+ * so the two must be one. Left out while it is unread, or not required.
  */
-export function useShopSetup(vendor: Vendor | null, active: boolean): ShopSetup {
+export function useShopSetup(
+  vendor: Vendor | null,
+  active: boolean,
+  subscription: MerchantSubscription | null = null
+): ShopSetup {
   const vendorId = active ? vendor?.id : undefined;
   const [hasProducts, setHasProducts] = useState<boolean | null>(null);
   // `unknown`: Stripe could not be asked. The step is left out rather than
@@ -95,15 +106,19 @@ export function useShopSetup(vendor: Vendor | null, active: boolean): ShopSetup 
   );
 
   const cover = vendor?.coverUrl;
+  // Paying, or owing a payment: either way the shop has subscribed, and what is left is not this card's to say.
+  const subscribed = subscription?.status === 'active' || subscription?.status === 'past_due';
+  const mustSubscribe = Boolean(subscription?.required && subscription.available);
   const steps = useMemo(() => {
     if (!vendorId || hasProducts === null || payouts === null) return null;
     const list: ShopSetupStep[] = [
       { key: 'products', done: hasProducts },
       { key: 'cover', done: Boolean(cover) },
       ...(payouts === 'unknown' ? [] : [{ key: 'payouts' as const, done: payouts }]),
+      ...(mustSubscribe ? [{ key: 'subscription' as const, done: subscribed }] : []),
     ];
     return list.every((step) => step.done) ? null : list;
-  }, [vendorId, hasProducts, payouts, cover]);
+  }, [vendorId, hasProducts, payouts, cover, mustSubscribe, subscribed]);
 
   return { steps, reload };
 }

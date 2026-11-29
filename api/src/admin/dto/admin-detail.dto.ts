@@ -229,6 +229,8 @@ export interface AdminVendorDetail {
     required: boolean;
     /** A failed renewal still within its grace: when the shop goes offline unless it is settled. */
     offlineAt: string | null;
+    /** True when what keeps the shop selling is its free period; `offlineAt` is then that period's end. */
+    free: boolean;
   };
 
   /**

@@ -9,6 +9,7 @@ import {
   CounterHeader,
   LOW_STOCK_THRESHOLD,
   PendingApproval,
+  SubscriptionPaywall,
   catalogFilterCount,
   catalogFilterQuery,
   emptyCatalogFilters,
@@ -42,7 +43,7 @@ export default function BusinessCatalogScreen() {
   const t = useT();
   const L = useLocalized();
   const tabBarInset = useTabBarInset();
-  const { vendor, loading: vendorLoading, gate, reload } = useOwnerVendor();
+  const { vendor, loading: vendorLoading, gate, onHold, reload } = useOwnerVendor();
 
   const [categories, setCategories] = useState<Category[]>([]);
   const [query, setQuery] = useState('');
@@ -147,6 +148,11 @@ export default function BusinessCatalogScreen() {
   // and for the merchant it is a different sentence — see `PendingApproval`.
   if (gate) {
     return <PendingApproval state={gate} onRefresh={reload} />;
+  }
+
+  // Offline for its subscription: see `SubscriptionPaywall`.
+  if (onHold) {
+    return <SubscriptionPaywall onChanged={reload} />;
   }
 
   return (

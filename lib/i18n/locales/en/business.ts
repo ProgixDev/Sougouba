@@ -238,6 +238,8 @@ export const business: Widen<typeof reference> = {
     offline: 'Your shop is offline until the subscription is paid. It comes back online as soon as it is.',
     offlineOn: 'Unless the payment is made, your shop will be taken offline on %{date}.',
     required: 'The subscription is required for your shop to be online.',
+    freeUntil: 'Free until %{date}. Subscribe by then to keep your shop online.',
+    firstCharge: 'If you subscribe today, your card is not charged until %{date}.',
     subscribe: 'Start the subscription',
     manage: 'Manage the subscription',
     updateCard: 'Update the card',
@@ -246,6 +248,21 @@ export const business: Widen<typeof reference> = {
     title: 'Your shop is offline',
     body: 'Customers cannot see it and you receive no new orders until the subscription is paid. Orders you already received carry on.',
     cta: 'Pay the subscription',
+  },
+  paywall: {
+    title: 'Subscribe to keep selling',
+    freeOver: 'Your free period is over.',
+    ended: 'Your subscription has ended.',
+    pastDue: 'Your subscription payment was declined.',
+    never: 'The monthly subscription is required to sell on Sougouba.',
+    offline: 'Your shop is offline: customers no longer see it and you receive no new orders.',
+    backOnline: 'Your shop comes back online as soon as you pay.',
+    unavailable: 'Payment is unavailable right now. Pull down to try again.',
+    stillOpen: 'Still available',
+    orders: 'Orders in progress',
+    ordersHint: 'Orders you already received carry on.',
+    money: 'Payouts and statements',
+    moneyHint: 'What you sold is still paid to you.',
   },
   gate: {
     changesTitle: 'Your application needs a correction',
@@ -297,6 +314,11 @@ export const business: Widen<typeof reference> = {
     payouts: {
       title: 'Set up your payouts',
       hint: 'Without a linked bank account, your sales cannot be paid to you.',
+    },
+    subscription: {
+      title: 'Start the subscription',
+      hint: 'Required for your shop to stay online.',
+      hintFree: 'Free until %{date}. Your card is only charged after that.',
     },
   },
   dispute: {

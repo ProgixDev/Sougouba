@@ -233,9 +233,28 @@ export class NotifyService {
   }
 
   /** The shop left the catalogue because its subscription is not in order. */
-  async shopTakenOffline(vendorId: string, cause: 'never_subscribed' | 'past_due' | 'canceled'): Promise<void> {
+  async shopTakenOffline(
+    vendorId: string,
+    cause: 'never_subscribed' | 'past_due' | 'canceled',
+    // The shop had a free period and it ran out: it is told that, not asked to "subscribe" as if it were new.
+    afterFreePeriod = false,
+  ): Promise<void> {
     await this.guard('shopTakenOffline', async () => {
-      await this.toShopOwner(vendorId, (l) => merchantCopy.shopTakenOffline({ cause }, l));
+      await this.toShopOwner(vendorId, (l) => merchantCopy.shopTakenOffline({ cause, afterFreePeriod }, l));
+    });
+  }
+
+  /** The subscription has just become required: the shop is told it sells for free until `freeUntil`. */
+  async subscriptionNowRequired(vendorId: string, freeUntil: string): Promise<void> {
+    await this.guard('subscriptionNowRequired', async () => {
+      await this.toShopOwner(vendorId, (l) => merchantCopy.subscriptionNowRequired({ freeUntil }, l));
+    });
+  }
+
+  /** The shop's free period is about to end: subscribe to stay online. Sent twice, see `SubscriptionEnforcementService`. */
+  async freePeriodEnding(vendorId: string, freeUntil: string): Promise<void> {
+    await this.guard('freePeriodEnding', async () => {
+      await this.toShopOwner(vendorId, (l) => merchantCopy.freePeriodEnding({ freeUntil }, l));
     });
   }
 
@@ -331,8 +350,9 @@ export class NotifyService {
     kind: 'vendor' | 'courier',
     id: string,
     // A shop approved while the subscription is required is not live yet: it
-    // is told what puts it online rather than that it is.
-    opts: { awaitingSubscription?: boolean } = {},
+    // is told what puts it online rather than that it is. One approved onto a
+    // free period is live, and is told until when.
+    opts: { awaitingSubscription?: boolean; freeUntil?: string | null } = {},
   ): Promise<void> {
     await this.guard('applicationApproved', async () => {
       if (kind === 'vendor') {
@@ -347,7 +367,7 @@ export class NotifyService {
         const awaitingSubscription = opts.awaitingSubscription === true;
         await this.push.send([vendor.ownerId], {
           content: (l) =>
-            applicationCopy.vendorApproved({ name: vendor.name, awaitingSubscription }, l),
+            applicationCopy.vendorApproved({ name: vendor.name, awaitingSubscription, freeUntil: opts.freeUntil ?? null }, l),
           url: awaitingSubscription ? '/(business)/(tabs)/profile' : '/(business)/(tabs)/dashboard',
           channel: 'orders',
         });

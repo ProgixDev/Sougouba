@@ -8,6 +8,7 @@ import { SettingsService } from '../loyalty/settings.service.js';
 import { NotifyService } from '../notifications/notify.service.js';
 import { PaymentsService, type BillingSubscription } from '../orders/payments.service.js';
 import { SubscriptionEnforcementService, type EnforcementResult } from './subscription-enforcement.service.js';
+import { firstChargeAt } from './subscription-standing.js';
 
 export type SubscriptionStatus = Tables<'merchant_subscriptions'>['status'];
 
@@ -26,14 +27,31 @@ export interface MerchantSubscription {
   required: boolean;
   /** True while this shop is offline because of its subscription. */
   offline: boolean;
-  /** A failed renewal the shop still has time to settle: when it goes offline unless it does. */
+  /**
+   * When the shop goes offline unless it acts: the end of the grace after a
+   * failed renewal, or of the free period for a shop that has not subscribed.
+   */
   offlineAt: string | null;
+  /**
+   * The end of the shop's free period, while it is still running and the shop
+   * has not subscribed. Null otherwise — a subscribed shop reads its first
+   * charge off `currentPeriodEnd`.
+   */
+  freeUntil: string | null;
+  /**
+   * When the card would first be charged if the shop subscribed now: never
+   * before its free period ends. Null when it would be charged at once, and
+   * for a shop already subscribed.
+   */
+  firstChargeAt: string | null;
+  /** True for a shop that had a free period, now over — what its pay screen opens on. */
+  freeEnded: boolean;
 }
 
 type Row = Pick<
   Tables<'merchant_subscriptions'>,
   'vendor_id' | 'status' | 'stripe_customer_id' | 'stripe_subscription_id' | 'current_period_end' | 'cancel_at' | 'price_cad'
-> & { past_due_since?: string | null };
+> & { past_due_since?: string | null; free_until?: string | null };
 
 /** The shop statuses a merchant can subscribe from: selling, or offline until they do. */
 const CAN_SUBSCRIBE = ['approved', 'subscription_hold'];
@@ -138,7 +156,16 @@ export class SubscriptionsService {
     }
 
     const priceId = await this.payments.subscriptionPrice(monthlySubscriptionCad);
-    const url = await this.payments.createSubscriptionCheckout({ customerId, priceId, vendorId: vendor.id, ...urls });
+    // A shop still on its free period enters its card now and is charged when
+    // the period ends: subscribing early costs it none of its free days.
+    const row = await this.row(vendor.id);
+    const url = await this.payments.createSubscriptionCheckout({
+      customerId,
+      priceId,
+      vendorId: vendor.id,
+      firstChargeAt: firstChargeAt(row?.free_until, new Date()),
+      ...urls,
+    });
     return { url };
   }
 
@@ -252,6 +279,10 @@ export class SubscriptionsService {
     enforced: EnforcementResult
   ): MerchantSubscription {
     const subscribed = row !== null && row.status !== 'inactive';
+    // Paying, or owing: the free period no longer says anything about this shop's next charge.
+    const billed = row?.status === 'active' || row?.status === 'past_due';
+    const now = new Date();
+    const freeUntil = row?.free_until && new Date(row.free_until).getTime() > now.getTime() ? row.free_until : null;
     return {
       status: row?.status ?? 'inactive',
       // A subscribed shop is shown the price it is actually billed, which may
@@ -264,6 +295,9 @@ export class SubscriptionsService {
       // Where the shop is after `apply`, which may just have moved it.
       offline: enforced.outcome === 'unchanged' ? shopStatus === 'subscription_hold' : enforced.outcome === 'held',
       offlineAt: enforced.standing.offlineAt,
+      freeUntil: billed ? null : freeUntil,
+      firstChargeAt: billed ? null : firstChargeAt(freeUntil, now),
+      freeEnded: Boolean(row?.free_until) && freeUntil === null,
     };
   }
 

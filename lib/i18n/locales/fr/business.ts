@@ -244,6 +244,10 @@ export const business = {
     offline: 'Votre boutique est hors ligne tant que l’abonnement n’est pas réglé. Elle revient en ligne dès le paiement.',
     offlineOn: 'Sans règlement, votre boutique sera mise hors ligne le %{date}.',
     required: 'L’abonnement est requis pour que votre boutique soit en ligne.',
+    /** A shop selling on its free period; `date` is the period's last day. */
+    freeUntil: 'Gratuit jusqu’au %{date}. Abonnez-vous d’ici là pour que votre boutique reste en ligne.',
+    /** Under the subscribe button, while subscribing now would not charge the card yet. */
+    firstCharge: 'En vous abonnant aujourd’hui, votre carte ne sera débitée que le %{date}.',
     subscribe: 'Souscrire l’abonnement',
     manage: 'Gérer l’abonnement',
     updateCard: 'Mettre la carte à jour',
@@ -253,6 +257,23 @@ export const business = {
     title: 'Votre boutique est hors ligne',
     body: 'Les clients ne la voient pas et vous ne recevez pas de nouvelles commandes tant que l’abonnement n’est pas réglé. Les commandes déjà reçues se poursuivent.',
     cta: 'Régler l’abonnement',
+  },
+  /** `SubscriptionPaywall` — the screen an offline shop's dashboard, catalogue and figures give way to. */
+  paywall: {
+    title: 'Abonnez-vous pour continuer à vendre',
+    /** Why — one of these four, followed by `offline`. */
+    freeOver: 'Votre période gratuite est terminée.',
+    ended: 'Votre abonnement a pris fin.',
+    pastDue: 'Le paiement de votre abonnement a été refusé.',
+    never: 'L’abonnement mensuel est requis pour vendre sur Sougouba.',
+    offline: 'Votre boutique est hors ligne : les clients ne la voient plus et vous ne recevez pas de nouvelles commandes.',
+    backOnline: 'Votre boutique revient en ligne dès le paiement.',
+    unavailable: 'Le paiement est momentanément indisponible. Tirez l’écran vers le bas pour réessayer.',
+    stillOpen: 'Toujours accessible',
+    orders: 'Commandes en cours',
+    ordersHint: 'Les commandes déjà reçues se poursuivent.',
+    money: 'Versements et relevés',
+    moneyHint: 'Ce que vous avez vendu vous est toujours versé.',
   },
   /** A file an administrator answered — `PendingApproval`, the Shop tab and the registration screen. */
   gate: {
@@ -307,6 +328,12 @@ export const business = {
     payouts: {
       title: 'Configurez vos versements',
       hint: 'Sans compte bancaire relié, vos ventes ne peuvent pas vous être versées.',
+    },
+    /** Only while the subscription is required to sell. `hintFree` on a free period; `date` is its last day. */
+    subscription: {
+      title: 'Souscrivez l’abonnement',
+      hint: 'Requis pour que votre boutique reste en ligne.',
+      hintFree: 'Gratuit jusqu’au %{date}. Votre carte ne sera débitée qu’ensuite.',
     },
   },
   dispute: {

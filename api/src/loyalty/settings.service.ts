@@ -49,6 +49,11 @@ export class SettingsService {
       // `0062` has not reached, the subscription is simply not required.
       subscriptionRequired: row.subscriptionRequired === true,
       subscriptionGraceDays: Number(row.subscriptionGraceDays ?? DEFAULT_SUBSCRIPTION_GRACE_DAYS),
+      // The free period a shop is given before it is asked to pay. 0 against a
+      // database `0066` has not reached — not the column's default of 30:
+      // nothing there grants a free period, and an administrator about to
+      // require the subscription must not be told that shops will get one.
+      subscriptionTrialDays: Number(row.subscriptionTrialDays ?? 0),
     };
   }
 

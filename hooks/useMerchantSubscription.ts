@@ -9,10 +9,14 @@ import { useT } from '@/lib/i18n/useT';
 export interface MerchantSubscriptionState {
   /** Null until read, and when the read failed — the screen then states the price and offers nothing. */
   subscription: MerchantSubscription | null;
+  /** False until the first read has answered, one way or the other. */
+  loaded: boolean;
   /** Opens Stripe's checkout to start the subscription, then re-reads it. */
   subscribe: () => Promise<void>;
   /** Opens Stripe's portal — card, invoices, cancellation — then re-reads it. */
   manage: () => Promise<void>;
+  /** Reads it again — it may have been paid from another screen. */
+  reload: () => Promise<void>;
   /** True while a Stripe page is being fetched or is open. */
   busy: boolean;
   /** Why the last action failed, worded for the merchant. */
@@ -38,6 +42,7 @@ export interface MerchantSubscriptionState {
 export function useMerchantSubscription(active: boolean): MerchantSubscriptionState {
   const t = useT();
   const [subscription, setSubscription] = useState<MerchantSubscription | null>(null);
+  const [loaded, setLoaded] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -48,6 +53,8 @@ export function useMerchantSubscription(active: boolean): MerchantSubscriptionSt
     } catch {
       // Not worth an error on the profile: the plan card still states the price.
       setSubscription(null);
+    } finally {
+      setLoaded(true);
     }
   }, [active]);
 
@@ -78,5 +85,5 @@ export function useMerchantSubscription(active: boolean): MerchantSubscriptionSt
   const subscribe = useCallback(() => through(vendorsApi.startSubscriptionCheckout), [through]);
   const manage = useCallback(() => through(vendorsApi.openSubscriptionPortal), [through]);
 
-  return { subscription, subscribe, manage, busy, error };
+  return { subscription, loaded, subscribe, manage, reload, busy, error };
 }

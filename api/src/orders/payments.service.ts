@@ -486,6 +486,10 @@ export class PaymentsService {
    * subscription. Hosted, so the card never touches this API or the app.
    *
    * No `payment_method_types`: Stripe offers whatever the dashboard enables.
+   *
+   * `firstChargeAt` starts the subscription on a trial that ends then: the
+   * card is collected now and charged for the first time on that date. Stripe
+   * refuses a date less than 48 hours away, which the caller sees to.
    */
   async createSubscriptionCheckout(input: {
     customerId: string;
@@ -493,6 +497,7 @@ export class PaymentsService {
     vendorId: string;
     successUrl: string;
     cancelUrl: string;
+    firstChargeAt?: string | null;
   }): Promise<string> {
     const session = await this.client().checkout.sessions.create({
       mode: 'subscription',
@@ -503,7 +508,10 @@ export class PaymentsService {
       client_reference_id: input.vendorId,
       locale: 'fr-CA',
       integration_identifier: 'sougouba_merchant_subscription_kqzvmxha',
-      subscription_data: { description: 'Abonnement mensuel Sougouba' },
+      subscription_data: {
+        description: 'Abonnement mensuel Sougouba',
+        ...(input.firstChargeAt ? { trial_end: Math.floor(new Date(input.firstChargeAt).getTime() / 1000) } : {}),
+      },
     });
     if (!session.url) throw new ServiceUnavailableException('Stripe returned a checkout session with no URL');
     return session.url;

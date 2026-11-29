@@ -6,8 +6,12 @@ import type { Db } from '../db/client.js';
 import { DB } from '../db/db.module.js';
 import { unwrap, unwrapRpc } from '../db/unwrap.js';
 import { SettingsService } from '../loyalty/settings.service.js';
+import { MailService } from '../mail/mail.service.js';
+import { freePeriodEndingMail } from '../notifications/messages.js';
 import { NotifyService } from '../notifications/notify.service.js';
 import {
+  firstChargeAt,
+  freeRemindersDue,
   subscriptionStanding,
   type SubscriptionFacts,
   type SubscriptionRule,
@@ -36,6 +40,19 @@ export interface EnforcementResult {
 /** PostgREST returns at most this many rows per request. */
 const PAGE = 1000;
 
+/** What the rule reads about a shop, and how many of its free period's reminders it has been sent. */
+type ShopFacts = SubscriptionFacts & { freeReminders: number };
+
+/**
+ * The hours, on Montréal's clock, between which a reminder is sent. A free
+ * period ends at midnight, so each reminder falls due at midnight too — and a
+ * phone that buzzes then is a reminder resented rather than read.
+ */
+const REMINDER_HOURS = { from: 9, to: 20 };
+
+const montrealHour = (now: Date): number =>
+  Number(new Intl.DateTimeFormat('en-CA', { hour: 'numeric', hourCycle: 'h23', timeZone: 'America/Montreal' }).format(now));
+
 /**
  * The monthly subscription, enforced (CDC addendum v1.1, §05).
  *
@@ -54,8 +71,15 @@ const PAGE = 1000;
  * Stripe reports on its subscription, the merchant opens their subscription
  * screen, an administrator approves or reinstates it, or changes the rule.
  * `sweep` goes over every shop for the one thing that happens on its own —
- * time running out on a grace period — and to heal anything a missed event
- * left behind.
+ * time running out on a grace period or on a free period — and to heal
+ * anything a missed event left behind.
+ *
+ * **The free period.** A shop is given a first stretch of selling before it is
+ * asked to pay: from its approval, or from the day the subscription became
+ * required for a shop already live then (the database grants both, see
+ * migration `0066`). While it runs the shop is in order whatever its
+ * subscription; `sweep` reminds its owner twice before it ends, and takes the
+ * shop offline when it does if nothing was subscribed.
  */
 @Injectable()
 export class SubscriptionEnforcementService {
@@ -65,7 +89,8 @@ export class SubscriptionEnforcementService {
     @Inject(DB) private readonly db: Db,
     private readonly settings: SettingsService,
     private readonly notify: NotifyService,
-    private readonly config: ConfigService<Env, true>
+    private readonly config: ConfigService<Env, true>,
+    private readonly mail: MailService
   ) {}
 
   /**
@@ -95,7 +120,9 @@ export class SubscriptionEnforcementService {
   async apply(vendorId: string, opts: { silent?: boolean } = {}): Promise<EnforcementResult> {
     const [rule, shop, facts] = await Promise.all([this.rule(), this.shop(vendorId), this.factsOf(vendorId)]);
     const standing = subscriptionStanding(rule, facts, new Date());
-    const outcome = shop ? await this.settle(shop, rule, standing, opts) : 'unchanged';
+    const outcome = shop
+      ? await this.settle(shop, rule, standing, { ...opts, afterFreePeriod: freePeriodOver(facts, standing) })
+      : 'unchanged';
     return { outcome, standing, required: rule.required };
   }
 
@@ -110,15 +137,19 @@ export class SubscriptionEnforcementService {
     // need a look, to be brought back.
     const [shops, facts] = await Promise.all([
       this.shops(rule.required ? ['approved', 'subscription_hold'] : ['subscription_hold']),
-      rule.required ? this.facts() : Promise.resolve(new Map<string, SubscriptionFacts>()),
+      rule.required ? this.facts() : Promise.resolve(new Map<string, ShopFacts>()),
     ]);
 
     const now = new Date();
     const moved = { held: 0, released: 0 };
     for (const shop of shops) {
       try {
-        const outcome = await this.settle(shop, rule, subscriptionStanding(rule, facts.get(shop.id) ?? null, now));
+        const known = facts.get(shop.id) ?? null;
+        const standing = subscriptionStanding(rule, known, now);
+        const outcome = await this.settle(shop, rule, standing, { afterFreePeriod: freePeriodOver(known, standing) });
         if (outcome !== 'unchanged') moved[outcome] += 1;
+        // Selling on its free period alone: say so before it runs out.
+        if (known && standing.free) await this.remind(shop.id, known, now);
       } catch (error) {
         // One shop that could not be moved must not leave the others where they are.
         this.logger.error(`Subscription pass: shop ${shop.id} could not be settled: ${String(error)}`);
@@ -131,6 +162,30 @@ export class SubscriptionEnforcementService {
   }
 
   /**
+   * The subscription has just become required: tell every shop that now sells
+   * on a free period until when. Returns how many were told.
+   *
+   * Called once, by whoever switched the rule on. The reminders a week and two
+   * days before the end are `sweep`'s; this is the first word — a merchant
+   * should not learn that a fee became mandatory from a countdown.
+   */
+  async announce(): Promise<number> {
+    const rule = await this.rule();
+    if (!rule.required) return 0;
+    const [shops, facts] = await Promise.all([this.shops(['approved']), this.facts()]);
+    const now = new Date();
+    let told = 0;
+    for (const shop of shops) {
+      const standing = subscriptionStanding(rule, facts.get(shop.id) ?? null, now);
+      if (!standing.free || !standing.offlineAt) continue;
+      await this.notify.subscriptionNowRequired(shop.id, standing.offlineAt);
+      told += 1;
+    }
+    this.logger.log(`Subscription now required: ${told} shop(s) told of their free period`);
+    return told;
+  }
+
+  /**
    * What requiring the subscription would do, for the administrator about to
    * switch it on: how many shops are live or held, and how many of them have
    * no subscription in order today.
@@ -138,7 +193,7 @@ export class SubscriptionEnforcementService {
    * `enforceable` is false when requiring it would do nothing at all — no fee
    * is set, or this server cannot reach Stripe.
    */
-  async impact(): Promise<{ shops: number; notInOrder: number; enforceable: boolean; graceDays: number }> {
+  async impact(): Promise<{ shops: number; notInOrder: number; enforceable: boolean; graceDays: number; trialDays: number }> {
     const [settings, rule, shops, facts] = await Promise.all([
       this.settings.all(),
       this.rule(),
@@ -147,12 +202,20 @@ export class SubscriptionEnforcementService {
     ]);
     const now = new Date();
     const asRequired: SubscriptionRule = { required: true, graceDays: rule.graceDays };
-    const notInOrder = shops.filter((shop) => !subscriptionStanding(asRequired, facts.get(shop.id) ?? null, now).inOrder).length;
+    // Counted without the free period: these are the shops that have paid for
+    // nothing, which is what the administrator is asking. Whether they go
+    // offline today or after a free period is what `trialDays` says.
+    const notInOrder = shops.filter((shop) => {
+      const known = facts.get(shop.id);
+      return !subscriptionStanding(asRequired, known ? { ...known, freeUntil: null } : null, now).inOrder;
+    }).length;
     return {
       shops: shops.length,
       notInOrder,
       enforceable: this.billable(settings.monthlySubscriptionCad),
       graceDays: rule.graceDays,
+      // What every live shop is given, from that day, when the rule is switched on.
+      trialDays: settings.subscriptionTrialDays,
     };
   }
 
@@ -166,7 +229,7 @@ export class SubscriptionEnforcementService {
     shop: Shop,
     rule: SubscriptionRule,
     standing: SubscriptionStanding,
-    opts: { silent?: boolean } = {}
+    opts: { silent?: boolean; afterFreePeriod?: boolean } = {}
   ): Promise<EnforcementOutcome> {
     const hold = !standing.inOrder;
     if (hold === (shop.status === 'subscription_hold')) return 'unchanged';
@@ -183,10 +246,69 @@ export class SubscriptionEnforcementService {
 
     this.logger.log(`Shop ${shop.id} ${hold ? 'taken offline' : 'brought back online'} (subscription: ${cause})`);
     if (!opts.silent) {
-      if (hold) await this.notify.shopTakenOffline(shop.id, standing.cause ?? 'never_subscribed');
+      if (hold) await this.notify.shopTakenOffline(shop.id, standing.cause ?? 'never_subscribed', opts.afterFreePeriod === true);
       else await this.notify.shopBackOnline(shop.id);
     }
     return hold ? 'held' : 'released';
+  }
+
+  /**
+   * Tell a shop on its free period that it is ending — a week ahead, then two
+   * days ahead — by push and by email.
+   *
+   * The count of reminders sent is the claim: two passes a moment apart both
+   * read the reminder as due, and only the one whose update lands sends it.
+   * A reminder that falls due at night waits for the morning.
+   */
+  private async remind(vendorId: string, facts: ShopFacts, now: Date): Promise<void> {
+    const due = freeRemindersDue(facts.freeUntil, now);
+    if (due <= facts.freeReminders || !facts.freeUntil) return;
+    const hour = montrealHour(now);
+    if (hour < REMINDER_HOURS.from || hour >= REMINDER_HOURS.to) return;
+
+    const { data, error } = await this.db
+      .from('merchant_subscriptions')
+      .update({ free_reminders: due })
+      .eq('vendor_id', vendorId)
+      .lt('free_reminders', due)
+      .select('vendor_id');
+    if (error) {
+      this.logger.error(`Could not record the free-period reminder of shop ${vendorId}: ${error.code} ${error.message}`);
+      return;
+    }
+    if (!data?.length) return;
+
+    this.logger.log(`Shop ${vendorId} reminded that its free period ends on ${facts.freeUntil} (reminder ${due})`);
+    await this.notify.freePeriodEnding(vendorId, facts.freeUntil);
+    await this.mailFreePeriodEnding(vendorId, facts.freeUntil, now);
+  }
+
+  /** The same reminder by email, which is read at a desk where the push is swiped away. Never throws. */
+  private async mailFreePeriodEnding(vendorId: string, freeUntil: string, now: Date): Promise<void> {
+    try {
+      const [vendor, settings] = await Promise.all([
+        unwrap<{ name: string; ownerId: string } | null>(
+          this.db.from('vendors').select('name, ownerId:owner_id').eq('id', vendorId).maybeSingle()
+        ),
+        this.settings.all(),
+      ]);
+      if (!vendor) return;
+      const { data } = await this.db.auth.admin.getUserById(vendor.ownerId);
+      const to = data?.user?.email;
+      if (!to) return;
+      await this.mail.send({
+        to,
+        ...freePeriodEndingMail({
+          shop: vendor.name,
+          freeUntil,
+          priceCad: settings.monthlySubscriptionCad,
+          // The day the card would be charged if they subscribed today.
+          chargedOn: firstChargeAt(freeUntil, now),
+        }),
+      });
+    } catch (error) {
+      this.logger.warn(`Free-period reminder email for shop ${vendorId} not sent: ${String(error)}`);
+    }
   }
 
   /** The shop, if it is one this service may move. */
@@ -212,17 +334,18 @@ export class SubscriptionEnforcementService {
     }
   }
 
-  private async factsOf(vendorId: string): Promise<SubscriptionFacts | null> {
-    // `*`, like `SubscriptionsService`: a database `0062` has not reached has no
-    // `past_due_since`, and naming it would fail the read.
+  private async factsOf(vendorId: string): Promise<ShopFacts | null> {
+    // `*`, like `SubscriptionsService`: a database `0062` or `0066` has not
+    // reached lacks `past_due_since` or `free_until`, and naming one would
+    // fail the read.
     const row = await unwrap<FactsRow | null>(
       this.db.from('merchant_subscriptions').select('*').eq('vendor_id', vendorId).maybeSingle()
     );
     return row ? toFacts(row) : null;
   }
 
-  private async facts(): Promise<Map<string, SubscriptionFacts>> {
-    const byVendor = new Map<string, SubscriptionFacts>();
+  private async facts(): Promise<Map<string, ShopFacts>> {
+    const byVendor = new Map<string, ShopFacts>();
     for (let from = 0; ; from += PAGE) {
       const page = await unwrap<FactsRow[]>(
         this.db
@@ -241,6 +364,17 @@ interface FactsRow {
   vendor_id: string;
   status: SubscriptionFacts['status'];
   past_due_since?: string | null;
+  free_until?: string | null;
+  free_reminders?: number | null;
 }
 
-const toFacts = (row: FactsRow): SubscriptionFacts => ({ status: row.status, pastDueSince: row.past_due_since ?? null });
+/** The shop had a free period and it has run out — what its owner is told differs from a shop that never had one. */
+const freePeriodOver = (facts: SubscriptionFacts | null, standing: SubscriptionStanding): boolean =>
+  Boolean(facts?.freeUntil) && !standing.free;
+
+const toFacts = (row: FactsRow): ShopFacts => ({
+  status: row.status,
+  pastDueSince: row.past_due_since ?? null,
+  freeUntil: row.free_until ?? null,
+  freeReminders: row.free_reminders ?? 0,
+});

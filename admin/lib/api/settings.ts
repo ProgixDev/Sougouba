@@ -39,6 +39,8 @@ export interface SubscriptionImpact {
   /** False when requiring it would do nothing: no monthly amount is set, or the server cannot reach Stripe. */
   enforceable: boolean;
   graceDays: number;
+  /** The free period every live shop is given, from that day, when the rule is switched on. 0: none. */
+  trialDays?: number;
 }
 
 /**

@@ -100,7 +100,11 @@ export const portalShop = {
       offline: 'Votre boutique est hors ligne tant que l’abonnement n’est pas réglé. Elle revient en ligne dès le paiement.',
       offlineOn: 'Sans règlement, votre boutique sera mise hors ligne le {date}.',
       required: 'L’abonnement est requis pour que votre boutique soit en ligne.',
+      /** A shop selling on its free period; `date` is the period's last day. */
+      freeUntil: 'Gratuit jusqu’au {date}. Abonnez-vous d’ici là pour que votre boutique reste en ligne.',
     },
+    /** Under the subscribe button, while subscribing now would not charge the card yet. */
+    firstCharge: 'En vous abonnant aujourd’hui, votre carte ne sera débitée que le {date}.',
   },
   /** `PayoutsCard`. */
   payouts: {

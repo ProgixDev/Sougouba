@@ -286,8 +286,13 @@ export interface AdminVendorDetail {
     priceCad: number | null;
     /** True while a shop must be subscribed to sell. Absent before migration 0062. */
     required?: boolean;
-    /** A failed renewal still within its grace: when the shop goes offline unless it is settled. */
+    /**
+     * When the shop goes offline unless it acts: the end of the grace after a
+     * failed renewal, or — when `free` — of its free period.
+     */
     offlineAt?: string | null;
+    /** True when what keeps the shop selling is its free period: it has not paid, and is not asked to yet. */
+    free?: boolean;
   };
   /** The fields added with the client's 2026-09-27 list are null on files submitted before it. */
   registration: {
@@ -436,6 +441,12 @@ export interface PlatformSettings {
    */
   subscriptionRequired?: boolean;
   subscriptionGraceDays?: number;
+  /**
+   * The free period: days a shop sells before it must be subscribed, counted
+   * from its approval. 0 gives none — and 0 is what an API reports against a
+   * database older than migration 0066, where nothing grants one.
+   */
+  subscriptionTrialDays?: number;
   pointsPerCad: number;
   pointsPerCadRedeemed: number;
   maxRedemptionShare: number;

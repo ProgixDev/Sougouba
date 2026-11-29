@@ -8,7 +8,7 @@ import { Skeleton } from '@/components/data/Skeleton';
 import { useToast } from '@/components/Toast';
 import { getMySubscription, openSubscriptionPortal, startSubscriptionCheckout, type Subscription } from '@/lib/api/merchantBilling';
 import { failureMessage } from '@/lib/merchantForm';
-import { formatCad, formatDate } from '@/lib/format';
+import { formatCad, formatDate, lastFreeDay } from '@/lib/format';
 import { t, lazy, useLocale } from '@/lib/i18n';
 
 /**
@@ -67,11 +67,16 @@ export function SubscriptionCard({ reloadKey, onLoaded }: { reloadKey: number; o
     ? null
     : subscription.offline
       ? t('portalShop.subscription.notice.offline')
-      : subscription.offlineAt
-        ? t('portalShop.subscription.notice.offlineOn', { date: formatDate(subscription.offlineAt) })
-        : subscription.required && !subscribed
-          ? t('portalShop.subscription.notice.required')
-          : null;
+      : // Selling on its free period: its last day, and what keeps the shop online after.
+        subscription.required && subscription.freeUntil
+        ? t('portalShop.subscription.notice.freeUntil', { date: lastFreeDay(subscription.freeUntil) })
+        : subscription.offlineAt
+          ? t('portalShop.subscription.notice.offlineOn', { date: formatDate(subscription.offlineAt) })
+          : subscription.required && !subscribed
+            ? t('portalShop.subscription.notice.required')
+            : null;
+  // A free period ending is a date to know, not an alarm.
+  const alarming = Boolean(subscription?.offline || (subscription?.offlineAt && !subscription.freeUntil));
 
   return (
     <Card as="section" className="flex flex-col gap-4 p-5 sm:p-6">
@@ -102,7 +107,7 @@ export function SubscriptionCard({ reloadKey, onLoaded }: { reloadKey: number; o
             {describe(subscription)}
           </Text>
           {notice && (
-            <Text variant="body" tone={subscription.offline || subscription.offlineAt ? 'destructive' : 'default'} className="font-medium">
+            <Text variant="body" tone={alarming ? 'destructive' : 'default'} className="font-medium">
               {notice}
             </Text>
           )}
@@ -121,6 +126,12 @@ export function SubscriptionCard({ reloadKey, onLoaded }: { reloadKey: number; o
                 <Button onClick={() => go(startSubscriptionCheckout)} disabled={leaving}>
                   {leaving ? t('portalShop.subscription.opening') : t('portalShop.subscription.subscribe')}
                 </Button>
+              )}
+              {/* Subscribing during the free period costs none of it: the card is charged when it ends. */}
+              {!subscribed && subscription.firstChargeAt && (
+                <Text variant="caption" tone="muted" className="mt-2">
+                  {t('portalShop.subscription.firstCharge', { date: formatDate(subscription.firstChargeAt) })}
+                </Text>
               )}
             </div>
           )}

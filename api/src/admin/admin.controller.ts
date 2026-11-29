@@ -704,6 +704,11 @@ export class AdminController {
     if (SUBSCRIPTION_RULE_KEYS.some((key) => before[key] !== updated[key])) {
       await this.subscriptionEnforcement.sweep();
     }
+    // The subscription has just become required. The database gave every live
+    // shop its free period in the same transaction; this tells them.
+    if (!before.subscriptionRequired && updated.subscriptionRequired) {
+      await this.subscriptionEnforcement.announce();
+    }
     return updated;
   }
 

@@ -203,12 +203,19 @@ export const updateSettingsSchema = z
     monthlySubscriptionCad: z.number().min(0).max(99_999_999.99).optional(),
     /**
      * Whether a shop must have its subscription in order to sell, and how many
-     * days it keeps selling after a renewal fails. Turning the first on takes
-     * every unsubscribed shop offline at once — `GET settings/subscription-impact`
+     * days it keeps selling after a renewal fails. Turning the first on gives
+     * every live shop the free period below, from that day; with none, every
+     * unsubscribed shop goes offline at once — `GET settings/subscription-impact`
      * says how many before anyone does.
      */
     subscriptionRequired: z.boolean().optional(),
     subscriptionGraceDays: z.number().int().min(0).max(60, '60 jours au plus').optional(),
+    /**
+     * The free period: how many days a shop sells before it must be
+     * subscribed, counted from its approval. 0 gives none. Changing it applies
+     * to shops approved from then on — a date a shop was already told stays.
+     */
+    subscriptionTrialDays: z.number().int().min(0).max(365, '365 jours au plus').optional(),
     /**
      * Retention periods, in days. Editable because the privacy policy publishes
      * them: a number the client cannot change without a migration is a number

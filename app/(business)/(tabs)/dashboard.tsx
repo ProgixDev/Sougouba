@@ -1,6 +1,6 @@
 import { useFocusEffect, router } from 'expo-router';
 import { TriangleAlert } from 'lucide-react-native';
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { RefreshControl, ScrollView, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
@@ -12,13 +12,14 @@ import {
   PendingApproval,
   SlabMetric,
   StatColumns,
-  SubscriptionHoldBanner,
+  SubscriptionPaywall,
 } from '@/components/business';
 import { Reveal, SectionHeader, Skeleton, Text } from '@/components/ui';
 import { ordersApi, productsApi } from '@/data/api';
 import { usePlatformPlan } from '@/data/queries';
 import type { ID, Order, Product } from '@/data/types';
 import { useThemeColors } from '@/hooks/useColorScheme';
+import { useMerchantSubscription } from '@/hooks/useMerchantSubscription';
 import { useOwnerVendor } from '@/hooks/useOwnerVendor';
 import { useShopSetup } from '@/hooks/useShopSetup';
 import { useVendorRecentOrders } from '@/hooks/useVendorRecentOrders';
@@ -41,7 +42,34 @@ export default function BusinessDashboardScreen() {
   const colors = useThemeColors();
   const { vendor, loading: vendorLoading, gate, onHold, accepted, reload: reloadVendor } = useOwnerVendor();
   const plan = usePlatformPlan();
-  const { steps: setupSteps, reload: reloadSetup } = useShopSetup(vendor, accepted);
+  // Not while the shop is offline for it: the pay screen below reads it itself.
+  const billing = useMerchantSubscription(accepted && !onHold);
+  const { reload: reloadBilling } = billing;
+  const { steps: setupSteps, reload: reloadSetup } = useShopSetup(vendor, accepted, billing.subscription);
+
+  // Reading the subscription is when the server puts the shop where it belongs
+  // — offline the moment its free period is over. When that is no longer where
+  // this screen has it, read the shop again: the pay screen takes over.
+  const offline = billing.subscription?.offline;
+  useEffect(() => {
+    if (offline !== undefined && offline !== onHold) void reloadVendor();
+  }, [offline, onHold, reloadVendor]);
+
+  // The subscription can be started from the Shop tab as well as from the card
+  // here. While its row is still open, coming back to this tab asks again.
+  const subscriptionOpen = setupSteps?.some((step) => step.key === 'subscription' && !step.done) ?? false;
+  const billingWatch = useRef({ open: subscriptionOpen, reload: reloadBilling });
+  useEffect(() => {
+    billingWatch.current = { open: subscriptionOpen, reload: reloadBilling };
+  }, [subscriptionOpen, reloadBilling]);
+  const focusedOnce = useRef(false);
+  useFocusEffect(
+    useCallback(() => {
+      // The first focus is the mount, which the hook's own read covers.
+      if (focusedOnce.current && billingWatch.current.open) void billingWatch.current.reload();
+      focusedOnce.current = true;
+    }, [])
+  );
 
   // Two weeks of orders: this week and the one before, for the comparison.
   const recent = useVendorRecentOrders(14);
@@ -87,9 +115,9 @@ export default function BusinessDashboardScreen() {
 
   const onRefresh = useCallback(async () => {
     setRefreshing(true);
-    await Promise.all([load(), reloadSetup()]);
+    await Promise.all([load(), reloadSetup(), reloadBilling()]);
     setRefreshing(false);
-  }, [load, reloadSetup]);
+  }, [load, reloadSetup, reloadBilling]);
 
   const advance = useCallback(
     async (order: Order) => {
@@ -135,6 +163,13 @@ export default function BusinessDashboardScreen() {
     return <PendingApproval state={gate} onRefresh={reloadVendor} />;
   }
 
+  // Approved, but offline for its subscription: nothing here can be sold from
+  // until it is paid. The order queue and the money screens stay open — see
+  // `SubscriptionPaywall`.
+  if (onHold) {
+    return <SubscriptionPaywall onChanged={reloadVendor} />;
+  }
+
   return (
     <View className="flex-1 bg-background">
       <ScrollView
@@ -157,17 +192,10 @@ export default function BusinessDashboardScreen() {
           {day ? <DayStrip day={day} orders={todayOrders} loading={busy} /> : null}
         </CounterHeader>
 
-        {/* Before the figures: an empty queue means something else when no customer can see the shop. */}
-        {onHold ? (
-          <View className="mt-5">
-            <SubscriptionHoldBanner />
-          </View>
-        ) : null}
-
         {/* Above the queue, which stays empty until these are done: a shop with no product has nothing to order. */}
         {setupSteps ? (
           <Reveal className="mt-5">
-            <GettingStartedCard steps={setupSteps} />
+            <GettingStartedCard steps={setupSteps} billing={billing} />
           </Reveal>
         ) : null}
 

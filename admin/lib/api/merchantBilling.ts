@@ -54,8 +54,15 @@ export interface Subscription {
   required?: boolean;
   /** True while this shop is offline because of its subscription. */
   offline?: boolean;
-  /** A failed renewal the shop still has time to settle: when it goes offline unless it does. */
+  /**
+   * When the shop goes offline unless it acts: the end of the grace after a
+   * failed renewal, or of the free period for a shop that has not subscribed.
+   */
   offlineAt?: string | null;
+  /** The end of the shop's free period, while it runs and the shop has not subscribed. It ends at midnight: show `lastFreeDay`. */
+  freeUntil?: string | null;
+  /** When the card would first be charged if the shop subscribed now — never before its free period ends. Null: at once. */
+  firstChargeAt?: string | null;
 }
 
 export const getMySubscription = () => merchantApiGet<Subscription>('/vendors/me/subscription');

@@ -73,6 +73,8 @@ export const merchants: Shape<typeof fr> = {
       body: 'This shop is approved, but its monthly subscription is not in order. Customers no longer see it and it receives no orders. It comes back online by itself as soon as the subscription is paid.',
       graceTitle: 'Subscription payment overdue',
       graceBody: 'This shop is still selling. Unless the payment is made, it will be taken offline on {date}.',
+      freeTitle: 'On its free period',
+      freeBody: 'This shop sells without a subscription until {date} included. It is reminded 7 days, then 2 days before, and will be taken offline the next day if it has not subscribed.',
     },
     registration: {
       title: 'Registration file',
@@ -118,6 +120,8 @@ export const merchants: Shape<typeof fr> = {
       withPrice: '{state} — {price}/month',
       ended: 'Ended',
       none: 'Not subscribed',
+      endedFree: 'Ended, free period until {date}',
+      noneFree: 'Not subscribed, free period until {date}',
     },
     statements: {
       title: 'Monthly statements',

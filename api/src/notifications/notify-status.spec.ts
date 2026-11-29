@@ -108,6 +108,45 @@ describe('pushes about the shop’s subscription', () => {
     expect(ended.fr.body).toContain('a pris fin');
   });
 
+  it('says the free period is over to a shop that had one, rather than asking it to subscribe as if it were new', async () => {
+    const over = await pushed((n) => n.shopTakenOffline(SHOP, 'never_subscribed', true));
+    expect(over.fr.body).toBe(
+      'Votre période gratuite est terminée. Souscrivez l’abonnement depuis l’application pour la remettre en ligne.'
+    );
+    expect(over.en.body).toBe('Your free period is over. Subscribe from the app to put your shop back online.');
+    // A card that failed is still a card that failed, free period or not.
+    const late = await pushed((n) => n.shopTakenOffline(SHOP, 'past_due', true));
+    expect(late.fr.body).toContain('en retard');
+  });
+
+  it('tells the owner the subscription became required, and how long the shop stays online for free', async () => {
+    const now = await pushed((n) => n.subscriptionNowRequired(SHOP, '2026-12-30T05:00:00.000Z'));
+    expect(now.fr).toEqual({
+      title: 'L’abonnement Sougouba devient obligatoire',
+      body: 'Votre boutique reste en ligne gratuitement jusqu’au 29 décembre. Abonnez-vous d’ici là pour continuer à vendre.',
+    });
+    expect(now.en.body).toBe('Your shop stays online for free until December 29. Subscribe by then to keep selling.');
+  });
+
+  it('reminds the owner that the free period is ending, naming its last day', async () => {
+    // The period ends as the 30th begins in Montréal: the last free day is the 29th.
+    const ending = await pushed((n) => n.freePeriodEnding(SHOP, '2026-12-30T05:00:00.000Z'));
+    expect(ending.userIds).toEqual(['owner-1']);
+    expect(ending.url).toBe('/(business)/(tabs)/profile');
+    expect(ending.fr).toEqual({
+      title: 'Votre période gratuite se termine le 29 décembre',
+      body: 'Souscrivez l’abonnement d’ici là pour que votre boutique reste en ligne.',
+    });
+    expect(ending.en.title).toBe('Your free period ends on December 29');
+  });
+
+  it('tells a shop approved onto a free period that it is live, and until when', async () => {
+    const approved = await pushed((n) => n.applicationApproved('vendor', SHOP, { freeUntil: '2026-12-30T05:00:00.000Z' }));
+    expect(approved.url).toBe('/(business)/(tabs)/dashboard');
+    expect(approved.fr.body).toBe('Épicerie Dakar est en ligne, gratuitement jusqu’au 29 décembre. Abonnez-vous d’ici là pour le rester.');
+    expect(approved.en.body).toBe('Épicerie Dakar is live, free until December 29. Subscribe by then to stay online.');
+  });
+
   it('tells the owner when the shop is back', async () => {
     const back = await pushed((n) => n.shopBackOnline(SHOP));
     expect(back.fr.title).toBe('Votre boutique est de nouveau en ligne');

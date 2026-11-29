@@ -279,7 +279,13 @@ export class ApprovalsService {
     // Read, not applied: opening a file must not move the shop it shows.
     const standing = subscriptionStanding(
       rule,
-      subscription ? { status: subscription.status, pastDueSince: subscription.past_due_since ?? null } : null,
+      subscription
+        ? {
+            status: subscription.status,
+            pastDueSince: subscription.past_due_since ?? null,
+            freeUntil: subscription.free_until ?? null,
+          }
+        : null,
       new Date()
     );
 
@@ -363,6 +369,8 @@ export class ApprovalsService {
         priceCad: subscription?.price_cad == null ? null : Number(subscription.price_cad),
         required: rule.required,
         offlineAt: standing.offlineAt,
+        // Selling on its free period: `offlineAt` is then that period's end.
+        free: standing.free,
       },
       registration: reg
         ? {
@@ -430,12 +438,17 @@ export class ApprovalsService {
     if (to === 'rejected') await this.notify.applicationRefused('vendor', vendorId);
     if (to !== 'approved') return camelize(updated);
 
-    // Approved is not yet live when the subscription is required: the shop is
-    // settled straight away rather than left selling until the next pass. Done
-    // silently — the approval message below says the same thing, once.
-    const { outcome } = await this.enforcement.apply(vendorId, { silent: true });
+    // Approved is not yet live when the subscription is required and the shop
+    // is given no free period: it is settled straight away rather than left
+    // selling until the next pass. Done silently — the approval message below
+    // says the same thing, once. With a free period (granted by the approval
+    // itself, in the database) the shop is live, and is told until when.
+    const { outcome, standing } = await this.enforcement.apply(vendorId, { silent: true });
     const awaitingSubscription = outcome === 'held';
-    await this.notify.applicationApproved('vendor', vendorId, { awaitingSubscription });
+    await this.notify.applicationApproved('vendor', vendorId, {
+      awaitingSubscription,
+      freeUntil: standing.free ? standing.offlineAt : null,
+    });
     return { ...camelize<Record<string, unknown>>(updated), ...(awaitingSubscription ? { status: 'subscription_hold' } : {}) };
   }
 

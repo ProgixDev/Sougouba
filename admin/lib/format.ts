@@ -33,6 +33,15 @@ export function formatDate(iso: string): string {
   return formatter('date', (l) => new Intl.DateTimeFormat(l, { day: 'numeric', month: 'short', year: 'numeric' })).format(new Date(iso));
 }
 
+/**
+ * The last day of a shop's free period. The period ends at midnight, so the
+ * instant it ends belongs to the day after its last free one: printing it as
+ * is would promise a shop a day it does not have.
+ */
+export function lastFreeDay(freeUntil: string): string {
+  return formatDate(new Date(new Date(freeUntil).getTime() - 1).toISOString());
+}
+
 export function formatDateTime(iso: string): string {
   return formatter(
     'dateTime',

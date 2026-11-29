@@ -16,7 +16,7 @@ import { getVendor, approveVendor, rejectVendor, requestVendorChanges, suspendVe
 import { getStatementUrl, listVendorStatements, statementMonth, type Statement } from '@/lib/api/statements';
 import { MERCHANT_ACCOUNT_LABELS, getMerchantAccountState, type MerchantAccountState } from '@/lib/api/payouts';
 import { vendorStatusMeta } from '@/lib/statusMeta';
-import { formatCad, formatDate } from '@/lib/format';
+import { formatCad, formatDate, lastFreeDay } from '@/lib/format';
 import { t, lazy, useLocale } from '@/lib/i18n';
 import type { AdminVendorDetail } from '@/lib/types';
 import { useAdmin } from '@/lib/permissions';
@@ -210,9 +210,14 @@ export default function MerchantDetailPage() {
         vendor.status === 'approved' &&
         vendor.subscription?.offlineAt && (
           <Card elevated={false} className="border-mustard-500/40 bg-mustard-50 p-4 dark:bg-mustard-950">
-            <Text variant="label">{t('merchants.detail.subscriptionHold.graceTitle')}</Text>
+            {/* Two different deadlines: a free period running out, or a failed payment's grace. */}
+            <Text variant="label">
+              {t(vendor.subscription.free ? 'merchants.detail.subscriptionHold.freeTitle' : 'merchants.detail.subscriptionHold.graceTitle')}
+            </Text>
             <Text variant="body" className="mt-1">
-              {t('merchants.detail.subscriptionHold.graceBody', { date: formatDate(vendor.subscription.offlineAt) })}
+              {vendor.subscription.free
+                ? t('merchants.detail.subscriptionHold.freeBody', { date: lastFreeDay(vendor.subscription.offlineAt) })
+                : t('merchants.detail.subscriptionHold.graceBody', { date: formatDate(vendor.subscription.offlineAt) })}
             </Text>
           </Card>
         )
@@ -467,8 +472,12 @@ function subscriptionLabel(subscription: NonNullable<AdminVendorDetail['subscrip
           : t('merchants.detail.subscription.pastDue')
       );
     case 'canceled':
-      return t('merchants.detail.subscription.ended');
+      return subscription.free && subscription.offlineAt
+        ? t('merchants.detail.subscription.endedFree', { date: lastFreeDay(subscription.offlineAt) })
+        : t('merchants.detail.subscription.ended');
     default:
-      return t('merchants.detail.subscription.none');
+      return subscription.free && subscription.offlineAt
+        ? t('merchants.detail.subscription.noneFree', { date: lastFreeDay(subscription.offlineAt) })
+        : t('merchants.detail.subscription.none');
   }
 }

@@ -45,6 +45,7 @@ import { formatCad, formatDate, formatPercent } from '@/lib/format';
 import type { TFunction } from '@/lib/i18n';
 import { useT } from '@/lib/i18n/useT';
 import { routes } from '@/lib/routes';
+import { lastFreeDay } from '@/lib/subscription';
 import { shopDay, shopStatusLine, shopWeekday } from '@/lib/shopHours';
 import { weekdayLongKey } from '@/lib/weekdays';
 import { useSessionStore } from '@/store/useSessionStore';
@@ -271,7 +272,12 @@ export default function BusinessProfileScreen() {
                 {subscriptionNotice(t, billing.subscription) ? (
                   <Text
                     variant="caption"
-                    tone={billing.subscription.offline || billing.subscription.offlineAt ? 'destructive' : 'muted'}
+                    // A free period ending is a date to know, not an alarm: only a shop offline, or about to be for a failed payment, is.
+                    tone={
+                      billing.subscription.offline || (billing.subscription.offlineAt && !billing.subscription.freeUntil)
+                        ? 'destructive'
+                        : 'muted'
+                    }
                     weight="semibold"
                     className="text-[12px] leading-[18px]"
                   >
@@ -306,6 +312,12 @@ export default function BusinessProfileScreen() {
                     onPress={() => void billing.subscribe()}
                   />
                 )}
+                {/* Subscribing during the free period costs none of it: the card is charged when it ends. */}
+                {billing.subscription.firstChargeAt ? (
+                  <Text variant="caption" tone="muted" className="text-[12px] leading-[18px]">
+                    {t('business.subscription.firstCharge', { date: formatDate(billing.subscription.firstChargeAt) })}
+                  </Text>
+                ) : null}
                 {billing.error ? (
                   <Text variant="caption" tone="destructive" className="text-[12px]">
                     {billing.error}
@@ -464,6 +476,10 @@ function HoursRow({ entry, isToday }: { entry: VendorHours; isToday: boolean }) 
 /** Offline, about to be, or simply required — null while the subscription has no bearing on the shop being online. */
 function subscriptionNotice(t: TFunction, subscription: MerchantSubscription): string | null {
   if (subscription.offline) return t('business.subscription.offline');
+  // Selling on its free period: the last day of it, and what keeps the shop online after.
+  if (subscription.required && subscription.freeUntil) {
+    return t('business.subscription.freeUntil', { date: lastFreeDay(subscription.freeUntil) });
+  }
   if (subscription.offlineAt) return t('business.subscription.offlineOn', { date: formatDate(subscription.offlineAt) });
   const subscribed = subscription.status === 'active' || subscription.status === 'past_due';
   return subscription.required && !subscribed ? t('business.subscription.required') : null;

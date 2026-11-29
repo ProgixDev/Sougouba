@@ -16,7 +16,7 @@ export const settings = {
   subscriptionRule: {
     title: 'Abonnement obligatoire pour vendre',
     intro:
-      'Quand l’abonnement est exigé, un commerce approuvé n’apparaît aux clients et ne reçoit de commandes que si son abonnement est en règle. Les commandes déjà passées sont menées à terme. Le commerce revient en ligne de lui-même dès que l’abonnement est payé.',
+      'Quand l’abonnement est exigé, un commerce approuvé n’apparaît aux clients et ne reçoit de commandes que si son abonnement est en règle, ou pendant sa période gratuite. Les commandes déjà passées sont menées à terme. Le commerce revient en ligne de lui-même dès que l’abonnement est payé.',
     stateOff: 'L’abonnement n’est pas exigé : tous les commerces approuvés peuvent vendre.',
     stateOn: 'L’abonnement est exigé.',
     impact: {
@@ -26,16 +26,24 @@ export const settings = {
     impactNone: 'Les {shops} commerces approuvés ont tous un abonnement en règle.',
     notEnforceable:
       'L’abonnement ne peut pas être exigé pour le moment : aucun montant mensuel n’est défini, ou Stripe n’est pas configuré sur ce serveur.',
+    trialDays: 'Période gratuite (jours)',
+    trialHelper:
+      'Un commerce vend sans abonnement pendant ce nombre de jours après son approbation. Vaut pour les commerces approuvés à partir de maintenant : une date déjà annoncée à un commerce ne change pas. 0 = aucune période gratuite.',
     graceDays: 'Délai après un paiement échoué (jours)',
     graceHelper: 'Le commerce continue de vendre pendant ce délai, le temps que Stripe réessaie la carte. 0 = hors ligne dès le premier échec.',
-    saveGrace: 'Enregistrer le délai',
-    graceSaved: 'Délai enregistré.',
+    saveGrace: 'Enregistrer les délais',
+    graceSaved: 'Délais enregistrés.',
     require: 'Exiger l’abonnement',
     stopRequiring: 'Ne plus exiger l’abonnement',
     requireTitle: 'Exiger l’abonnement ?',
     requireBody: {
       one: '{count} commerce sera mis hors ligne tout de suite, et son commerçant en sera avisé. Il revient en ligne dès que l’abonnement est payé.',
       other: '{count} commerces seront mis hors ligne tout de suite, et leurs commerçants en seront avisés. Ils reviennent en ligne dès que l’abonnement est payé.',
+    },
+    /** With a free period: nobody goes offline today. `date` is the period's last day. */
+    requireBodyFree: {
+      one: '{count} commerce n’a pas d’abonnement en règle. Il reste en ligne gratuitement pendant {days} jours, jusqu’au {date} inclus. Son commerçant en est avisé tout de suite, puis 7 jours et 2 jours avant la fin. Sans abonnement à cette date, il sera mis hors ligne.',
+      other: '{count} commerces n’ont pas d’abonnement en règle. Ils restent en ligne gratuitement pendant {days} jours, jusqu’au {date} inclus. Leurs commerçants en sont avisés tout de suite, puis 7 jours et 2 jours avant la fin. Sans abonnement à cette date, ils seront mis hors ligne.',
     },
     requireBodyNone: 'Aucun commerce ne sera mis hors ligne : tous ont un abonnement en règle.',
     stopTitle: 'Ne plus exiger l’abonnement ?',
