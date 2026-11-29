@@ -23,6 +23,8 @@ import type {
   OrderListQuery,
   ResolveCourierIssueInput,
   ResolveDisputeInput,
+  ResolveShopIssueInput,
+  ShopIssueQuery,
 } from './dto/admin.dto.js';
 import { RefundsService } from './refunds.service.js';
 import { formatReceiptNumber } from '../orders/receipts/receipt.js';
@@ -315,6 +317,98 @@ export class AdminService {
     return camelize(row);
   }
 
+  // ── shop issues ───────────────────────────────────────────────────────────
+
+  /** Same projection as the queue, for the same reason as `disputeDetail`. */
+  async shopIssueDetail(orderId: string) {
+    const page = await this.listShopIssues({ limit: 1, offset: 0, orderId });
+    const [row] = page.items;
+    if (!row) throw new NotFoundException('No shop issue on this order');
+    return row;
+  }
+
+  /**
+   * What shops reported, for the back office — the courier queue's shape, with
+   * the shop where that one has the courier. The delivery and its courier are
+   * embedded too, and not `!inner`: half of what a shop reports is about a
+   * courier, and a courier who never came was never assigned.
+   */
+  async listShopIssues(query: ShopIssueQuery): Promise<Page<unknown>> {
+    let q = this.db
+      .from('vendor_issues')
+      .select(
+        `orderId:order_id, reason, message, status, at, resolution, resolvedAt:resolved_at,
+         orders!inner(
+           orderStatus:status,
+           customerName:customer_name,
+           totalCad:total_cad,
+           vendors!inner(vendorId:id, vendorName:name),
+           order_deliveries(courierId:courier_id, couriers(courierName:full_name))
+         )`,
+        { count: 'exact' }
+      );
+
+    if (query.status) q = q.eq('status', query.status);
+    if (query.orderId) q = q.eq('order_id', query.orderId);
+
+    const { data, count, error } = await q
+      .order('at', { ascending: (query.dir ?? 'asc') === 'asc' })
+      .order('order_id', { ascending: true })
+      .range(query.offset, query.offset + query.limit - 1);
+    if (error) throw unexpectedDbError(error);
+
+    return {
+      items: (data ?? []).map((r: any) => {
+        const order = one<any>(r.orders);
+        const vendor = one<any>(order?.vendors);
+        const delivery = one<any>(order?.order_deliveries);
+        const courier = one<any>(delivery?.couriers);
+        return {
+          orderId: r.orderId,
+          reason: r.reason,
+          message: r.message,
+          status: r.status,
+          at: r.at,
+          resolution: r.resolution ?? null,
+          resolvedAt: r.resolvedAt,
+          orderStatus: order?.orderStatus,
+          customerName: order?.customerName ?? null,
+          totalCad: order?.totalCad == null ? null : Number(order.totalCad),
+          vendorId: vendor?.vendorId,
+          vendorName: vendor?.vendorName,
+          courierId: delivery?.courierId ?? null,
+          courierName: courier?.courierName ?? null,
+        };
+      }),
+      total: count ?? 0,
+      limit: query.limit,
+      offset: query.offset,
+    };
+  }
+
+  /**
+   * Close a shop's report, with what was done about it. The resolution and its
+   * audit entry, or neither (`admin_resolve_vendor_issue`); the note is kept
+   * beside the shop's own words and is what the shop reads as the answer. The
+   * order is not touched. The shop is told: unlike a courier at a door, it is
+   * waiting for an answer.
+   */
+  async resolveShopIssue(adminId: string, orderId: string, input: ResolveShopIssueInput) {
+    const row = await unwrapRpc<Record<string, unknown>>(
+      this.db.rpc('admin_resolve_vendor_issue', {
+        p_admin_id: adminId,
+        p_order_id: orderId,
+        p_note: input.note,
+      }),
+      (error) => {
+        if (error.code === NOT_FOUND) throw new NotFoundException(error.message);
+        throw unexpectedDbError(error);
+      }
+    );
+    await this.notify.shopIssueResolved(orderId);
+    return camelize(row);
+  }
+
   // ── supervision ───────────────────────────────────────────────────────────
 
   /**
@@ -342,7 +436,7 @@ export class AdminService {
     // Plus the support inbox's count, read here rather than added to the SQL
     // function: one cheap indexed count beside it, no migration to the
     // function's body. Escalated means a customer handed the thread to the team.
-    const [stats, supportWaiting] = await Promise.all([
+    const [stats, supportWaiting, shopIssuesOpen] = await Promise.all([
       unwrap<Record<string, number>>(this.db.rpc('admin_stats')),
       this.db
         .from('support_conversations')
@@ -352,8 +446,16 @@ export class AdminService {
           if (error) throw unexpectedDbError(error);
           return count ?? 0;
         }),
+      // What shops reported and nobody has closed — beside the function, like
+      // the support count. Zero against a database that migration `0068` has
+      // not reached: a badge must not take the whole back office down.
+      this.db
+        .from('vendor_issues')
+        .select('order_id', { count: 'exact', head: true })
+        .eq('status', 'open')
+        .then(({ count, error }) => (error ? 0 : (count ?? 0))),
     ]);
-    return { ...stats, supportWaiting };
+    return { ...stats, supportWaiting, shopIssuesOpen };
   }
 
   /**
@@ -554,6 +656,16 @@ export class AdminService {
     const vendor = one<any>(row.vendor);
     const dispute = one<any>(row.dispute);
     const courierIssue = one<any>(row.courierIssue);
+    // What the shop reported on this order, read on its own rather than
+    // embedded above: an embed of a table the database does not have yet fails
+    // the whole read, and an order's file must open before migration `0068`
+    // reaches the database as well as after.
+    const shopIssue = await this.db
+      .from('vendor_issues')
+      .select('reason, message, at, status, resolution, resolvedAt:resolved_at')
+      .eq('order_id', id)
+      .maybeSingle()
+      .then(({ data, error }) => (error ? null : data));
     const delivery = one<any>(row.delivery);
 
     // Read apart from the main query on purpose: an embed of a table the
@@ -693,6 +805,8 @@ export class AdminService {
             resolvedAt: courierIssue.resolvedAt,
           }
         : null,
+
+      shopIssue: shopIssue as AdminOrderDetail['shopIssue'],
     };
   }
 

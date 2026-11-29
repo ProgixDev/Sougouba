@@ -76,6 +76,21 @@ export const portal: Shape<typeof fr> = {
         title: 'Courier incident — {reason}',
         courier: 'Courier',
       },
+      shopIssue: {
+        title: 'Your report to Sougouba — {reason}',
+        you: 'You',
+        waiting: 'The Sougouba team has your report and will answer you here.',
+        formTitle: 'Report a problem to Sougouba',
+        formNote:
+          'A late courier, a customer, a payment you contest: your report goes to the Sougouba team. It changes nothing about the order, and neither the customer nor the courier sees it.',
+        reason: 'Reason',
+        choose: 'Choose a reason',
+        message: 'What happened',
+        send: 'Send the report',
+        describe: 'Briefly describe what happened.',
+        failed: 'The report could not be sent. Please try again.',
+        sent: 'Report sent to Sougouba.',
+      },
     },
   },
   products: {

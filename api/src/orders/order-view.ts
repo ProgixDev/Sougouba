@@ -86,8 +86,36 @@ type Parts = {
   dispute: unknown;
   delivery: Record<string, unknown> | null;
   courierIssue: unknown;
+  shopIssue: unknown;
   review: unknown;
 };
+
+let warnedMissingShopIssues = false;
+
+/**
+ * The problems shops reported on these orders (`vendor_issues`, 0068).
+ *
+ * A missing table is tolerated, for the reason `reviewsFor` gives: this sits on
+ * the path of the shop's whole order queue, and the code can reach a database
+ * before the migration does. Any other error still throws.
+ */
+async function shopIssuesFor(db: Db, orderIds: string[]): Promise<Record<string, unknown>[]> {
+  const { data, error } = await db
+    .from('vendor_issues')
+    .select('order_id, reason, message, at, status, resolution, resolved_at')
+    .in('order_id', orderIds);
+  if (error) {
+    if (MISSING_TABLE.has(error.code)) {
+      if (!warnedMissingShopIssues) {
+        warnedMissingShopIssues = true;
+        console.warn('[shop issues] vendor_issues does not exist yet — apply drizzle/0068_vendor_issues.sql');
+      }
+      return [];
+    }
+    return unwrap<Record<string, unknown>[]>(Promise.resolve({ data: null, error }));
+  }
+  return data ?? [];
+}
 
 export async function hydrateOrders(
   db: Db,
@@ -103,6 +131,12 @@ export async function hydrateOrders(
      * building.
      */
     revealDoorCode?: boolean;
+    /**
+     * The problem the shop reported on the order, if any. For the shop alone:
+     * it is addressed to the platform, and may be about the shopper or the
+     * courier reading the same order.
+     */
+    shopIssue?: boolean;
   }
 ): Promise<OrderView[]> {
   if (rawRows.length === 0) return [];
@@ -110,7 +144,7 @@ export async function hydrateOrders(
   const ids = rows.map((r) => r.id);
 
   const vendorIds = [...new Set(rows.map((r) => r.vendorId as string))];
-  const [items, history, disputes, deliveries, issues, reviews, vendors] = await Promise.all([
+  const [items, history, disputes, deliveries, issues, reviews, vendors, shopIssues] = await Promise.all([
     unwrap<{ orderId: string; productId: string; name: string; qty: number; unitPriceCad: string }[]>(
       db
         .from('order_items')
@@ -136,6 +170,7 @@ export async function hydrateOrders(
     // The shop's name on each order, so a list never has to fetch every shop
     // to label its rows (the customer's tab used to load 100 shops for this).
     unwrap<{ id: string; name: string }[]>(db.from('vendors').select('id, name').in('id', vendorIds)),
+    opts.shopIssue ? shopIssuesFor(db, ids) : Promise.resolve([] as Record<string, unknown>[]),
   ]);
   const vendorNameById = new Map(vendors.map((v) => [v.id, v.name]));
 
@@ -155,7 +190,7 @@ export async function hydrateOrders(
 
   const parts = new Map<string, Parts>();
   for (const id of ids) {
-    parts.set(id, { items: [], statusHistory: [], dispute: null, delivery: null, courierIssue: null, review: null });
+    parts.set(id, { items: [], statusHistory: [], dispute: null, delivery: null, courierIssue: null, shopIssue: null, review: null });
   }
   for (const item of items) {
     parts.get(item.orderId)!.items.push({
@@ -186,6 +221,10 @@ export async function hydrateOrders(
   for (const issue of camelize<{ orderId: string }[]>(issues)) {
     const { orderId, ...rest } = issue;
     parts.get(orderId)!.courierIssue = rest;
+  }
+  for (const issue of camelize<{ orderId: string }[]>(shopIssues)) {
+    const { orderId, ...rest } = issue;
+    parts.get(orderId)!.shopIssue = rest;
   }
   for (const review of reviews) {
     const { orderId, courierRating, commentHiddenAt, removedAt, ...rest } = review;
@@ -253,6 +292,8 @@ export async function hydrateOrders(
       dispute: p.dispute,
       delivery: p.delivery,
       courierIssue: p.courierIssue,
+      // Present only on the shop's reads; absent — not null — on everyone else's.
+      ...(opts.shopIssue ? { shopIssue: p.shopIssue } : {}),
       review: p.review,
       // Who ended the order and why, for whoever is looking at it — shopper,
       // shop or courier. The reason staff wrote stays in the back office: it is

@@ -21,6 +21,8 @@ export type {
   OrderStatusEvent,
   DisputeReason,
   CourierIssueReason,
+  ShopIssue,
+  ShopIssueReason,
   VehicleType,
   CourierStatus,
   CourierInsurance,
@@ -46,6 +48,7 @@ import type {
   ID,
   LatLng,
   OrderStatus,
+  ShopIssueReason,
   UserRole,
   VehicleType,
   VendorStatus,
@@ -97,6 +100,30 @@ export interface AdminCourierIssue {
   deliveryAddressCity: string;
   vendorName: string;
   /** Null when the issue was reported before a courier accepted the run. */
+  courierId: ID | null;
+  courierName: string | null;
+}
+
+/**
+ * A problem a shop reported on one of its orders (`GET /admin/shop-issues`).
+ * Keyed by `orderId` like a courier's; open or resolved, like a courier's.
+ */
+export interface AdminShopIssue {
+  orderId: ID;
+  reason: ShopIssueReason;
+  message: string;
+  at: string;
+  status: CourierIssueStatus;
+  /** What the team answered — what the shop reads. Null while the report is open. */
+  resolution: string | null;
+  resolvedAt: string | null;
+  /** Order context, joined server-side. */
+  orderStatus: OrderStatus;
+  customerName: string | null;
+  totalCad: number | null;
+  vendorId: ID;
+  vendorName: string;
+  /** Null when no courier had taken the order — often the very thing reported. */
   courierId: ID | null;
   courierName: string | null;
 }
@@ -227,6 +254,15 @@ export interface AdminOrderDetail {
     resolvedAt: string | null;
   } | null;
   courierIssue: { reason: CourierIssueReason; message: string; at: string; status: CourierIssueStatus; resolvedAt: string | null } | null;
+  /** What the shop reported on this order. Absent from an API that does not know about it yet. */
+  shopIssue?: {
+    reason: ShopIssueReason;
+    message: string;
+    at: string;
+    status: CourierIssueStatus;
+    resolution: string | null;
+    resolvedAt: string | null;
+  } | null;
 }
 
 /** One row of `GET /admin/vendors` — the approval queue. */

@@ -67,6 +67,13 @@ export const domain: Widen<typeof reference> = {
     order_incomplete: 'Order incomplete',
     other: 'Other',
   },
+  shopIssueReason: {
+    courier_late: 'Courier late or absent',
+    courier_conduct: 'Courier’s conduct',
+    customer: 'Problem with the customer',
+    payment: 'Payment or refund',
+    other: 'Other',
+  },
   loyaltyReason: {
     order_delivered: 'Order delivered',
     referral_referred: 'Referral — welcome to Sougouba',

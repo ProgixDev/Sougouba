@@ -12,6 +12,8 @@ import type {
   Order,
   OrderItem,
   OrderStatus,
+  ShopIssue,
+  ShopIssueReason,
 } from '../types';
 
 /**
@@ -231,6 +233,18 @@ export async function submitReview(
 
 export async function replyToDispute(orderId: ID, message: string): Promise<Order | undefined> {
   return (await tryPost<Order>(`/vendors/me/orders/${orderId}/dispute/reply`, { message })) ?? undefined;
+}
+
+/**
+ * The shop reports a problem on one of its orders to Sougouba — a courier, the
+ * customer, money it contests. One per order: a second is refused (409), and
+ * that refusal throws with the server's sentence.
+ */
+export async function reportShopIssue(
+  orderId: ID,
+  input: { reason: ShopIssueReason; message: string }
+): Promise<ShopIssue> {
+  return api<ShopIssue>(`/vendors/me/orders/${orderId}/issue`, { method: 'POST', body: input });
 }
 
 async function tryPost<T>(path: string, body: unknown, method: 'POST' | 'PATCH' = 'POST'): Promise<T | undefined> {

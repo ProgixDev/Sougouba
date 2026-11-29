@@ -116,6 +116,29 @@ export const reportCourierIssueSchema = z.object({
 
 export type ReportCourierIssueInput = z.infer<typeof reportCourierIssueSchema>;
 
+/**
+ * A shop reports a problem on one of its orders (`vendor_issues`, 0068) — the
+ * shop's counterpart of a courier's report. The reasons are the ones a shop
+ * has no other way to raise: a courier who is late or behaved badly, a
+ * customer, or money it contests.
+ */
+export const reportShopIssueSchema = z.object({
+  reason: z.enum(['courier_late', 'courier_conduct', 'customer', 'payment', 'other'], {
+    message: 'Choisissez un motif',
+  }),
+  message: z.string().trim().min(5, 'Décrivez le problème').max(2000),
+});
+
+export type ReportShopIssueInput = z.infer<typeof reportShopIssueSchema>;
+
+/** The back office's queue of shop reports: the courier queue's shape. */
+export const shopIssueQuerySchema = courierIssueQuerySchema;
+export type ShopIssueQuery = CourierIssueQuery;
+
+/** Closing a shop's report takes what closing a courier's does: what was done about it. */
+export const resolveShopIssueSchema = resolveCourierIssueSchema;
+export type ResolveShopIssueInput = ResolveCourierIssueInput;
+
 // ── approval queues ─────────────────────────────────────────────────────────
 
 const applicationStatusSchema = z.enum(['pending', 'changes_requested', 'approved', 'suspended', 'rejected']);

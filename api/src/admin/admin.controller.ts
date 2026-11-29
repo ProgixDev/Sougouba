@@ -44,6 +44,8 @@ import {
   overviewQuerySchema,
   refundOrderSchema,
   resolveCourierIssueSchema,
+  resolveShopIssueSchema,
+  shopIssueQuerySchema,
   resolveDisputeSchema,
   reviewDecisionSchema,
   reviewQuerySchema,
@@ -70,6 +72,8 @@ import {
   type OverviewQuery,
   type RefundOrderInput,
   type ResolveCourierIssueInput,
+  type ResolveShopIssueInput,
+  type ShopIssueQuery,
   type ResolveDisputeInput,
   type ReviewDecisionInput,
   type ReviewQuery,
@@ -261,6 +265,35 @@ export class AdminController {
     @Body(new ZodValidationPipe(resolveCourierIssueSchema)) body: ResolveCourierIssueInput
   ) {
     return this.admin.resolveCourierIssue(adminId, orderId, body);
+  }
+
+  // ── shop issues ───────────────────────────────────────────────────────────
+  //
+  // Behind the same two permissions as the couriers' reports — « Voir les
+  // incidents », « Résoudre un incident ». A problem reported on an order is
+  // the same work whoever reported it, and a permission of its own would have
+  // to be handed, role by role, to everyone who already does that work.
+
+  @RequirePermission('courier_issues.view')
+  @Get('shop-issues')
+  shopIssues(@Query(new ZodValidationPipe(shopIssueQuerySchema)) query: ShopIssueQuery) {
+    return this.admin.listShopIssues(query);
+  }
+
+  @RequirePermission('courier_issues.view')
+  @Get('shop-issues/:orderId')
+  shopIssue(@Param('orderId', ParseUUIDPipe) orderId: string) {
+    return this.admin.shopIssueDetail(orderId);
+  }
+
+  @RequirePermission('courier_issues.resolve')
+  @Patch('shop-issues/:orderId/resolve')
+  resolveShopIssue(
+    @CurrentUser() adminId: string,
+    @Param('orderId', ParseUUIDPipe) orderId: string,
+    @Body(new ZodValidationPipe(resolveShopIssueSchema)) body: ResolveShopIssueInput
+  ) {
+    return this.admin.resolveShopIssue(adminId, orderId, body);
   }
 
   // ── approval queues ───────────────────────────────────────────────────────

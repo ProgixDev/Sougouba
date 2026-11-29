@@ -16,6 +16,7 @@ export const nav = {
     payouts: 'Virements',
     disputes: 'Litiges',
     courierIssues: 'Incidents livreurs',
+    shopIssues: 'Signalements commerces',
     support: 'Support',
     moderation: 'Modération',
     specialties: 'Spécialités',

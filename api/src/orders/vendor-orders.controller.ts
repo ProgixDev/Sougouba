@@ -1,6 +1,7 @@
 import { Body, Controller, Get, Param, ParseUUIDPipe, Patch, Post, Query, UseGuards } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 
+import { reportShopIssueSchema, type ReportShopIssueInput } from '../admin/dto/admin.dto.js';
 import { CurrentUser } from '../auth/current-user.decorator.js';
 import { SupabaseAuthGuard } from '../auth/supabase-auth.guard.js';
 import { ZodValidationPipe } from '../common/pipes/zod-validation.pipe.js';
@@ -75,5 +76,18 @@ export class VendorOrdersController {
     @Body(new ZodValidationPipe(replyDisputeSchema)) body: ReplyDisputeInput
   ) {
     return this.orders.replyToDispute(userId, id, body);
+  }
+
+  /**
+   * The shop reports a problem on the order to the platform — a courier, the
+   * customer, money it contests. One per order; read and closed in the back office.
+   */
+  @Post(':id/issue')
+  reportIssue(
+    @CurrentUser() userId: string,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body(new ZodValidationPipe(reportShopIssueSchema)) body: ReportShopIssueInput
+  ) {
+    return this.orders.reportShopIssue(userId, id, body);
   }
 }

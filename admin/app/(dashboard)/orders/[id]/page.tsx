@@ -2,7 +2,7 @@
 import { useEffect, useState } from 'react';
 import { useParams } from 'next/navigation';
 import Link from 'next/link';
-import { Ban, MapPin, MessageCircleWarning, ReceiptText, Send, TriangleAlert, Undo2 } from 'lucide-react';
+import { Ban, Flag, MapPin, MessageCircleWarning, ReceiptText, Send, TriangleAlert, Undo2 } from 'lucide-react';
 import { Breadcrumbs } from '@/components/layout/Breadcrumbs';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
@@ -19,6 +19,7 @@ import {
   CANCELLED_BY_LABELS,
   CANCEL_REASON_LABELS,
   COURIER_ISSUE_REASON_LABELS,
+  SHOP_ISSUE_REASON_LABELS,
   DISPUTE_REASON_LABELS,
   RELEASE_REASON_LABELS,
 } from '@/lib/statusMeta';
@@ -356,7 +357,7 @@ export default function OrderDetailPage() {
               <ThreadMessage author={t('orders.roles.merchant')} at={order.dispute.answeredAt!} message={order.dispute.merchantReply} muted />
             )}
           </div>
-          <Link href={`/disputes/dp_${order.id}`} className="mt-3 inline-block font-sans text-[0.8125rem] font-semibold text-primary hover:underline">
+          <Link href={`/disputes/${order.id}`} className="mt-3 inline-block font-sans text-[0.8125rem] font-semibold text-primary hover:underline">
             {t('orders.detail.dispute.link')}
           </Link>
         </Card>
@@ -369,8 +370,26 @@ export default function OrderDetailPage() {
             <Text variant="subtitle">{t('orders.detail.courierIssue.title', { reason: COURIER_ISSUE_REASON_LABELS[order.courierIssue.reason] ?? order.courierIssue.reason })}</Text>
           </div>
           <ThreadMessage author={t('orders.roles.courier')} at={order.courierIssue.at} message={order.courierIssue.message} />
-          <Link href={`/courier-issues/ci_${order.id}`} className="mt-3 inline-block font-sans text-[0.8125rem] font-semibold text-primary hover:underline">
+          <Link href={`/courier-issues/${order.id}`} className="mt-3 inline-block font-sans text-[0.8125rem] font-semibold text-primary hover:underline">
             {t('orders.detail.courierIssue.link')}
+          </Link>
+        </Card>
+      )}
+
+      {order.shopIssue && (
+        <Card className="p-5">
+          <div className="mb-3 flex items-center gap-2">
+            <Flag size={17} className="text-destructive" />
+            <Text variant="subtitle">{t('orders.detail.shopIssue.title', { reason: SHOP_ISSUE_REASON_LABELS[order.shopIssue.reason] ?? order.shopIssue.reason })}</Text>
+          </div>
+          <div className="flex flex-col gap-2">
+            <ThreadMessage author={t('orders.roles.merchant')} at={order.shopIssue.at} message={order.shopIssue.message} />
+            {order.shopIssue.resolution && order.shopIssue.resolvedAt && (
+              <ThreadMessage author="Sougouba" at={order.shopIssue.resolvedAt} message={order.shopIssue.resolution} muted />
+            )}
+          </div>
+          <Link href={`/shop-issues/${order.id}`} className="mt-3 inline-block font-sans text-[0.8125rem] font-semibold text-primary hover:underline">
+            {t('orders.detail.shopIssue.link')}
           </Link>
         </Card>
       )}
@@ -436,7 +455,10 @@ function ThreadMessage({ author, at, message, muted }: { author: string; at: str
           {formatDateTime(at)}
         </Text>
       </div>
-      <Text variant="body">{message}</Text>
+      {/* Line breaks are the writer's: a report typed in three lines reads in three. */}
+      <Text variant="body" className="whitespace-pre-line">
+        {message}
+      </Text>
     </div>
   );
 }

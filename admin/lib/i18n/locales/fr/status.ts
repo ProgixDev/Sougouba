@@ -68,6 +68,13 @@ export const status = {
     order_incomplete: 'Commande incomplète',
     other: 'Autre',
   },
+  shopIssueReason: {
+    courier_late: 'Livreur en retard ou absent',
+    courier_conduct: 'Comportement du livreur',
+    customer: 'Problème avec le client',
+    payment: 'Paiement ou remboursement',
+    other: 'Autre',
+  },
   vehicle: {
     bike: 'Vélo',
     scooter: 'Scooter',

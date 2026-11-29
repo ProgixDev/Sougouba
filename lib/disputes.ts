@@ -1,4 +1,4 @@
-import type { CourierIssueReason, DisputeReason, Order, OrderDispute } from '@/data/types';
+import type { CourierIssueReason, DisputeReason, Order, OrderDispute, ShopIssueReason } from '@/data/types';
 import type { MessageKey, TFunction } from '@/lib/i18n';
 
 /**
@@ -97,4 +97,30 @@ export function courierIssueKey(reason: CourierIssueReason): MessageKey {
 export function canReportIssue(order: Order): boolean {
   if (order.courierIssue) return false;
   return order.status === 'ready' || order.status === 'out_for_delivery';
+}
+
+// ── the shop's side ─────────────────────────────────────────────────────────
+
+/**
+ * What a shop can report to Sougouba on an order, in the order these happen
+ * behind a counter: a bag that is ready and nobody to carry it leads by a
+ * distance. "Autre" last, as everywhere.
+ */
+export const shopIssueReasons: ShopIssueReason[] = ['courier_late', 'courier_conduct', 'customer', 'payment', 'other'];
+
+export function shopIssueKey(reason: ShopIssueReason): MessageKey {
+  return `domain.shopIssueReason.${reason}` as MessageKey;
+}
+
+/**
+ * Whether the shop can report this order.
+ *
+ * At any stage — a refund is contested days after the delivery — but once per
+ * order: a second would overwrite what Sougouba is reading. `shopIssue` is
+ * `null` when the shop has reported nothing and *absent* when the server is
+ * older than the feature, in which case there is nowhere to send a report and
+ * no button should promise one.
+ */
+export function canReportShopIssue(order: Order): boolean {
+  return order.shopIssue === null;
 }

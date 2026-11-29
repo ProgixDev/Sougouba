@@ -76,6 +76,22 @@ export const portal = {
         title: 'Incident livreur — {reason}',
         courier: 'Livreur',
       },
+      /** The shop's own report on the order, addressed to Sougouba. */
+      shopIssue: {
+        title: 'Votre signalement à Sougouba — {reason}',
+        you: 'Vous',
+        waiting: 'L’équipe Sougouba a reçu votre signalement et vous répondra ici.',
+        formTitle: 'Signaler un problème à Sougouba',
+        formNote:
+          'Un livreur en retard, un client, un paiement contesté : votre signalement est transmis à l’équipe Sougouba. Il ne change rien à la commande, et ni le client ni le livreur ne le voient.',
+        reason: 'Motif',
+        choose: 'Choisir un motif',
+        message: 'Ce qui s’est passé',
+        send: 'Envoyer le signalement',
+        describe: 'Décrivez brièvement ce qui s’est passé.',
+        failed: 'Signalement impossible. Veuillez réessayer.',
+        sent: 'Signalement envoyé à Sougouba.',
+      },
     },
   },
   products: {

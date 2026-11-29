@@ -29,6 +29,7 @@ function actionLabel(action: string): string {
     'user.unblock': t('audit.actions.user_unblock'),
     'dispute.resolve': t('audit.actions.dispute_resolve'),
     'courier_issue.resolve': t('audit.actions.courier_issue_resolve'),
+    'vendor_issue.resolve': t('audit.actions.vendor_issue_resolve'),
     'order.refund': t('audit.actions.order_refund'),
     'order.receipt_resend': t('audit.actions.order_receipt_resend'),
     'settings.update': t('audit.actions.settings_update'),

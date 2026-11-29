@@ -25,6 +25,7 @@ export type AdminAction =
   | 'courier.request_changes'
   | 'dispute.resolve'
   | 'courier_issue.resolve'
+  | 'vendor_issue.resolve'
   | 'settings.update'
   | 'order.refund'
   | 'order.cancel'
@@ -59,6 +60,8 @@ export const ADMIN_ACTIONS: AdminAction[] = [
   'courier.request_changes',
   'dispute.resolve',
   'courier_issue.resolve',
+  // A shop's report closed — written by `admin_resolve_vendor_issue`, against the order.
+  'vendor_issue.resolve',
   'settings.update',
   'order.refund',
   'order.cancel',

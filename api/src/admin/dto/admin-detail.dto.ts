@@ -188,6 +188,17 @@ export interface AdminOrderDetail {
   } | null;
 
   courierIssue: { reason: string; message: string; at: Date; status: string; resolvedAt: Date | null } | null;
+
+  /** What the shop reported on this order to the platform, if anything (`vendor_issues`). */
+  shopIssue: {
+    reason: string;
+    message: string;
+    at: string;
+    status: string;
+    /** What the platform answered; null while the report is open. */
+    resolution: string | null;
+    resolvedAt: string | null;
+  } | null;
 }
 
 /** `GET /admin/vendors/:id` — the merchant file a reviewer decides on. */

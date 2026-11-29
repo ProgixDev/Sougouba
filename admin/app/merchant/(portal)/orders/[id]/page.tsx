@@ -1,23 +1,28 @@
 'use client';
 import { useEffect, useState } from 'react';
 import { useParams } from 'next/navigation';
-import { MapPin, MessageCircleWarning, TriangleAlert } from 'lucide-react';
+import { Flag, MapPin, MessageCircleWarning, TriangleAlert } from 'lucide-react';
 import { Breadcrumbs } from '@/components/layout/Breadcrumbs';
 import { Card } from '@/components/ui/Card';
 import { Text } from '@/components/ui/Text';
 import { StatusBadge } from '@/components/data/StatusBadge';
 import { Skeleton } from '@/components/data/Skeleton';
-import { getMerchantOrder } from '@/lib/api/merchantOrders';
+import { Button } from '@/components/ui/Button';
+import { SelectField, TextArea } from '@/components/merchant/fields';
+import { useToast } from '@/components/Toast';
+import { ApiError } from '@/lib/api/client';
+import { getMerchantOrder, reportShopIssue } from '@/lib/api/merchantOrders';
 import {
   orderStatusMeta,
   CANCELLED_BY_LABELS,
   CANCEL_REASON_LABELS,
   COURIER_ISSUE_REASON_LABELS,
   DISPUTE_REASON_LABELS,
+  SHOP_ISSUE_REASON_LABELS,
 } from '@/lib/statusMeta';
 import { formatCad, formatDateTime } from '@/lib/format';
 import { t, useLocale } from '@/lib/i18n';
-import type { Order } from '@/lib/types';
+import type { Order, ShopIssue, ShopIssueReason } from '@/lib/types';
 
 export default function MerchantOrderDetailPage() {
   useLocale();
@@ -167,7 +172,104 @@ export default function MerchantOrderDetailPage() {
           <ThreadMessage author={t('portal.orders.detail.courierIssue.courier')} at={order.courierIssue.at} message={order.courierIssue.message} />
         </Card>
       )}
+
+      {/* The shop's own word to Sougouba: what it reported and the answer, or —
+          once per order — the form to report. `shopIssue` is absent on a server
+          older than the feature, and then neither is shown. */}
+      {order.shopIssue ? (
+        <Card className="p-5">
+          <div className="mb-3 flex items-center gap-2">
+            <Flag size={17} className="text-muted-foreground" />
+            <Text variant="subtitle">
+              {t('portal.orders.detail.shopIssue.title', { reason: SHOP_ISSUE_REASON_LABELS[order.shopIssue.reason] ?? order.shopIssue.reason })}
+            </Text>
+          </div>
+          <div className="flex flex-col gap-3">
+            <ThreadMessage author={t('portal.orders.detail.shopIssue.you')} at={order.shopIssue.at} message={order.shopIssue.message} muted />
+            {order.shopIssue.resolution && order.shopIssue.resolvedAt && (
+              <ThreadMessage author="Sougouba" at={order.shopIssue.resolvedAt} message={order.shopIssue.resolution} />
+            )}
+          </div>
+          {order.shopIssue.status === 'open' && (
+            <Text variant="caption" tone="muted" className="mt-3">
+              {t('portal.orders.detail.shopIssue.waiting')}
+            </Text>
+          )}
+        </Card>
+      ) : order.shopIssue === null ? (
+        <ReportForm orderId={order.id} onSent={(shopIssue) => setOrder({ ...order, shopIssue })} />
+      ) : null}
     </div>
+  );
+}
+
+const SHOP_ISSUE_REASONS: ShopIssueReason[] = ['courier_late', 'courier_conduct', 'customer', 'payment', 'other'];
+
+/** The shop reports a problem on this order to Sougouba: a reason, a few words, once. */
+function ReportForm({ orderId, onSent }: { orderId: string; onSent: (issue: ShopIssue) => void }) {
+  useLocale();
+  const toast = useToast();
+  const [reason, setReason] = useState<ShopIssueReason | ''>('');
+  const [message, setMessage] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  async function send() {
+    if (!reason || busy) return;
+    if (message.trim().length < 5) {
+      setError(t('portal.orders.detail.shopIssue.describe'));
+      return;
+    }
+    setError(null);
+    setBusy(true);
+    try {
+      onSent(await reportShopIssue(orderId, { reason, message: message.trim() }));
+      toast('success', t('portal.orders.detail.shopIssue.sent'));
+    } catch (e) {
+      // The server's own sentence when the refusal is ours to fix ("already reported").
+      setError(e instanceof ApiError && e.status >= 400 && e.status < 500 && e.message ? e.message : t('portal.orders.detail.shopIssue.failed'));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <Card className="p-5">
+      <div className="mb-1 flex items-center gap-2">
+        <Flag size={17} className="text-muted-foreground" />
+        <Text variant="subtitle">{t('portal.orders.detail.shopIssue.formTitle')}</Text>
+      </div>
+      <Text variant="caption" tone="muted" className="mb-4 max-w-2xl">
+        {t('portal.orders.detail.shopIssue.formNote')}
+      </Text>
+      <div className="flex max-w-2xl flex-col gap-4">
+        <SelectField
+          label={t('portal.orders.detail.shopIssue.reason')}
+          value={reason}
+          onChange={(value) => setReason(value as ShopIssueReason | '')}
+          placeholder={t('portal.orders.detail.shopIssue.choose')}
+          options={SHOP_ISSUE_REASONS.map((value) => ({ value, label: SHOP_ISSUE_REASON_LABELS[value] }))}
+          required
+        />
+        <TextArea
+          label={t('portal.orders.detail.shopIssue.message')}
+          value={message}
+          onChange={(value) => {
+            setMessage(value);
+            setError(null);
+          }}
+          rows={3}
+          maxLength={2000}
+          error={error ?? undefined}
+          required
+        />
+        <div>
+          <Button variant="primary" onClick={send} disabled={!reason || busy}>
+            {t('portal.orders.detail.shopIssue.send')}
+          </Button>
+        </div>
+      </div>
+    </Card>
   );
 }
 
@@ -203,7 +305,10 @@ function ThreadMessage({ author, at, message, muted }: { author: string; at: str
           {formatDateTime(at)}
         </Text>
       </div>
-      <Text variant="body">{message}</Text>
+      {/* Line breaks are the writer's: a report typed in three lines reads in three. */}
+      <Text variant="body" className="whitespace-pre-line">
+        {message}
+      </Text>
     </div>
   );
 }

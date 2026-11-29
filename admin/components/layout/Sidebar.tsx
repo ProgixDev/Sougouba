@@ -6,6 +6,7 @@ import {
   LayoutDashboard,
   Store,
   Bike,
+  Flag,
   Package,
   MessageCircleWarning,
   TriangleAlert,
@@ -29,6 +30,7 @@ export interface SidebarCounts {
   pendingCouriers: number;
   openDisputes: number;
   openCourierIssues: number;
+  openShopIssues: number;
   supportWaiting: number;
 }
 
@@ -60,6 +62,7 @@ export const NAV_GROUPS = (counts: SidebarCounts): NavGroup[] => [
     items: [
       { href: '/disputes', label: t('nav.admin.disputes'), icon: MessageCircleWarning, count: counts.openDisputes },
       { href: '/courier-issues', label: t('nav.admin.courierIssues'), icon: TriangleAlert, count: counts.openCourierIssues },
+      { href: '/shop-issues', label: t('nav.admin.shopIssues'), icon: Flag, count: counts.openShopIssues },
       { href: '/support', label: t('nav.admin.support'), icon: Headset, count: counts.supportWaiting },
       { href: '/moderation', label: t('nav.admin.moderation'), icon: ShieldAlert, count: 0 },
     ],

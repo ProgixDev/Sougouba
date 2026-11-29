@@ -10,6 +10,8 @@ import {
 } from '@nestjs/common';
 import type { PostgrestError } from '@supabase/supabase-js';
 
+import type { ReportShopIssueInput } from '../admin/dto/admin.dto.js';
+import { camelize } from '../db/case.js';
 import type { Db } from '../db/client.js';
 import { DB } from '../db/db.module.js';
 import { unwrap, unwrapRpc } from '../db/unwrap.js';
@@ -447,6 +449,7 @@ export class OrdersService {
       revealPin: scope === 'customer',
       courierCard: true,
       review: scope,
+      shopIssue: scope === 'merchant',
     });
     return order;
   }
@@ -489,6 +492,42 @@ export class OrdersService {
     return unwrap<Record<string, { count: number; amountCad: number }>>(
       this.db.rpc('vendor_order_summary', { p_vendor_id: vendor.id })
     );
+  }
+
+  /**
+   * The shop reports a problem on one of its orders: a courier who is late or
+   * behaved badly, a customer, money it contests (CDC addendum v1.1, §04 —
+   * disputes « entre consommateurs, commerçants et livreurs »).
+   *
+   * Changes nothing else, like a courier's report: it is a message to the
+   * platform, read in the back office, and the order goes on as it was. On any
+   * of the shop's orders, at any stage — a refund is contested after delivery.
+   *
+   * One report per order: reopening would overwrite what the shop first said,
+   * which is the part an administrator is reading. The unique violation is
+   * what says so.
+   */
+  async reportShopIssue(userId: string, orderId: string, input: ReportShopIssueInput) {
+    const vendor = await this.vendorOwnedBy(userId);
+    const order = await unwrap<{ id: string } | null>(
+      this.db.from('orders').select('id').eq('id', orderId).eq('vendor_id', vendor.id).maybeSingle()
+    );
+    // Another shop's order, or none: the same answer, so an id cannot be probed.
+    if (!order) throw new NotFoundException('Order not found');
+
+    const { data, error } = await this.db
+      .from('vendor_issues')
+      .insert({ order_id: orderId, reason: input.reason, message: input.message, status: 'open' })
+      .select('order_id, reason, message, at, status, resolution, resolved_at')
+      .maybeSingle();
+    if (error) {
+      if (error.code === UNIQUE_VIOLATION) throw new ConflictException('Un signalement existe déjà pour cette commande');
+      throw unexpectedDbError(error);
+    }
+
+    this.logger.warn(`Shop ${vendor.id} reported "${input.reason}" on order ${orderId}`);
+    const { orderId: _orderId, ...issue } = camelize<Record<string, unknown>>(data ?? {});
+    return issue;
   }
 
   /**
@@ -557,6 +596,8 @@ export class OrdersService {
         revealPin: ownership.column === 'customer_id',
         courierCard: true,
         review: ownership.column === 'customer_id' ? 'customer' : 'merchant',
+        // No `shopIssue` here: the queue does not show it, and it is read when
+        // the shop opens one order (`byId`) — one query less on every list read.
       }),
       total: count ?? 0,
       limit: query.limit,

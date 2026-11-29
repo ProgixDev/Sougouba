@@ -299,6 +299,35 @@ export interface CourierIssue {
   at: string;
 }
 
+/**
+ * Why a shop reported an order to the platform.
+ *
+ * Its own list again: what a shop cannot settle with anyone but Sougouba — the
+ * courier who is late or never came, how a courier behaved, a customer, or
+ * money it contests. What was in the bag is the shopper's to report
+ * (`DisputeReason`), and the shop answers that one where it is.
+ */
+export type ShopIssueReason = 'courier_late' | 'courier_conduct' | 'customer' | 'payment' | 'other';
+
+/**
+ * A problem the shop raised on one of its orders, addressed to the platform
+ * (CDC addendum v1.1, §04 — disputes « entre consommateurs, commerçants et
+ * livreurs »). One per order. The back office closes it with a note —
+ * `resolution`, the answer the shop reads under its own words.
+ *
+ * Only the shop reads it: it may be about the shopper or the courier looking
+ * at the same order.
+ */
+export interface ShopIssue {
+  reason: ShopIssueReason;
+  message: string;
+  at: string;
+  status: 'open' | 'resolved';
+  /** What Sougouba answered; null while the report is open. */
+  resolution: string | null;
+  resolvedAt: string | null;
+}
+
 export interface OrderItem {
   productId: ID;
   name: string;
@@ -361,6 +390,8 @@ export interface Order {
   delivery?: OrderDelivery;
   /** Absent unless the courier flagged a problem on the road. */
   courierIssue?: CourierIssue;
+  /** The shop's own report to the platform. On the shop's reads only; null when it made none. */
+  shopIssue?: ShopIssue | null;
   /** Absent until the shopper rates the order. Null-ish for a courier, who is never shown it. */
   review?: OrderReview | null;
   /** Who ended the order early, and why. Null unless it is cancelled. */

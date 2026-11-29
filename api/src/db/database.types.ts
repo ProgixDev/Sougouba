@@ -2133,6 +2133,54 @@ export type Database = {
           },
         ]
       }
+      vendor_issues: {
+        Row: {
+          at: string
+          message: string
+          order_id: string
+          reason: Database["public"]["Enums"]["vendor_issue_reason"]
+          resolution: string | null
+          resolved_at: string | null
+          resolved_by: string | null
+          status: Database["public"]["Enums"]["vendor_issue_status"]
+        }
+        Insert: {
+          at?: string
+          message: string
+          order_id: string
+          reason: Database["public"]["Enums"]["vendor_issue_reason"]
+          resolution?: string | null
+          resolved_at?: string | null
+          resolved_by?: string | null
+          status?: Database["public"]["Enums"]["vendor_issue_status"]
+        }
+        Update: {
+          at?: string
+          message?: string
+          order_id?: string
+          reason?: Database["public"]["Enums"]["vendor_issue_reason"]
+          resolution?: string | null
+          resolved_at?: string | null
+          resolved_by?: string | null
+          status?: Database["public"]["Enums"]["vendor_issue_status"]
+        }
+        Relationships: [
+          {
+            foreignKeyName: "vendor_issues_order_id_fkey"
+            columns: ["order_id"]
+            isOneToOne: true
+            referencedRelation: "orders"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "vendor_issues_resolved_by_fkey"
+            columns: ["resolved_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       vendor_registrations: {
         Row: {
           bank_document_path: string | null
@@ -2616,6 +2664,25 @@ export type Database = {
         SetofOptions: {
           from: "*"
           to: "disputes"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
+      admin_resolve_vendor_issue: {
+        Args: { p_admin_id: string; p_note: string; p_order_id: string }
+        Returns: {
+          at: string
+          message: string
+          order_id: string
+          reason: Database["public"]["Enums"]["vendor_issue_reason"]
+          resolution: string | null
+          resolved_at: string | null
+          resolved_by: string | null
+          status: Database["public"]["Enums"]["vendor_issue_status"]
+        }
+        SetofOptions: {
+          from: "*"
+          to: "vendor_issues"
           isOneToOne: true
           isSetofReturn: false
         }
@@ -3284,6 +3351,13 @@ export type Database = {
       support_conversation_status: "open" | "escalated" | "closed"
       support_message_role: "user" | "assistant" | "system" | "agent"
       vehicle_type: "bike" | "scooter" | "car"
+      vendor_issue_reason:
+        | "courier_late"
+        | "courier_conduct"
+        | "customer"
+        | "payment"
+        | "other"
+      vendor_issue_status: "open" | "resolved"
       vendor_status:
         | "pending"
         | "approved"
@@ -3483,6 +3557,14 @@ export const Constants = {
       support_conversation_status: ["open", "escalated", "closed"],
       support_message_role: ["user", "assistant", "system", "agent"],
       vehicle_type: ["bike", "scooter", "car"],
+      vendor_issue_reason: [
+        "courier_late",
+        "courier_conduct",
+        "customer",
+        "payment",
+        "other",
+      ],
+      vendor_issue_status: ["open", "resolved"],
       vendor_status: [
         "pending",
         "approved",

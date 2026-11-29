@@ -43,6 +43,7 @@ export const audit = {
     user_unblock: 'Compte débloqué',
     dispute_resolve: 'Litige résolu',
     courier_issue_resolve: 'Incident résolu',
+    vendor_issue_resolve: 'Signalement d’un commerce traité',
     order_refund: 'Commande remboursée',
     order_cancel: 'Commande annulée',
     order_receipt_resend: 'Reçu renvoyé',

@@ -55,6 +55,7 @@ const ACTION_LABELS: Record<string, { label: string; tone: Tone }> = lazy(() => 
   'user.unblock': { label: translate('audit.actions.user_unblock'), tone: 'success' },
   'dispute.resolve': { label: translate('audit.actions.dispute_resolve'), tone: 'primary' },
   'courier_issue.resolve': { label: translate('audit.actions.courier_issue_resolve'), tone: 'primary' },
+  'vendor_issue.resolve': { label: translate('audit.actions.vendor_issue_resolve'), tone: 'primary' },
   'order.refund': { label: translate('audit.actions.order_refund'), tone: 'warning' },
   'order.cancel': { label: translate('audit.actions.order_cancel'), tone: 'destructive' },
   'order.receipt_resend': { label: translate('audit.actions.order_receipt_resend'), tone: 'secondary' },

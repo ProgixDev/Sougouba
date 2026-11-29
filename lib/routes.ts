@@ -69,6 +69,8 @@ export const dynamicRoutes = {
   /** Post-checkout success screen — separate from order detail so it can't be back-navigated into. */
   orderConfirmed: '/(customer)/order-confirmed/[id]',
   businessOrderDetail: '/(business)/order/[id]',
+  /** The shop reports a problem on an order to Sougouba. */
+  businessOrderReport: '/(business)/report/[id]',
   /** Product editor. The create case is the static sibling `/(business)/product/new`. */
   businessProductEdit: '/(business)/product/[id]',
   /** The courier's live run: map, pickup and drop-off. */

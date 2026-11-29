@@ -1,0 +1,42 @@
+/** Problems shops report on their orders: the queue, and one report. */
+export const shopIssues = {
+  list: {
+    title: 'Signalements commerces',
+    description: 'Problèmes signalés par les commerces sur leurs commandes : livreur, client, paiement.',
+    tabs: {
+      open: 'Ouverts',
+      resolved: 'Traités',
+      all: 'Tous',
+    },
+    columns: {
+      order: 'Commande',
+      shop: 'Commerce',
+      reason: 'Motif',
+      courier: 'Livreur',
+      reported: 'Signalé',
+      status: 'Statut',
+    },
+    empty: {
+      title: 'Aucun signalement',
+      description: 'Aucun signalement ne correspond à ce filtre pour le moment.',
+    },
+  },
+  detail: {
+    notFound: 'Signalement introuvable',
+    title: 'Signalement — {reason}',
+    noCourier: 'Aucun livreur assigné',
+    customer: 'Client : {name}',
+    orderLink: 'Commande #{id}',
+    shopLink: 'Fiche du commerce',
+    markResolved: 'Marquer traité',
+    report: 'Message du commerce',
+    resolvedOn: 'Traité le {date}',
+    confirm: {
+      title: 'Marquer ce signalement comme traité ?',
+      description:
+        'Expliquez ce qui a été fait. La note est ajoutée au signalement : c’est la réponse que le commerce lira dans son application.',
+      noteLabel: 'Réponse au commerce',
+    },
+    resolved: 'Signalement marqué comme traité. Le commerce est prévenu.',
+  },
+};

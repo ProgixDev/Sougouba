@@ -1,0 +1,171 @@
+import { router, useLocalSearchParams } from 'expo-router';
+import { Flag } from 'lucide-react-native';
+import { useEffect, useState } from 'react';
+import { KeyboardAvoidingView, Platform, Pressable, ScrollView, View } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+
+import { BackHeader, Button, EmptyState, Input, Skeleton, Text } from '@/components/ui';
+import { ordersApi } from '@/data/api';
+import { ApiError } from '@/data/http';
+import type { Order, ShopIssueReason } from '@/data/types';
+import { useThemeColors } from '@/hooks/useColorScheme';
+import { canReportShopIssue, shopIssueKey, shopIssueReasons } from '@/lib/disputes';
+import { useT } from '@/lib/i18n/useT';
+
+/**
+ * The shop reports a problem on an order to Sougouba.
+ *
+ * The courier's report screen, for the shop — with the shop's own reasons
+ * (`shopIssueReasons`): the courier who never came, how one behaved, a
+ * customer, money it contests. A shop could answer a customer's dispute but had
+ * nowhere to open one of its own (CDC addendum v1.1, §04).
+ *
+ * Sending it changes nothing about the order, and the copy says so: a report
+ * button that quietly cancelled an order would be the worst possible surprise.
+ */
+export default function BusinessOrderReportScreen() {
+  const t = useT();
+  const { id } = useLocalSearchParams<{ id: string }>();
+  const colors = useThemeColors();
+
+  const [order, setOrder] = useState<Order | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [reason, setReason] = useState<ShopIssueReason | null>(null);
+  const [message, setMessage] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    ordersApi
+      .getOrderById(id)
+      .then((found) => {
+        if (active) setOrder(found ?? null);
+      })
+      .catch(() => undefined)
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [id]);
+
+  async function submit() {
+    if (!order || !reason || busy) return;
+    if (message.trim().length < 5) {
+      setError(t('business.orderReport.describe'));
+      return;
+    }
+    setError(null);
+    setBusy(true);
+    try {
+      await ordersApi.reportShopIssue(order.id, { reason, message: message.trim() });
+      // Back to the order, which reads itself again on focus and shows the report.
+      router.back();
+    } catch (e) {
+      // The server's own sentence when the refusal is ours to fix ("already
+      // reported"); the generic one when something is simply broken.
+      setError(e instanceof ApiError && e.isClientError && e.message ? e.message : t('business.orderReport.failed'));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <SafeAreaView className="flex-1 bg-background" edges={['top', 'bottom']}>
+      <BackHeader title={t('business.orderReport.title')} />
+
+      {loading ? (
+        <View className="px-5 gap-4">
+          <Skeleton height={40} radius={12} />
+          <Skeleton height={180} radius={20} />
+        </View>
+      ) : !order ? (
+        <View className="flex-1 items-center justify-center">
+          <EmptyState
+            icon={Flag}
+            title={t('business.orderDetail.notFoundTitle')}
+            description={t('business.orderDetail.notFoundBody')}
+          />
+        </View>
+      ) : !canReportShopIssue(order) ? (
+        <View className="flex-1 items-center justify-center">
+          <EmptyState
+            icon={Flag}
+            title={order.shopIssue ? t('business.orderReport.alreadyTitle') : t('business.orderReport.unavailableTitle')}
+            description={order.shopIssue ? t('business.orderReport.alreadyBody') : t('business.orderReport.unavailableBody')}
+          />
+        </View>
+      ) : (
+        <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} className="flex-1">
+          <ScrollView
+            showsVerticalScrollIndicator={false}
+            keyboardShouldPersistTaps="handled"
+            contentContainerStyle={{ padding: 20, paddingBottom: 40, gap: 20 }}
+          >
+            <Text variant="caption" tone="muted" className="text-[13px] leading-[19px]">
+              {t('business.orderReport.note')}
+            </Text>
+
+            <View className="gap-2.5">
+              {shopIssueReasons.map((key) => {
+                const selected = reason === key;
+                return (
+                  <Pressable
+                    key={key}
+                    accessibilityRole="button"
+                    accessibilityState={{ selected }}
+                    onPress={() => setReason(key)}
+                    className={`h-14 rounded-2xl border-[1.5px] px-4 flex-row items-center ${
+                      selected ? 'border-primary bg-primary/10' : 'border-border bg-card'
+                    }`}
+                  >
+                    <Text variant="caption" weight={selected ? 'bold' : 'medium'} className="flex-1">
+                      {t(shopIssueKey(key))}
+                    </Text>
+                    {selected ? (
+                      <View className="w-5 h-5 rounded-full bg-primary items-center justify-center">
+                        <Text
+                          variant="caption"
+                          weight="bold"
+                          className="text-[11px]"
+                          style={{ color: colors.primaryForeground }}
+                        >
+                          ✓
+                        </Text>
+                      </View>
+                    ) : null}
+                  </Pressable>
+                );
+              })}
+            </View>
+
+            <Input
+              label={t('business.orderReport.whatHappened')}
+              value={message}
+              onChangeText={(text) => {
+                setMessage(text);
+                setError(null);
+              }}
+              multiline
+              autoCapitalize="sentences"
+              error={error ?? undefined}
+              required
+            />
+
+            <Button
+              label={t('business.orderReport.submit')}
+              variant="primary"
+              size="lg"
+              fullWidth
+              disabled={!reason}
+              loading={busy}
+              onPress={submit}
+            />
+          </ScrollView>
+        </KeyboardAvoidingView>
+      )}
+    </SafeAreaView>
+  );
+}

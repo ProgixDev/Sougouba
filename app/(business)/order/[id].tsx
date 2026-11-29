@@ -1,10 +1,10 @@
-import { router, useLocalSearchParams } from 'expo-router';
-import { Bike, Car, Clock3, MapPin, Receipt, Truck, User } from 'lucide-react-native';
-import { useEffect, useState } from 'react';
-import { Alert, ScrollView, View } from 'react-native';
+import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
+import { Bike, Car, ChevronRight, Clock3, Flag, MapPin, Receipt, Truck, User } from 'lucide-react-native';
+import { useCallback, useState } from 'react';
+import { Alert, Pressable, ScrollView, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { DisputeCard } from '@/components/business';
+import { DisputeCard, ShopIssueCard } from '@/components/business';
 import { OrderStatusTimeline } from '@/components/customer';
 import { useThemeColors } from '@/hooks/useColorScheme';
 import { Badge, BackHeader, Button, EmptyState, PriceSummary, Skeleton, StarRating, Text } from '@/components/ui';
@@ -13,7 +13,7 @@ import type { Courier, Order } from '@/data/types';
 import { customerName } from '@/lib/customerNames';
 import { useT } from '@/lib/i18n/useT';
 import { cancellationReasonKey, cancelledByKey } from '@/lib/cancellation';
-import { courierIssueKey } from '@/lib/disputes';
+import { canReportShopIssue, courierIssueKey } from '@/lib/disputes';
 import { formatCad, formatDate, formatTime } from '@/lib/format';
 import {
   advanceActionKey,
@@ -22,7 +22,7 @@ import {
   orderStatusKey,
   orderStatusTone,
 } from '@/lib/orderStatus';
-import { routes } from '@/lib/routes';
+import { dynamicRoutes, routes } from '@/lib/routes';
 import { orderReference } from '@/lib/orderRef';
 
 export default function BusinessOrderDetailScreen() {
@@ -34,26 +34,34 @@ export default function BusinessOrderDetailScreen() {
   const [loading, setLoading] = useState(true);
   const [updating, setUpdating] = useState(false);
 
-  useEffect(() => {
-    if (!id) return;
-    let active = true;
-    ordersApi
-      .getOrderById(id)
-      .then(async (found) => {
-        if (!active) return;
-        setOrder(found ?? null);
-        // Who is carrying it. The shop cannot act on the courier, but "en
-        // attente d'un livreur" and "Moussa est en route" are different answers
-        // to the customer standing at the counter asking where their order is.
-        setCourier((found?.delivery?.courier as Courier | undefined) ?? null);
-      })
-      .finally(() => {
-        if (active) setLoading(false);
-      });
-    return () => {
-      active = false;
-    };
-  }, [id]);
+  // Read each time the screen comes to the front, not once: coming back from
+  // the report screen must show the report that was just sent, and an order
+  // left open on the counter should not go stale behind another screen.
+  useFocusEffect(
+    useCallback(() => {
+      if (!id) return;
+      let active = true;
+      ordersApi
+        .getOrderById(id)
+        .then(async (found) => {
+          if (!active) return;
+          setOrder(found ?? null);
+          // Who is carrying it. The shop cannot act on the courier, but "en
+          // attente d'un livreur" and "Moussa est en route" are different answers
+          // to the customer standing at the counter asking where their order is.
+          setCourier((found?.delivery?.courier as Courier | undefined) ?? null);
+        })
+        // A re-read that fails leaves what is on screen; the first one falls
+        // through to "not found".
+        .catch(() => undefined)
+        .finally(() => {
+          if (active) setLoading(false);
+        });
+      return () => {
+        active = false;
+      };
+    }, [id])
+  );
 
   async function reply(message: string) {
     if (!order) return;
@@ -287,6 +295,35 @@ export default function BusinessOrderDetailScreen() {
             <Section title={t('common.tracking')}>
               <OrderStatusTimeline order={order} courierName={courier?.fullName} />
             </Section>
+
+            {/* The shop's own word to Sougouba: what it reported and the answer,
+                or — once per order — the way to report. Last on the screen: it
+                is the exception, not the order. */}
+            {order.shopIssue ? (
+              <View className="gap-3">
+                <Text variant="label" tone="muted">
+                  {t('business.orderReport.cardTitle')}
+                </Text>
+                <ShopIssueCard issue={order.shopIssue} />
+              </View>
+            ) : canReportShopIssue(order) ? (
+              <Pressable
+                accessibilityRole="button"
+                onPress={() => router.push({ pathname: dynamicRoutes.businessOrderReport, params: { id: order.id } })}
+                className="flex-row items-center gap-3 rounded-2xl border border-border p-4 active:bg-muted"
+              >
+                <Flag size={16} color={colors.mutedForeground} strokeWidth={2} />
+                <View className="flex-1 gap-0.5">
+                  <Text variant="caption" weight="medium" className="text-[13px]">
+                    {t('business.orderDetail.reportAction')}
+                  </Text>
+                  <Text variant="caption" tone="muted" className="text-[11px] leading-[15px]">
+                    {t('business.orderDetail.reportHint')}
+                  </Text>
+                </View>
+                <ChevronRight size={16} color={colors.mutedForeground} strokeWidth={2} />
+              </Pressable>
+            ) : null}
           </View>
         )}
       </ScrollView>

@@ -70,6 +70,13 @@ export const status: Shape<typeof fr> = {
     order_incomplete: 'Incomplete order',
     other: 'Other',
   },
+  shopIssueReason: {
+    courier_late: 'Courier late or absent',
+    courier_conduct: 'Courier’s conduct',
+    customer: 'Problem with the customer',
+    payment: 'Payment or refund',
+    other: 'Other',
+  },
   vehicle: {
     bike: 'Bicycle',
     scooter: 'Scooter',

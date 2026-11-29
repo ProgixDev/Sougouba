@@ -94,6 +94,13 @@ export const domain = {
     order_incomplete: 'Commande incomplète',
     other: 'Autre',
   },
+  shopIssueReason: {
+    courier_late: 'Livreur en retard ou absent',
+    courier_conduct: 'Comportement du livreur',
+    customer: 'Problème avec le client',
+    payment: 'Paiement ou remboursement',
+    other: 'Autre',
+  },
   loyaltyReason: {
     order_delivered: 'Commande livrée',
     referral_referred: 'Parrainage — bienvenue chez Sougouba',

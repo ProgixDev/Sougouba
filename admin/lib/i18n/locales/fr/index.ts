@@ -17,10 +17,11 @@ import { portal } from './portal';
 import { portalProduct } from './portalProduct';
 import { portalShop } from './portalShop';
 import { settings } from './settings';
+import { shopIssues } from './shopIssues';
 import { specialties } from './specialties';
 import { status } from './status';
 import { support } from './support';
 import { users } from './users';
 
 /** Every message, by area. French is the reference: its keys are what `t()` accepts. */
-export const fr = { account, admins, audit, auth, common, courierIssues, couriers, disputes, merchantLogin, merchants, moderation, nav, orders, overview, payouts, portal, portalProduct, portalShop, settings, specialties, status, support, users };
+export const fr = { account, admins, audit, auth, common, courierIssues, couriers, disputes, merchantLogin, merchants, moderation, nav, orders, overview, payouts, portal, portalProduct, portalShop, settings, shopIssues, specialties, status, support, users };

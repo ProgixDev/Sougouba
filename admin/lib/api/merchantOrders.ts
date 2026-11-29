@@ -1,5 +1,5 @@
-import type { ID, Order, OrderStatus } from '../types';
-import { ApiError, merchantApiGet, type Page } from './client';
+import type { ID, Order, OrderStatus, ShopIssue, ShopIssueReason } from '../types';
+import { ApiError, merchantApiGet, merchantApiPost, type Page } from './client';
 
 /**
  * Order reads for the **merchant portal**, from the API's merchant endpoints.
@@ -60,6 +60,14 @@ export async function getOrdersPulse(): Promise<OrdersPulse> {
     const newest = waiting.items[0]?.createdAt ?? null;
     return { waiting: waiting.total, newestWaitingAt: newest, active: waiting.total, signature: `${waiting.total}:${newest ?? ''}` };
   }
+}
+
+/**
+ * The shop reports a problem on one of its orders to Sougouba. One per order:
+ * a second is refused, and the refusal throws with the server's sentence.
+ */
+export async function reportShopIssue(orderId: ID, input: { reason: ShopIssueReason; message: string }): Promise<ShopIssue> {
+  return merchantApiPost<ShopIssue>(`/vendors/me/orders/${orderId}/issue`, input);
 }
 
 /** `undefined` for an order that is not this shop's — or not there at all; the API answers both alike. */

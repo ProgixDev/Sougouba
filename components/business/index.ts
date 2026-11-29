@@ -16,6 +16,7 @@ export { OrderQueueCard } from './OrderQueueCard';
 export { MerchantPayoutCard } from './MerchantPayoutCard';
 export { PayoutSummary } from './PayoutSummary';
 export { PendingApproval } from './PendingApproval';
+export { ShopIssueCard } from './ShopIssueCard';
 export { ShopSignupForm } from './ShopSignupForm';
 export type { ShopSignupFormProps, ShopSignupValues } from './ShopSignupForm';
 export { ProductForm } from './ProductForm';

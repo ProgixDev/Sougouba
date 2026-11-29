@@ -17,6 +17,8 @@ export const SECTION_PERMISSIONS: { prefix: string; permission: string }[] = [
   { prefix: '/orders', permission: 'orders.view' },
   { prefix: '/disputes', permission: 'disputes.view' },
   { prefix: '/courier-issues', permission: 'courier_issues.view' },
+  // A shop's report is the same work as a courier's, behind the same permission.
+  { prefix: '/shop-issues', permission: 'courier_issues.view' },
   { prefix: '/support', permission: 'support.view' },
   { prefix: '/moderation', permission: 'moderation.view' },
   { prefix: '/users', permission: 'users.view' },

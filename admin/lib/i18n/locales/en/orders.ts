@@ -159,5 +159,9 @@ export const orders: Shape<typeof fr> = {
       title: 'Courier incident — {reason}',
       link: 'View in the incidents queue →',
     },
+    shopIssue: {
+      title: 'Shop report — {reason}',
+      link: 'View in the shop reports queue →',
+    },
   },
 };

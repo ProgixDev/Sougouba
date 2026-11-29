@@ -221,6 +221,20 @@ export const merchantCopy = {
       },
     )) as Copy<{ ref: string; items: number; totalCad: number }>,
 
+  /** The back office closed the problem the shop reported on an order. */
+  shopIssueResolved: (({ ref }, l) =>
+    pick(
+      l,
+      {
+        title: 'Votre signalement a été traité',
+        body: `Commande ${ref} — lisez la réponse de Sougouba dans l’application.`,
+      },
+      {
+        title: 'Your report was dealt with',
+        body: `Order ${ref} — read Sougouba's answer in the app.`,
+      },
+    )) as Copy<{ ref: string }>,
+
   disputeOpened: (({ ref }, l) =>
     pick(
       l,

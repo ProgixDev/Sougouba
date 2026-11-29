@@ -80,6 +80,26 @@ describe('order status pushes to the shopper', () => {
   });
 });
 
+describe('the push that answers a shop’s report', () => {
+  it('goes to the shop’s owner — not the shopper — and opens the order', async () => {
+    const { notify, send } = service();
+    await notify.shopIssueResolved(ORDER.id);
+
+    expect(send).toHaveBeenCalledTimes(1);
+    const [userIds, message] = send.mock.calls[0];
+    expect(userIds).toEqual(['owner-1']);
+    expect(message.url).toBe(`/(business)/order/${ORDER.id}`);
+    expect(message.content('fr').title).toBe('Votre signalement a été traité');
+    expect(message.content('en').title).toBe('Your report was dealt with');
+  });
+
+  it('sends nothing, and does not throw, for an order that no longer exists', async () => {
+    const { notify, send } = service(null);
+    await expect(notify.shopIssueResolved(ORDER.id)).resolves.toBeUndefined();
+    expect(send).not.toHaveBeenCalled();
+  });
+});
+
 describe('pushes about the shop’s subscription', () => {
   const SHOP = 'shop-1';
   /** The one push a call produced: who it went to, where it opens, and what it says. */

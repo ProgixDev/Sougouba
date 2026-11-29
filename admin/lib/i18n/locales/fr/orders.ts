@@ -162,5 +162,9 @@ export const orders = {
       title: 'Incident livreur — {reason}',
       link: 'Voir dans la file des incidents →',
     },
+    shopIssue: {
+      title: 'Signalement du commerce — {reason}',
+      link: 'Voir dans la file des signalements →',
+    },
   },
 };

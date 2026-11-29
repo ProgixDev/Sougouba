@@ -127,6 +127,15 @@ export const COURIER_ISSUE_REASON_LABELS: Record<string, string> = lazy(() => ({
   other: t('status.courierIssueReason.other'),
 }));
 
+/** Why a shop reported an order. Its status reads like a courier's: `courierIssueStatusMeta`. */
+export const SHOP_ISSUE_REASON_LABELS: Record<string, string> = lazy(() => ({
+  courier_late: t('status.shopIssueReason.courier_late'),
+  courier_conduct: t('status.shopIssueReason.courier_conduct'),
+  customer: t('status.shopIssueReason.customer'),
+  payment: t('status.shopIssueReason.payment'),
+  other: t('status.shopIssueReason.other'),
+}));
+
 export const VEHICLE_LABELS: Record<string, string> = lazy(() => ({
   bike: t('status.vehicle.bike'),
   scooter: t('status.vehicle.scooter'),
