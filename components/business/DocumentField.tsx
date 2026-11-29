@@ -1,10 +1,11 @@
 import * as DocumentPicker from 'expo-document-picker';
-import { FileCheck2, FileUp, X } from 'lucide-react-native';
-import { Alert, Pressable, View } from 'react-native';
+import { FileCheck2, FileText, FileUp, FileX, X } from 'lucide-react-native';
+import { Pressable, View } from 'react-native';
 
 import { Text } from '@/components/ui';
 import { useThemeColors } from '@/hooks/useColorScheme';
 import { useImagePicker } from '@/hooks/useImagePicker';
+import { dialog } from '@/lib/dialog';
 import { useT } from '@/lib/i18n/useT';
 import { MAX_DOCUMENT_BYTES, pickedDocumentSchema, type PickedDocument } from '@/lib/validation/merchant';
 
@@ -45,11 +46,21 @@ export function DocumentField({ label, helperText, value, onChange, error, requi
   function accept(uri: string, name: string, reportedType?: string | null, size?: number | null) {
     const mimeType = mimeTypeOf(name, reportedType);
     if (!mimeType) {
-      Alert.alert(t('business.documentField.unsupportedTitle'), t('business.documentField.unsupportedBody'));
+      dialog.notice({
+        title: t('business.documentField.unsupportedTitle'),
+        message: t('business.documentField.unsupportedBody'),
+        icon: FileX,
+        tone: 'warning',
+      });
       return;
     }
     if (size && size > MAX_DOCUMENT_BYTES) {
-      Alert.alert(t('business.documentField.tooLargeTitle'), t('business.documentField.tooLargeBody'));
+      dialog.notice({
+        title: t('business.documentField.tooLargeTitle'),
+        message: t('business.documentField.tooLargeBody'),
+        icon: FileX,
+        tone: 'warning',
+      });
       return;
     }
     onChange(pickedDocumentSchema.parse({ uri, name, mimeType }));
@@ -66,7 +77,7 @@ export function DocumentField({ label, helperText, value, onChange, error, requi
     chooseSource({
       title: label,
       onPick: (image) => accept(image.uri, image.fileName, image.mimeType, image.fileSize),
-      extraActions: [{ text: t('business.documentField.chooseFile'), onPress: fromFiles }],
+      extraActions: [{ label: t('business.documentField.chooseFile'), icon: FileText, onPress: fromFiles }],
     });
   }
 

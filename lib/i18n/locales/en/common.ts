@@ -6,6 +6,8 @@ export const common: Widen<typeof reference> = {
   appName: 'Sougouba',
   continue: 'Continue',
   cancel: 'Cancel',
+  /** The one button of a dialog that only says something. */
+  ok: 'Got it',
   save: 'Save',
   seeAll: 'See all',
   retry: 'Try again',
@@ -13,6 +15,8 @@ export const common: Widen<typeof reference> = {
   comingSoon: 'Coming soon',
   requiredField: 'This field is required',
   genericError: 'Something went wrong. Please try again.',
+  /** A dialog's title when something failed; its message says what. */
+  errorTitle: 'That didn’t work',
   /** When a vendor name has not loaded yet, or the row predates the field. */
   genericShop: 'Shop',
   genericCustomer: 'Sougouba customer',
@@ -101,6 +105,7 @@ export const common: Widen<typeof reference> = {
     remove: 'Remove photo',
     unsupportedTitle: 'Format not accepted',
     unsupportedBody: 'Choose a JPEG, PNG or WebP photo.',
+    uploadFailedTitle: 'Photo not sent',
     uploadFailed: 'Could not upload the photo. Check your connection and try again.',
   },
   signOut: {

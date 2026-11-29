@@ -34,6 +34,7 @@ import { useEffect, useMemo } from 'react';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
+import { DialogHost } from '@/components/ui';
 import { useColorScheme, useSyncColorScheme, useThemeColors } from '@/hooks/useColorScheme';
 import { queryClient, watchAppFocus } from '@/lib/queryClient';
 import { usePushNotifications } from '@/hooks/usePushNotifications';
@@ -134,6 +135,8 @@ export default function RootLayout() {
           <Stack.Screen name="(business)" options={{ animation: 'fade' }} />
           <Stack.Screen name="(courier)" options={{ animation: 'fade' }} />
         </Stack>
+        {/* Every dialog the app asks for (lib/dialog.ts), drawn above everything else. */}
+        <DialogHost />
         </StripeProvider>
         </ThemeProvider>
       </SafeAreaProvider>

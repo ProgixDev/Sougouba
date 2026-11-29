@@ -1,11 +1,12 @@
 import * as Haptics from 'expo-haptics';
 import { useCallback, useState } from 'react';
-import { Alert } from 'react-native';
+import { CloudOff, ImageOff } from 'lucide-react-native';
 
 import { authApi, couriersApi } from '@/data/api';
 import { mediaImageType } from '@/data/api/media';
 import type { ID } from '@/data/types';
 import { useImagePicker } from '@/hooks/useImagePicker';
+import { dialog } from '@/lib/dialog';
 import { useT } from '@/lib/i18n/useT';
 import { useSessionStore } from '@/store/useSessionStore';
 
@@ -44,7 +45,12 @@ export function useCourierPhoto(
       onPick: async (image) => {
         const contentType = mediaImageType(image);
         if (!contentType) {
-          Alert.alert(t('common.imagePicker.unsupportedTitle'), t('common.imagePicker.unsupportedBody'));
+          dialog.notice({
+            title: t('common.imagePicker.unsupportedTitle'),
+            message: t('common.imagePicker.unsupportedBody'),
+            icon: ImageOff,
+            tone: 'warning',
+          });
           return;
         }
         setSaving(true);
@@ -56,7 +62,12 @@ export function useCourierPhoto(
           Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
           await onSaved();
         } catch {
-          Alert.alert(t('common.imagePicker.uploadFailed'));
+          dialog.notice({
+            title: t('common.imagePicker.uploadFailedTitle'),
+            message: t('common.imagePicker.uploadFailed'),
+            icon: CloudOff,
+            tone: 'warning',
+          });
         } finally {
           setSaving(false);
         }

@@ -1,7 +1,7 @@
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
-import { Bike, Car, ChevronRight, Clock3, Flag, MapPin, Receipt, Truck, User } from 'lucide-react-native';
+import { Bike, Car, ChevronRight, CircleX, Clock3, Flag, MapPin, Receipt, Truck, User } from 'lucide-react-native';
 import { useCallback, useState } from 'react';
-import { Alert, Pressable, ScrollView, View } from 'react-native';
+import { Pressable, ScrollView, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { DisputeCard, ShopIssueCard } from '@/components/business';
@@ -11,6 +11,7 @@ import { Badge, BackHeader, Button, EmptyState, PriceSummary, Skeleton, StarRati
 import { ordersApi } from '@/data/api';
 import type { Courier, Order } from '@/data/types';
 import { customerName } from '@/lib/customerNames';
+import { dialog } from '@/lib/dialog';
 import { useT } from '@/lib/i18n/useT';
 import { cancellationReasonKey, cancelledByKey } from '@/lib/cancellation';
 import { canReportShopIssue, courierIssueKey } from '@/lib/disputes';
@@ -85,27 +86,20 @@ export default function BusinessOrderDetailScreen() {
     if (!order) return;
     // Cancelling is irreversible in this model — there is no transition back
     // onto the happy path — so it gets a confirmation.
-    Alert.alert(
-      t('business.queue.cancelTitle'),
-      t('business.confirmations.cancelBody'),
-      [
-        { text: t('common.ui.back'), style: 'cancel' },
-        {
-          text: t('business.orderDetail.cancelOrder'),
-          style: 'destructive',
-          onPress: async () => {
-            setUpdating(true);
-            const updated = await ordersApi.updateOrderStatus(
-              order.id,
-              'cancelled',
-              new Date().toISOString()
-            );
-            setOrder(updated ?? order);
-            setUpdating(false);
-          },
-        },
-      ]
-    );
+    dialog.confirm({
+      title: t('business.queue.cancelTitle'),
+      message: t('business.confirmations.cancelBody'),
+      icon: CircleX,
+      confirmLabel: t('business.orderDetail.cancelOrder'),
+      cancelLabel: t('common.ui.back'),
+      destructive: true,
+      onConfirm: async () => {
+        setUpdating(true);
+        const updated = await ordersApi.updateOrderStatus(order.id, 'cancelled', new Date().toISOString());
+        setOrder(updated ?? order);
+        setUpdating(false);
+      },
+    });
   }
 
   if (!loading && !order) {

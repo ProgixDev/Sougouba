@@ -21,6 +21,7 @@ export const business: Widen<typeof reference> = {
     cancelBody: 'The customer will be notified. This cannot be undone.',
     pickedUp: 'Order collected',
     deleteProduct: '“%{name}” will disappear from the catalogue. This cannot be undone.',
+    deleteProductAction: 'Delete',
   },
   signupConfirmed: {
     body: 'Your file has gone for review. Thank you — we will come back to you shortly.',

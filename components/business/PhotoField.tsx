@@ -1,11 +1,12 @@
 import { Image } from 'expo-image';
-import { ImagePlus } from 'lucide-react-native';
-import { Alert, Pressable, View } from 'react-native';
+import { ImageOff, ImagePlus } from 'lucide-react-native';
+import { Pressable, View } from 'react-native';
 
 import { Button, Text } from '@/components/ui';
 import { mediaImageType } from '@/data/api/media';
 import { useThemeColors } from '@/hooks/useColorScheme';
 import { useImagePicker, type PickedImage } from '@/hooks/useImagePicker';
+import { dialog } from '@/lib/dialog';
 import { useT } from '@/lib/i18n/useT';
 import { mediaUrl } from '@/lib/media';
 
@@ -53,7 +54,12 @@ export function PhotoField({ label, hint, value, onChange, shape, disabled }: Ph
       quality: 0.7,
       onPick: (image) => {
         if (!mediaImageType(image)) {
-          Alert.alert(t('common.imagePicker.unsupportedTitle'), t('common.imagePicker.unsupportedBody'));
+          dialog.notice({
+            title: t('common.imagePicker.unsupportedTitle'),
+            message: t('common.imagePicker.unsupportedBody'),
+            icon: ImageOff,
+            tone: 'warning',
+          });
           return;
         }
         onChange(image);

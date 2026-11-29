@@ -20,6 +20,7 @@ export const business = {
     cancelBody: 'Le client sera informé. Cette action est définitive.',
     pickedUp: 'Commande récupérée',
     deleteProduct: '« %{name} » disparaîtra du catalogue. Cette action est définitive.',
+    deleteProductAction: 'Supprimer',
   },
   signupConfirmed: {
     body: 'Votre dossier est parti en validation. Merci — nous revenons vers vous rapidement.',

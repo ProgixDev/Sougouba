@@ -1,8 +1,8 @@
 import * as Haptics from 'expo-haptics';
 import { useFocusEffect } from 'expo-router';
-import { MessageCircle, Users } from 'lucide-react-native';
+import { MessageCircle, Share2, Users } from 'lucide-react-native';
 import { useCallback, useState } from 'react';
-import { Alert, Linking, Pressable, ScrollView, View } from 'react-native';
+import { Linking, Pressable, ScrollView, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { BackHeader, Reveal, Text } from '@/components/ui';
@@ -13,6 +13,7 @@ import {
   referralCodeFor,
 } from '@/data/loyalty';
 import { useThemeColors } from '@/hooks/useColorScheme';
+import { dialog } from '@/lib/dialog';
 import { useT } from '@/lib/i18n/useT';
 import { formatCad } from '@/lib/format';
 import { useSessionStore } from '@/store/useSessionStore';
@@ -74,10 +75,12 @@ export default function ReferScreen() {
     try {
       await Linking.openURL(url);
     } catch {
-      Alert.alert(
-        t('customer.account.refer.shareFailedTitle'),
-        t('customer.account.refer.shareFailedBody')
-      );
+      dialog.notice({
+        title: t('customer.account.refer.shareFailedTitle'),
+        message: t('customer.account.refer.shareFailedBody'),
+        icon: Share2,
+        tone: 'warning',
+      });
     }
   }
 

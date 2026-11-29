@@ -1,9 +1,10 @@
 import { router, useFocusEffect } from 'expo-router';
-import { Power } from 'lucide-react-native';
+import { Hourglass, Power, Wallet } from 'lucide-react-native';
 import { useCallback, useEffect, useState } from 'react';
-import { Alert, StyleSheet, View, type LayoutChangeEvent } from 'react-native';
+import { StyleSheet, View, type LayoutChangeEvent } from 'react-native';
 
 import { CourierGate, CourierHeader, CourierSetupCard, MissionSheet, OfferCard } from '@/components/courier';
+import { dialog } from '@/lib/dialog';
 import { useT } from '@/lib/i18n/useT';
 import { DeliveryMap } from '@/components/map';
 import { Text } from '@/components/ui';
@@ -105,13 +106,22 @@ export default function MissionsScreen() {
     }
     if (blocker === 'review') {
       // The form is done: there is nothing for the courier to do but wait for Stripe.
-      Alert.alert(t('courier.payoutRequired.title'), t('courier.payoutRequired.review'));
+      dialog.notice({
+        title: t('courier.payoutRequired.title'),
+        message: t('courier.payoutRequired.review'),
+        icon: Hourglass,
+      });
       return;
     }
-    Alert.alert(t('courier.payoutRequired.title'), t('courier.payoutRequired.body'), [
-      { text: t('courier.payoutRequired.later'), style: 'cancel' },
-      { text: t('courier.payoutRequired.setUp'), onPress: () => void setUpPayouts() },
-    ]);
+    dialog.confirm({
+      title: t('courier.payoutRequired.title'),
+      message: t('courier.payoutRequired.body'),
+      icon: Wallet,
+      confirmLabel: t('courier.payoutRequired.setUp'),
+      cancelLabel: t('courier.payoutRequired.later'),
+      // Not awaited: it opens Stripe's form, and the dialog must be gone by then.
+      onConfirm: () => void setUpPayouts(),
+    });
   }, [shiftBlocker, goOnline, setUpPayouts, t]);
 
   const loadRun = useCallback(async () => {

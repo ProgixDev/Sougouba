@@ -4,8 +4,10 @@ import { router, useFocusEffect } from 'expo-router';
 import {
   Bell,
   ChevronRight,
+  CloudOff,
   Gift,
   Heart,
+  ImageOff,
   Info,
   LogOut,
   MapPin,
@@ -19,7 +21,7 @@ import {
 } from 'lucide-react-native';
 import type { LucideIcon } from 'lucide-react-native';
 import { useCallback, useState } from 'react';
-import { Alert, Pressable, ScrollView, Switch, View } from 'react-native';
+import { Pressable, ScrollView, Switch, View } from 'react-native';
 
 import { DeleteAccountSheet } from '@/components/auth/DeleteAccountSheet';
 import { ProfileHeader } from '@/components/customer';
@@ -34,6 +36,7 @@ import { useSignOut } from '@/hooks/useSignOut';
 import { useTabBarInset } from '@/hooks/useTabBarInset';
 import { formatCad, formatMonthYear } from '@/lib/format';
 import { mediaUrl } from '@/lib/media';
+import { dialog } from '@/lib/dialog';
 import { useT } from '@/lib/i18n/useT';
 import { routes } from '@/lib/routes';
 import { usePreferencesStore } from '@/store/usePreferencesStore';
@@ -91,7 +94,12 @@ export default function CustomerProfileScreen() {
       onPick: async (image) => {
         const contentType = mediaImageType(image);
         if (!contentType) {
-          Alert.alert(t('common.imagePicker.unsupportedTitle'), t('common.imagePicker.unsupportedBody'));
+          dialog.notice({
+            title: t('common.imagePicker.unsupportedTitle'),
+            message: t('common.imagePicker.unsupportedBody'),
+            icon: ImageOff,
+            tone: 'warning',
+          });
           return;
         }
         // Shown at once from the device, then swapped for the stored copy —
@@ -105,7 +113,12 @@ export default function CustomerProfileScreen() {
           Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
         } catch {
           updateUser({ avatarUrl: previous });
-          Alert.alert(t('common.imagePicker.uploadFailed'));
+          dialog.notice({
+            title: t('common.imagePicker.uploadFailedTitle'),
+            message: t('common.imagePicker.uploadFailed'),
+            icon: CloudOff,
+            tone: 'warning',
+          });
         }
       },
     });

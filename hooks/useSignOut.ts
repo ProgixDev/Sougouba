@@ -1,6 +1,7 @@
 import { useCallback } from 'react';
-import { Alert } from 'react-native';
+import { LogOut } from 'lucide-react-native';
 
+import { dialog } from '@/lib/dialog';
 import { useT } from '@/lib/i18n/useT';
 import { useSessionStore } from '@/store/useSessionStore';
 
@@ -20,10 +21,14 @@ export function useSignOut(): { confirmSignOut: () => void } {
   const signOut = useSessionStore((s) => s.signOut);
 
   const confirmSignOut = useCallback(() => {
-    Alert.alert(t('common.signOut.confirmTitle'), t('common.signOut.confirmBody'), [
-      { text: t('common.cancel'), style: 'cancel' },
-      { text: t('common.signOut.confirmAction'), style: 'destructive', onPress: signOut },
-    ]);
+    dialog.confirm({
+      title: t('common.signOut.confirmTitle'),
+      message: t('common.signOut.confirmBody'),
+      icon: LogOut,
+      confirmLabel: t('common.signOut.confirmAction'),
+      destructive: true,
+      onConfirm: signOut,
+    });
   }, [signOut, t]);
 
   return { confirmSignOut };

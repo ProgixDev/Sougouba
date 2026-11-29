@@ -1,7 +1,7 @@
 import * as Haptics from 'expo-haptics';
-import { Home, MapPin, Plus, Trash2 } from 'lucide-react-native';
+import { Home, MapPin, MapPinOff, Plus, Trash2 } from 'lucide-react-native';
 import { useState } from 'react';
-import { Alert, Pressable, ScrollView, View } from 'react-native';
+import { Pressable, ScrollView, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { AddressFormSheet } from '@/components/customer';
@@ -9,6 +9,7 @@ import { BackHeader, Badge, EmptyState, Reveal, Text } from '@/components/ui';
 import type { Address } from '@/data/types';
 import { useAddressBook } from '@/hooks/useAddressBook';
 import { useThemeColors } from '@/hooks/useColorScheme';
+import { dialog } from '@/lib/dialog';
 import { useT } from '@/lib/i18n/useT';
 import type { AddressValues } from '@/lib/validation/profile';
 
@@ -26,14 +27,14 @@ export default function AddressesScreen() {
   }
 
   function remove(address: Address) {
-    Alert.alert(t('customer.confirmRemoveAddress'), `${address.label} — ${address.street}`, [
-      { text: t('common.cancel'), style: 'cancel' },
-      {
-        text: t('customer.account.addresses.delete'),
-        style: 'destructive',
-        onPress: () => book.remove(address),
-      },
-    ]);
+    dialog.confirm({
+      title: t('customer.confirmRemoveAddress'),
+      message: `${address.label} — ${address.street}`,
+      icon: MapPinOff,
+      confirmLabel: t('customer.account.addresses.delete'),
+      destructive: true,
+      onConfirm: () => book.remove(address),
+    });
   }
 
   return (

@@ -1,10 +1,11 @@
 import { router, useLocalSearchParams } from 'expo-router';
-import { PackageX } from 'lucide-react-native';
+import { PackageX, Trash2 } from 'lucide-react-native';
 import { useEffect, useState } from 'react';
-import { Alert, View } from 'react-native';
+import { View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { ProductForm } from '@/components/business';
+import { dialog } from '@/lib/dialog';
 import { useT } from '@/lib/i18n/useT';
 import { BackHeader, EmptyState, Skeleton, Text } from '@/components/ui';
 import { productsApi } from '@/data/api';
@@ -41,21 +42,17 @@ export default function EditProductScreen() {
 
   function confirmDelete() {
     if (!product) return;
-    Alert.alert(
-      t('business.queue.deleteProductTitle'),
-      t('business.confirmations.deleteProduct', { name: product.name }),
-      [
-        { text: 'Annuler', style: 'cancel' },
-        {
-          text: 'Supprimer',
-          style: 'destructive',
-          onPress: async () => {
-            await productsApi.deleteProduct(product.id);
-            router.replace(routes.businessCatalog);
-          },
-        },
-      ]
-    );
+    dialog.confirm({
+      title: t('business.queue.deleteProductTitle'),
+      message: t('business.confirmations.deleteProduct', { name: product.name }),
+      icon: Trash2,
+      confirmLabel: t('business.confirmations.deleteProductAction'),
+      destructive: true,
+      onConfirm: async () => {
+        await productsApi.deleteProduct(product.id);
+        router.replace(routes.businessCatalog);
+      },
+    });
   }
 
   if (loading || (!vendor && !missing)) {

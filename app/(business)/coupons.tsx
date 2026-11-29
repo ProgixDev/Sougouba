@@ -1,8 +1,8 @@
 import * as Haptics from 'expo-haptics';
 import { useFocusEffect } from 'expo-router';
-import { Store, TicketPercent } from 'lucide-react-native';
+import { Store, TicketPercent, TicketX } from 'lucide-react-native';
 import { useCallback, useState } from 'react';
-import { Alert, KeyboardAvoidingView, Platform, ScrollView, View } from 'react-native';
+import { KeyboardAvoidingView, Platform, ScrollView, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { BackHeader, Badge, Button, Chip, EmptyState, Input, ListFooter, Skeleton, Text } from '@/components/ui';
@@ -13,6 +13,7 @@ import { useThemeColors } from '@/hooks/useColorScheme';
 import { useOwnerVendor } from '@/hooks/useOwnerVendor';
 import { isNearBottom, usePagedList } from '@/hooks/usePagedList';
 import { formatCad, formatDate } from '@/lib/format';
+import { dialog } from '@/lib/dialog';
 import { useT } from '@/lib/i18n/useT';
 
 /** The durations on offer. `null` is "no end date" — the merchant ends it by hand. */
@@ -87,41 +88,39 @@ export default function BusinessCouponsScreen() {
       setUsageLimit('');
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
     } catch (error) {
-      Alert.alert(
-        t('business.coupons.errorTitle'),
-        error instanceof ApiError ? error.message : t('common.genericError')
-      );
+      dialog.notice({
+        title: t('business.coupons.errorTitle'),
+        message: error instanceof ApiError ? error.message : t('common.genericError'),
+        tone: 'warning',
+      });
     } finally {
       setSaving(false);
     }
   }
 
   function confirmDeactivate(coupon: Coupon) {
-    Alert.alert(
-      t('business.coupons.deactivateTitle'),
-      t('business.coupons.deactivateBody', { code: coupon.code }),
-      [
-        { text: t('common.cancel'), style: 'cancel' },
-        {
-          text: t('business.coupons.deactivate'),
-          style: 'destructive',
-          onPress: async () => {
-            setBusyId(coupon.id);
-            try {
-              await couponsApi.deactivateCoupon(coupon.id);
-              await reload();
-            } catch (error) {
-              Alert.alert(
-                t('business.coupons.title'),
-                error instanceof ApiError ? error.message : t('common.genericError')
-              );
-            } finally {
-              setBusyId(null);
-            }
-          },
-        },
-      ]
-    );
+    dialog.confirm({
+      title: t('business.coupons.deactivateTitle'),
+      message: t('business.coupons.deactivateBody', { code: coupon.code }),
+      icon: TicketX,
+      confirmLabel: t('business.coupons.deactivate'),
+      destructive: true,
+      onConfirm: async () => {
+        setBusyId(coupon.id);
+        try {
+          await couponsApi.deactivateCoupon(coupon.id);
+          await reload();
+        } catch (error) {
+          dialog.notice({
+            title: t('business.coupons.title'),
+            message: error instanceof ApiError ? error.message : t('common.genericError'),
+            tone: 'warning',
+          });
+        } finally {
+          setBusyId(null);
+        }
+      },
+    });
   }
 
   if (vendorLoading && !vendor) {

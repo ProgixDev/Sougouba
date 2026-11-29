@@ -26,3 +26,4 @@ export { StarRating } from './StarRating';
 export { StatPill } from './StatPill';
 export { TabBarBackground } from './TabBarBackground';
 export { TabBarIcon } from './TabBarIcon';
+export { DialogHost } from './DialogHost';

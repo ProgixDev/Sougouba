@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef } from 'react';
-import { Alert } from 'react-native';
+import { Wallet } from 'lucide-react-native';
 
 import { couriersApi, ordersApi } from '@/data/api';
 import { ApiError } from '@/data/http';
@@ -7,6 +7,7 @@ import type { Courier } from '@/data/types';
 import { courierPosition } from '@/lib/courierPosition';
 import { startRunTracking, stopRunTracking } from '@/lib/courierTracking';
 import { isOfferExpired } from '@/lib/dispatch';
+import { dialog } from '@/lib/dialog';
 import { useT } from '@/lib/i18n/useT';
 import { useDispatchStore } from '@/store/useDispatchStore';
 
@@ -96,7 +97,12 @@ export function useDispatchEngine(courier: Courier | null): void {
         // next change, as before.
         if (online && error instanceof ApiError && error.status === 428) {
           useDispatchStore.getState().goOffline();
-          Alert.alert(say.current('courier.payoutRequired.title'), say.current('courier.payoutRequired.body'));
+          dialog.notice({
+            title: say.current('courier.payoutRequired.title'),
+            message: say.current('courier.payoutRequired.body'),
+            icon: Wallet,
+            tone: 'warning',
+          });
         }
       }
     })();

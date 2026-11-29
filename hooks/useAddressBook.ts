@@ -1,9 +1,9 @@
 import { useState } from 'react';
-import { Alert } from 'react-native';
 
 import { addressesApi } from '@/data/api';
 import { ApiError } from '@/data/http';
 import type { Address } from '@/data/types';
+import { dialog } from '@/lib/dialog';
 import { useT } from '@/lib/i18n/useT';
 import type { DeliveryDetails } from '@/data/api/addresses';
 import type { AddressValues } from '@/lib/validation/profile';
@@ -29,10 +29,11 @@ export function useAddressBook() {
       updateUser({ addresses: await addressesApi.list() });
       return true;
     } catch (error) {
-      Alert.alert(
-        t('customer.account.addresses.saveFailed'),
-        error instanceof ApiError && error.isClientError ? error.message : t('common.genericError')
-      );
+      dialog.notice({
+        title: t('customer.account.addresses.saveFailed'),
+        message: error instanceof ApiError && error.isClientError ? error.message : t('common.genericError'),
+        tone: 'warning',
+      });
       return false;
     }
   }

@@ -1,6 +1,7 @@
 import * as ImagePicker from 'expo-image-picker';
-import { Alert, type AlertButton } from 'react-native';
+import { Camera, CameraOff, Images } from 'lucide-react-native';
 
+import { dialog, type ChoiceOption } from '@/lib/dialog';
 import { useT } from '@/lib/i18n/useT';
 
 /** One picked photo, whichever way it was taken. */
@@ -24,7 +25,7 @@ export interface ImageSourceSheet extends ImagePickOptions {
   title: string;
   onPick: (image: PickedImage) => void;
   /** More choices after the two photo ones — `DocumentField`'s "choose a file". */
-  extraActions?: AlertButton[];
+  extraActions?: ChoiceOption[];
 }
 
 const DEFAULT_QUALITY = 0.7;
@@ -61,7 +62,12 @@ export function useImagePicker() {
   async function takePhoto(options: ImagePickOptions = {}): Promise<PickedImage | null> {
     const permission = await ImagePicker.requestCameraPermissionsAsync();
     if (!permission.granted) {
-      Alert.alert(t('common.imagePicker.cameraDeniedTitle'), t('common.imagePicker.cameraDeniedBody'));
+      dialog.notice({
+        title: t('common.imagePicker.cameraDeniedTitle'),
+        message: t('common.imagePicker.cameraDeniedBody'),
+        icon: CameraOff,
+        tone: 'warning',
+      });
       return null;
     }
     return toPicked(await ImagePicker.launchCameraAsync(launchOptions(options)));
@@ -77,12 +83,14 @@ export function useImagePicker() {
       const image = await pick(options);
       if (image) onPick(image);
     };
-    Alert.alert(title, undefined, [
-      { text: t('common.imagePicker.takePhoto'), onPress: pickWith(takePhoto) },
-      { text: t('common.imagePicker.choosePhoto'), onPress: pickWith(choosePhoto) },
-      ...extraActions,
-      { text: t('common.cancel'), style: 'cancel' },
-    ]);
+    dialog.choose({
+      title,
+      options: [
+        { label: t('common.imagePicker.takePhoto'), icon: Camera, onPress: pickWith(takePhoto) },
+        { label: t('common.imagePicker.choosePhoto'), icon: Images, onPress: pickWith(choosePhoto) },
+        ...extraActions,
+      ],
+    });
   }
 
   return { takePhoto, choosePhoto, chooseSource };

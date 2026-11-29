@@ -1,9 +1,9 @@
 import * as Haptics from 'expo-haptics';
 import { router } from 'expo-router';
-import { Camera, Mail, User as UserIcon } from 'lucide-react-native';
+import { Camera, CloudOff, ImageOff, Mail, User as UserIcon } from 'lucide-react-native';
 import { useState } from 'react';
 import { Controller, useForm } from 'react-hook-form';
-import { Alert, KeyboardAvoidingView, Platform, Pressable, ScrollView, View } from 'react-native';
+import { KeyboardAvoidingView, Platform, Pressable, ScrollView, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Avatar, BackHeader, Button, Input, Text } from '@/components/ui';
@@ -14,6 +14,7 @@ import { useThemeColors } from '@/hooks/useColorScheme';
 import { useImagePicker, type PickedImage } from '@/hooks/useImagePicker';
 import { mediaUrl } from '@/lib/media';
 import { type ProfileValues, profileSchema } from '@/lib/validation/profile';
+import { dialog } from '@/lib/dialog';
 import { useT } from '@/lib/i18n/useT';
 import { i18nResolver } from '@/lib/validation/resolver';
 import { useSessionStore } from '@/store/useSessionStore';
@@ -45,7 +46,12 @@ export default function EditProfileScreen() {
       quality: 0.8,
       onPick: (image) => {
         if (!mediaImageType(image)) {
-          Alert.alert(t('common.imagePicker.unsupportedTitle'), t('common.imagePicker.unsupportedBody'));
+          dialog.notice({
+            title: t('common.imagePicker.unsupportedTitle'),
+            message: t('common.imagePicker.unsupportedBody'),
+            icon: ImageOff,
+            tone: 'warning',
+          });
           return;
         }
         setPhoto(image);
@@ -60,7 +66,12 @@ export default function EditProfileScreen() {
     try {
       avatarUrl = typeof photo === 'string' ? photo : await authApi.uploadAvatar(photo, mediaImageType(photo)!);
     } catch {
-      Alert.alert(t('common.imagePicker.uploadFailed'));
+      dialog.notice({
+        title: t('common.imagePicker.uploadFailedTitle'),
+        message: t('common.imagePicker.uploadFailed'),
+        icon: CloudOff,
+        tone: 'warning',
+      });
       return;
     }
     try {
@@ -69,10 +80,11 @@ export default function EditProfileScreen() {
         ...(avatarUrl !== (user?.avatarUrl ?? '') ? { avatarUrl } : {}),
       });
     } catch (error) {
-      Alert.alert(
-        t('common.genericError'),
-        error instanceof ApiError && error.isClientError ? error.message : undefined
-      );
+      dialog.notice({
+        title: t('common.errorTitle'),
+        message: error instanceof ApiError && error.isClientError ? error.message : t('common.genericError'),
+        tone: 'warning',
+      });
       return;
     }
     updateUser({ fullName: values.fullName.trim(), avatarUrl: avatarUrl || undefined });

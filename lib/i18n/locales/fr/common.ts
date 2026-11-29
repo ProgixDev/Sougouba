@@ -3,6 +3,8 @@ export const common = {
   appName: 'Sougouba',
   continue: 'Continuer',
   cancel: 'Annuler',
+  /** The one button of a dialog that only says something. */
+  ok: 'Compris',
   save: 'Enregistrer',
   seeAll: 'Tout voir',
   retry: 'Réessayer',
@@ -10,6 +12,8 @@ export const common = {
   comingSoon: 'Bientôt disponible',
   requiredField: 'Ce champ est requis',
   genericError: 'Une erreur s’est produite. Veuillez réessayer.',
+  /** A dialog's title when something failed; its message says what. */
+  errorTitle: 'Ça n’a pas fonctionné',
   /** Fallback when an order carries no customer name. */
   /** When a vendor name has not loaded yet, or the row predates the field. */
   genericShop: 'Commerce',
@@ -113,6 +117,7 @@ export const common = {
     remove: 'Retirer la photo',
     unsupportedTitle: 'Format non accepté',
     unsupportedBody: 'Choisissez une photo JPEG, PNG ou WebP.',
+    uploadFailedTitle: 'Photo non envoyée',
     uploadFailed: 'Envoi de la photo impossible. Vérifiez votre connexion et réessayez.',
   },
   /** `useSignOut` — the one question asked before signing out, on the three profiles. */
