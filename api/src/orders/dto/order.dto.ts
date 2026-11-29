@@ -2,6 +2,7 @@ import { z } from 'zod';
 
 import { deliveryDetailsSchema } from '../../addresses/dto/address.dto.js';
 import { paginationSchema } from '../../catalog/dto/query.dto.js';
+import { disputeAttachmentsSchema } from '../dispute-thread.js';
 import { ORDER_STATUSES } from '../order-status.js';
 
 /**
@@ -125,15 +126,40 @@ export const openDisputeSchema = z.object({
     message: 'Choisissez un motif',
   }),
   message: z.string().trim().min(10, 'Décrivez le problème en quelques mots').max(2000, 'Trop long'),
+  /** Photos of the problem: paths from `POST …/dispute/upload`, three at most. */
+  attachments: disputeAttachmentsSchema,
 });
 
 export type OpenDisputeInput = z.infer<typeof openDisputeSchema>;
 
+/**
+ * The shop's message in a dispute's thread. It was one answer, once; it is one
+ * message among several now, each with up to three photos. The words stay
+ * required — a photo with nothing said about it answers nobody.
+ */
 export const replyDisputeSchema = z.object({
   message: z.string().trim().min(1, 'Réponse requise').max(2000, 'Trop long'),
+  attachments: disputeAttachmentsSchema,
 });
 
 export type ReplyDisputeInput = z.infer<typeof replyDisputeSchema>;
+
+/**
+ * The shopper adds to their own dispute — an answer to the shop, or to a
+ * question from the platform. A photo alone is enough here: « avez-vous une
+ * photo ? » is answered by the photo.
+ */
+export const disputeMessageSchema = z
+  .object({
+    message: z.string().trim().max(2000, 'Trop long').default(''),
+    attachments: disputeAttachmentsSchema,
+  })
+  .refine((values) => values.message.length > 0 || (values.attachments?.length ?? 0) > 0, {
+    path: ['message'],
+    message: 'Écrivez un message ou ajoutez une photo',
+  });
+
+export type DisputeMessageInput = z.infer<typeof disputeMessageSchema>;
 
 // ── reviews ─────────────────────────────────────────────────────────────────
 

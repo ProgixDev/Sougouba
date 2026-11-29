@@ -5,9 +5,11 @@ import { Pressable, ScrollView, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { CancelOrderSheet, CourierTrackingCard, DisputeSheet, OrderStatusTimeline, ReviewSheet } from '@/components/customer';
+import { DisputeComposer, DisputeThread, uploadDisputePhotos } from '@/components/disputes';
 import type { ReviewInput } from '@/components/customer';
 import { DeliveryMap } from '@/components/map';
 import { useThemeColors } from '@/hooks/useColorScheme';
+import type { PickedImage } from '@/hooks/useImagePicker';
 import { useDeliveryProgress } from '@/hooks/useDeliveryProgress';
 import { useOrderChatUnread } from '@/hooks/useOrderChatUnread';
 import { useOrderReceipt } from '@/hooks/useOrderReceipt';
@@ -16,7 +18,7 @@ import { loyaltyApi, ordersApi, vendorsApi } from '@/data/api';
 import type { Courier, CustomerCancelReason, DisputeReason, Order, Vendor } from '@/data/types';
 import { canCustomerCancel, cancellationReasonKey, cancelledByKey } from '@/lib/cancellation';
 import { formatCad, formatDate, formatTime } from '@/lib/format';
-import { canOpenDispute, canReview, disputeReasonKey } from '@/lib/disputes';
+import { canOpenDispute, canReview, disputeReasonKey, disputeStatusKey, isDisputeSettled } from '@/lib/disputes';
 import { useT } from '@/lib/i18n/useT';
 import { isActiveStatus, orderStatusKey, orderStatusTone } from '@/lib/orderStatus';
 import { dynamicRoutes, routes } from '@/lib/routes';
@@ -119,11 +121,23 @@ export default function OrderDetailScreen() {
 
 
 
-  async function report(reason: DisputeReason, message: string) {
+  // Not caught here: the sheet shows the refusal and stays open on what was
+  // typed. The photos go up first, then the dispute that names them.
+  async function report(reason: DisputeReason, message: string, photos: PickedImage[]) {
     if (!order) return;
-    const updated = await ordersApi.openDispute(order.id, { reason, message });
+    const attachments = await uploadDisputePhotos(order.id, 'customer', photos);
+    const updated = await ordersApi.openDispute(order.id, {
+      reason,
+      message,
+      ...(attachments.length ? { attachments } : {}),
+    });
     if (updated) setOrder(updated);
     setReporting(false);
+  }
+
+  async function addToDispute(message: string, attachments: string[]) {
+    if (!order) return;
+    setOrder(await ordersApi.addToDispute(order.id, { message, ...(attachments.length ? { attachments } : {}) }));
   }
 
   // Not caught here either: the sheet shows the refusal and stays open. The
@@ -307,36 +321,50 @@ export default function OrderDetailScreen() {
                       {t(disputeReasonKey(order.dispute.reason))}
                     </Text>
                     <Badge
-                      label={
+                      label={t(disputeStatusKey(order.dispute))}
+                      tone={
                         order.dispute.status === 'resolved'
-                          ? t('customer.resolved')
-                          : order.dispute.status === 'answered'
-                            ? t('customer.answered')
-                            : t('customer.orderDetail.disputePending')
+                          ? 'success'
+                          : order.dispute.status === 'rejected'
+                            ? 'neutral'
+                            : 'warning'
                       }
-                      tone={order.dispute.status === 'open' ? 'warning' : 'success'}
                       size="sm"
                     />
                   </View>
-                  <Text variant="caption" tone="muted" className="text-[13px] leading-[19px]">
-                    {order.dispute.message}
-                  </Text>
 
-                  {/* The merchant's answer, when there is one. Settling the
-                      dispute is the platform's job, so nothing here closes it. */}
-                  {order.dispute.merchantReply ? (
-                    <View className="rounded-2xl bg-muted p-3 gap-1">
-                      <Text variant="label" tone="muted" className="text-[10px]">
-                        {t('customer.orderDetail.shopReply')}
+                  {/* The whole thread: what was said on each side, the photos,
+                      Sougouba's questions and, in the end, its decision. */}
+                  <DisputeThread dispute={order.dispute} viewer="customer" />
+
+                  {/* Until Sougouba decides, the shopper can add to it — and is
+                      told plainly when a question is waiting on them. */}
+                  {isDisputeSettled(order.dispute) ? null : (
+                    <View className="gap-3">
+                      <Text
+                        variant="caption"
+                        tone={order.dispute.waitingOn === 'customer' ? 'primary' : 'muted'}
+                        weight={order.dispute.waitingOn === 'customer' ? 'semibold' : 'regular'}
+                        className="text-[12px] leading-[17px]"
+                      >
+                        {order.dispute.waitingOn === 'customer'
+                          ? t('domain.disputeThread.waitingOnYou')
+                          : order.dispute.status === 'open'
+                            ? t('domain.disputeThread.shopInformed')
+                            : t('domain.disputeThread.underReview')}
                       </Text>
-                      <Text variant="caption" className="text-[13px] leading-[19px]">
-                        {order.dispute.merchantReply}
-                      </Text>
+                      {/* Only with a server that keeps threads: an older one has
+                          nowhere to put a second message. */}
+                      {order.dispute.messages ? (
+                        <DisputeComposer
+                          orderId={order.id}
+                          side="customer"
+                          label={t('domain.disputeThread.composer.label')}
+                          allowPhotoOnly
+                          onSend={addToDispute}
+                        />
+                      ) : null}
                     </View>
-                  ) : (
-                    <Text variant="caption" tone="muted" className="text-[12px]">
-                      {t('customer.orderDetail.replyPending')}
-                    </Text>
                   )}
                 </View>
               </Section>

@@ -1,20 +1,20 @@
-import { MessageSquareWarning, Send } from 'lucide-react-native';
-import { useState } from 'react';
+import { MessageSquareWarning } from 'lucide-react-native';
 import { View } from 'react-native';
 
-import { Badge, Button, Input, Text } from '@/components/ui';
-import type { OrderDispute } from '@/data/types';
+import { DisputeComposer, DisputeThread } from '@/components/disputes';
+import { Badge, Text } from '@/components/ui';
+import type { ID, OrderDispute } from '@/data/types';
 import { useThemeColors } from '@/hooks/useColorScheme';
-import { disputeReasonKey } from '@/lib/disputes';
+import { disputeReasonKey, isDisputeSettled } from '@/lib/disputes';
 import { useT } from '@/lib/i18n/useT';
 import { formatDate, formatTime } from '@/lib/format';
 
 export interface DisputeCardProps {
+  orderId: ID;
   dispute: OrderDispute;
-  onReply: (message: string) => Promise<void>;
+  /** Sends the shop's message once its photos are in Storage. Throws to keep the draft. */
+  onReply: (message: string, attachments: string[]) => Promise<void>;
 }
-
-const MIN_REPLY = 5;
 
 /**
  * The shopper's complaint, on the merchant's copy of the order.
@@ -23,29 +23,22 @@ const MIN_REPLY = 5;
  * opening a ticket with a complaint on it is opening it *because* of the
  * complaint, and burying that under the delivery address makes them hunt.
  *
- * The merchant can answer and nothing more. Deciding who is right, refunding, or
- * closing the case belongs to the platform back-office (CDC addendum v1.1, §04),
- * so this offers no button that would imply otherwise.
+ * The whole thread is here — the shopper's words and photos, the shop's own,
+ * Sougouba's questions — and, until Sougouba decides, a place to add to it
+ * with photos of the shop's own: the packed bag, the receipt. The merchant can
+ * answer and nothing more. Deciding who is right, refunding, or closing the
+ * case belongs to the platform back-office (CDC addendum v1.1, §04), so this
+ * offers no button that would imply otherwise; when the decision comes, it is
+ * the last thing in the thread.
  */
-export function DisputeCard({ dispute, onReply }: DisputeCardProps) {
+export function DisputeCard({ orderId, dispute, onReply }: DisputeCardProps) {
   const t = useT();
   const colors = useThemeColors();
-  const [message, setMessage] = useState('');
-  const [sending, setSending] = useState(false);
-
-  const answered = dispute.status !== 'open';
-
-  async function send() {
-    const text = message.trim();
-    if (text.length < MIN_REPLY || sending) return;
-    setSending(true);
-    try {
-      await onReply(text);
-      setMessage('');
-    } finally {
-      setSending(false);
-    }
-  }
+  const settled = isDisputeSettled(dispute);
+  const askedOfShop = dispute.waitingOn === 'merchant';
+  // A server older than the thread keeps one answer and would write a second
+  // over it: there, the shop writes once.
+  const canWrite = !settled && (dispute.messages !== undefined || dispute.status === 'open');
 
   return (
     <View className="rounded-[20px] border-[1.5px] border-destructive/30 bg-card p-4 gap-3.5">
@@ -64,48 +57,46 @@ export function DisputeCard({ dispute, onReply }: DisputeCardProps) {
             })}
           </Text>
         </View>
+        {/* Decided: said as what it is — the shopper's claim, accepted or
+            refused — in a quiet tone. Neither is good news or bad news in
+            general; the decision card below says what it means here. */}
         <Badge
-          label={answered ? t('business.disputeStatus.answered') : t('business.disputeStatus.open')}
-          tone={answered ? 'success' : 'warning'}
+          label={
+            dispute.status === 'resolved'
+              ? t('domain.disputeThread.decisionResolved')
+              : dispute.status === 'rejected'
+                ? t('domain.disputeThread.decisionRejected')
+                : dispute.status === 'answered' && !askedOfShop
+                  ? t('business.disputeStatus.answered')
+                  : t('business.disputeStatus.open')
+          }
+          tone={settled ? 'neutral' : dispute.status === 'answered' && !askedOfShop ? 'success' : 'warning'}
           size="sm"
         />
       </View>
 
-      <Text variant="caption" className="text-[13px] leading-[19px]">
-        {dispute.message}
-      </Text>
+      <DisputeThread dispute={dispute} viewer="merchant" />
 
-      {answered ? (
-        <View className="rounded-2xl bg-muted p-3 gap-1">
-          <Text variant="label" tone="muted" className="text-[10px]">
-            {t('business.dispute.yourReply')}
-          </Text>
-          <Text variant="caption" className="text-[13px] leading-[19px]">
-            {dispute.merchantReply}
-          </Text>
-        </View>
-      ) : (
+      {!canWrite ? null : (
         <View className="gap-2.5">
-          <Input
-            label={t('business.dispute.reply')}
-            value={message}
-            onChangeText={setMessage}
-            multiline
-            autoCapitalize="sentences"
-          />
-          <Button
-            label={t('business.dispute.send')}
-            variant="primary"
-            size="md"
-            fullWidth
-            disabled={message.trim().length < MIN_REPLY}
-            loading={sending}
-            icon={<Send size={16} color={colors.primaryForeground} strokeWidth={2.2} />}
-            onPress={send}
-          />
-          <Text variant="caption" tone="muted" className="text-[12px] leading-[18px]">
-            {t('business.dispute.stillOpen')}
+          <Text
+            variant="caption"
+            tone={askedOfShop ? 'primary' : 'muted'}
+            weight={askedOfShop ? 'semibold' : 'regular'}
+            className="text-[12px] leading-[18px]"
+          >
+            {askedOfShop
+              ? t('domain.disputeThread.waitingOnYou')
+              : dispute.status === 'open'
+                ? t('domain.disputeThread.answerExpected')
+                : t('business.dispute.stillOpen')}
           </Text>
+          <DisputeComposer
+            orderId={orderId}
+            side="merchant"
+            label={dispute.status === 'open' ? t('business.dispute.reply') : t('domain.disputeThread.composer.label')}
+            onSend={onReply}
+          />
         </View>
       )}
     </View>

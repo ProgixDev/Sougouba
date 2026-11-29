@@ -21,6 +21,9 @@ export type {
   OrderStatusEvent,
   DisputeReason,
   CourierIssueReason,
+  DisputeAttachment,
+  DisputeAuthor,
+  DisputeMessage,
   ShopIssue,
   ShopIssueReason,
   VehicleType,
@@ -44,6 +47,7 @@ export type {
 import type {
   CourierIssueReason,
   CourierStatus,
+  DisputeMessage,
   DisputeReason,
   ID,
   LatLng,
@@ -82,6 +86,34 @@ export interface AdminDispute {
   refundAmountCad: number | null;
   customerName: string | null;
   vendorName: string;
+  /** Absent from an API older than the dispute thread, like the four below. */
+  vendorId?: ID;
+  /** Why it was decided the way it was. Null until it is. */
+  resolution?: string | null;
+  /** What the decision itself gave back; `refundAmountCad` above is the order's refund, whatever its cause. */
+  decisionRefundCad?: number | null;
+  /** The side a question was put to and has not answered yet. */
+  waitingOn?: 'customer' | 'merchant' | null;
+}
+
+/** `GET /admin/disputes/:orderId` — the queue's row, the thread, and what deciding needs in view. */
+export interface AdminDisputeDetail extends AdminDispute {
+  /** Oldest first; every photo with a signed link. Absent from an older API. */
+  messages?: DisputeMessage[];
+  /** The order behind the dispute. Null when it could not be read; absent from an older API. */
+  context?: {
+    items: { name: string; qty: number; unitPriceCad: number }[];
+    subtotalCad: number;
+    deliveryFeeCad: number;
+    totalCad: number;
+    courier: { id: ID; fullName: string } | null;
+    pickedUpAt: string | null;
+    deliveredAt: string | null;
+    /** How the courier proved the delivery; `imageUrl` is a signed link to the photo or signature. */
+    proof: { method: string; note: string | null; at: string; imageUrl: string | null } | null;
+    /** The marks the shopper gave this same order. */
+    review: { vendorRating: number; courierRating: number | null; comment: string | null; createdAt: string } | null;
+  } | null;
 }
 
 export type CourierIssueStatus = 'open' | 'resolved';

@@ -263,6 +263,9 @@ export const customer = {
     describeHint: 'Précisez les articles concernés — cela accélère la réponse.',
     submit: 'Envoyer le signalement',
     note: 'Le commerce est informé et vous répondra ici.',
+    photos: 'Photos (facultatif)',
+    photosHint: 'Une photo du problème aide Sougouba à trancher. 3 au maximum.',
+    failed: 'Signalement impossible. Veuillez réessayer.',
   },
   filters: {
     applyCta: plural({

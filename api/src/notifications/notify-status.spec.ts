@@ -80,6 +80,42 @@ describe('order status pushes to the shopper', () => {
   });
 });
 
+describe('pushes about a dispute’s thread', () => {
+  const titles = (send: ReturnType<typeof service>['send']) =>
+    send.mock.calls.map(([userIds, message]) => [userIds[0], message.content('fr').title, message.url]);
+
+  it('tell the shopper when the shop writes, and the shop when the shopper does', async () => {
+    const a = service();
+    await a.notify.disputeMessage(ORDER.id, 'merchant');
+    expect(titles(a.send)).toEqual([['customer-1', 'Le commerce a répondu à votre signalement', `/(customer)/order/${ORDER.id}`]]);
+
+    const b = service();
+    await b.notify.disputeMessage(ORDER.id, 'customer');
+    expect(titles(b.send)).toEqual([['owner-1', 'Nouveau message dans un litige', `/(business)/order/${ORDER.id}`]]);
+  });
+
+  it('tell only the side the platform asked', async () => {
+    const a = service();
+    await a.notify.disputeQuestion(ORDER.id, 'customer');
+    expect(titles(a.send)).toEqual([['customer-1', 'Sougouba a une question sur votre signalement', `/(customer)/order/${ORDER.id}`]]);
+
+    const b = service();
+    await b.notify.disputeQuestion(ORDER.id, 'merchant');
+    expect(titles(b.send)).toEqual([['owner-1', 'Sougouba a une question sur un litige', `/(business)/order/${ORDER.id}`]]);
+  });
+
+  it('tell both sides when it is decided', async () => {
+    const { notify, send } = service();
+    await notify.disputeResolved(ORDER.id);
+    expect(titles(send).sort()).toEqual(
+      [
+        ['customer-1', 'Votre signalement a été traité', `/(customer)/order/${ORDER.id}`],
+        ['owner-1', 'Sougouba a rendu sa décision', `/(business)/order/${ORDER.id}`],
+      ].sort()
+    );
+  });
+});
+
 describe('the push that answers a shop’s report', () => {
   it('goes to the shop’s owner — not the shopper — and opens the order', async () => {
     const { notify, send } = service();

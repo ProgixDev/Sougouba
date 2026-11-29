@@ -255,6 +255,9 @@ export const customer: Widen<typeof reference> = {
     describeHint: 'Say which items are affected — it speeds up the reply.',
     submit: 'Send the report',
     note: 'The shop is notified and will reply here.',
+    photos: 'Photos (optional)',
+    photosHint: 'A photo of the problem helps Sougouba decide. 3 at most.',
+    failed: 'The report could not be sent. Please try again.',
   },
   filters: {
     applyCta: plural({

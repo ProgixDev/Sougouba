@@ -4,16 +4,20 @@ import { useState } from 'react';
 import { KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { DisputePhotoPicker } from '@/components/disputes';
 import { Button, Chip, Input, Text } from '@/components/ui';
+import { ApiError } from '@/data/http';
 import type { DisputeReason } from '@/data/types';
 import { useThemeColors } from '@/hooks/useColorScheme';
+import type { PickedImage } from '@/hooks/useImagePicker';
 import { disputeReasonKey, disputeReasons } from '@/lib/disputes';
 import { useT } from '@/lib/i18n/useT';
 
 export interface DisputeSheetProps {
   visible: boolean;
   onClose: () => void;
-  onSubmit: (reason: DisputeReason, message: string) => Promise<void>;
+  /** Uploads the photos, then opens the dispute. Throws to keep the sheet open on what was typed. */
+  onSubmit: (reason: DisputeReason, message: string, photos: PickedImage[]) => Promise<void>;
 }
 
 const MIN_MESSAGE = 10;
@@ -28,6 +32,9 @@ const MIN_MESSAGE = 10;
  * The submit button stays disabled until both are given rather than validating
  * after the fact — the shopper is already annoyed, and an error message telling
  * them to write more is a worse moment than a button that visibly waits.
+ *
+ * Photos are offered, not required: a late order has nothing to photograph,
+ * and a bruised mango is settled by the picture of it.
  */
 export function DisputeSheet({ visible, onClose, onSubmit }: DisputeSheetProps) {
   const t = useT();
@@ -35,24 +42,36 @@ export function DisputeSheet({ visible, onClose, onSubmit }: DisputeSheetProps) 
   const colors = useThemeColors();
   const [reason, setReason] = useState<DisputeReason | null>(null);
   const [message, setMessage] = useState('');
+  const [photos, setPhotos] = useState<PickedImage[]>([]);
   const [sending, setSending] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
   const ready = reason !== null && message.trim().length >= MIN_MESSAGE;
 
-  function dismiss() {
-    if (sending) return;
+  function reset() {
     setReason(null);
     setMessage('');
+    setPhotos([]);
+    setError(null);
+  }
+
+  function dismiss() {
+    if (sending) return;
+    reset();
     onClose();
   }
 
   async function submit() {
     if (!ready || !reason) return;
     setSending(true);
+    setError(null);
     try {
-      await onSubmit(reason, message.trim());
-      setReason(null);
-      setMessage('');
+      await onSubmit(reason, message.trim(), photos);
+      reset();
+    } catch (e) {
+      // Kept open on what was typed: a photo that failed to upload should cost
+      // a second tap, not the whole description.
+      setError(e instanceof ApiError && e.isClientError && e.message ? e.message : t('customer.dispute.failed'));
     } finally {
       setSending(false);
     }
@@ -132,6 +151,22 @@ export function DisputeSheet({ visible, onClose, onSubmit }: DisputeSheetProps) 
                 autoCapitalize="sentences"
                 helperText={t('customer.dispute.describeHint')}
               />
+
+              <View className="gap-2.5 pb-1">
+                <Text variant="label" tone="muted">
+                  {t('customer.dispute.photos')}
+                </Text>
+                <DisputePhotoPicker photos={photos} onChange={setPhotos} disabled={sending} />
+                <Text variant="caption" tone="muted" className="text-[12px]">
+                  {t('customer.dispute.photosHint')}
+                </Text>
+              </View>
+
+              {error ? (
+                <Text variant="caption" tone="destructive" className="text-[13px]">
+                  {error}
+                </Text>
+              ) : null}
             </ScrollView>
 
             <View className="px-5 pt-4 gap-2" style={{ paddingBottom: insets.bottom + 12 }}>

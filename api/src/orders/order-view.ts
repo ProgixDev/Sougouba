@@ -1,4 +1,5 @@
 import type { Db } from '../db/client.js';
+import { completeThread, loadDisputeThreads, type DisputeMessageView } from './dispute-thread.js';
 import { camelize } from '../db/case.js';
 import { unwrap } from '../db/unwrap.js';
 
@@ -80,6 +81,16 @@ async function reviewsFor(db: Db, orderIds: string[]): Promise<ReviewRow[]> {
   return data ?? [];
 }
 
+/** A `disputes` row as it is read here — the columns the thread fallback and the money need. */
+type DisputeColumns = {
+  orderId: string;
+  message: string;
+  openedAt: string;
+  merchantReply?: string | null;
+  answeredAt?: string | null;
+  refundAmountCad?: string | number | null;
+};
+
 type Parts = {
   items: unknown[];
   statusHistory: { status: string; at: string }[];
@@ -132,6 +143,11 @@ export async function hydrateOrders(
      */
     revealDoorCode?: boolean;
     /**
+     * The dispute's thread — every message, each photo with a signed link. For
+     * the two sides of the order, when they open it; not on lists.
+     */
+    disputeThread?: boolean;
+    /**
      * The problem the shop reported on the order, if any. For the shop alone:
      * it is addressed to the platform, and may be about the shopper or the
      * courier reading the same order.
@@ -144,7 +160,7 @@ export async function hydrateOrders(
   const ids = rows.map((r) => r.id);
 
   const vendorIds = [...new Set(rows.map((r) => r.vendorId as string))];
-  const [items, history, disputes, deliveries, issues, reviews, vendors, shopIssues] = await Promise.all([
+  const [items, history, disputes, deliveries, issues, reviews, vendors, shopIssues, threads] = await Promise.all([
     unwrap<{ orderId: string; productId: string; name: string; qty: number; unitPriceCad: string }[]>(
       db
         .from('order_items')
@@ -171,6 +187,7 @@ export async function hydrateOrders(
     // to label its rows (the customer's tab used to load 100 shops for this).
     unwrap<{ id: string; name: string }[]>(db.from('vendors').select('id, name').in('id', vendorIds)),
     opts.shopIssue ? shopIssuesFor(db, ids) : Promise.resolve([] as Record<string, unknown>[]),
+    opts.disputeThread ? loadDisputeThreads(db, ids) : Promise.resolve(new Map<string, DisputeMessageView[]>()),
   ]);
   const vendorNameById = new Map(vendors.map((v) => [v.id, v.name]));
 
@@ -203,8 +220,15 @@ export async function hydrateOrders(
   for (const event of history) {
     parts.get(event.orderId)!.statusHistory.push({ status: event.status, at: event.at });
   }
-  for (const dispute of camelize<{ orderId: string }[]>(disputes)) {
-    parts.get(dispute.orderId)!.dispute = dispute;
+  for (const dispute of camelize<DisputeColumns[]>(disputes)) {
+    parts.get(dispute.orderId)!.dispute = {
+      ...dispute,
+      // `numeric` reaches JSON as a string through PostgREST.
+      ...(dispute.refundAmountCad == null ? {} : { refundAmountCad: Number(dispute.refundAmountCad) }),
+      // Rows when there are some; the dispute's own columns on a database the
+      // thread's migration has not reached.
+      ...(opts.disputeThread ? { messages: completeThread(threads.get(dispute.orderId), dispute) } : {}),
+    };
   }
   for (const d of camelize<Record<string, any>[]>(deliveries)) {
     const { orderId, pin, ...rest } = d;

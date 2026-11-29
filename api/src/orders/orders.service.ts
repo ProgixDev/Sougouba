@@ -19,6 +19,7 @@ import type { Page } from '../catalog/dto/query.dto.js';
 import type {
   CancelOrderInput,
   CartInput,
+  DisputeMessageInput,
   OpenDisputeInput,
   OrderQuery,
   PlaceOrderInput,
@@ -26,6 +27,13 @@ import type {
   SubmitReviewInput,
 } from './dto/order.dto.js';
 import { OrderCancellationService } from './order-cancellation.service.js';
+import {
+  assertDisputeAttachments,
+  createDisputeUpload,
+  DISPUTE_CLOSED,
+  DISPUTE_FULL,
+  type DisputeUploadInput,
+} from './dispute-thread.js';
 import { hydrateOrders } from './order-view.js';
 import { ordersPulse, type OrdersPulse, type PulseRow } from './orders-pulse.js';
 import { assertTransition, isActiveStatus, type OrderStatus, type StatusActor } from './order-status.js';
@@ -450,6 +458,9 @@ export class OrdersService {
       courierCard: true,
       review: scope,
       shopIssue: scope === 'merchant',
+      // The dispute's thread and its photos: read when one order is opened,
+      // by either side of it — never on a list, where nothing shows it.
+      disputeThread: true,
     });
     return order;
   }
@@ -665,13 +676,91 @@ export class OrdersService {
   // ── disputes ──────────────────────────────────────────────────────────────
 
   /**
-   * The shopper reports a problem (CDC addendum v1.1, §04).
+   * The shopper reports a problem (CDC addendum v1.1, §04), with photos if they
+   * have some.
    *
    * Only on an order that actually arrived: a dispute is about what was in the
    * bag, and there is no bag yet on an order still being prepared — that is a
    * cancellation question, which the merchant owns.
    */
   async openDispute(customerId: string, orderId: string, input: OpenDisputeInput) {
+    await this.disputableOrder(customerId, orderId);
+    const attachments = await assertDisputeAttachments(this.db, orderId, input.attachments, this.logger);
+
+    // The dispute and the first message of its thread, together
+    // (`dispute_open`). Reopening would overwrite what the shopper originally
+    // said, which is the one part of a dispute nobody should be able to
+    // rewrite: the primary key refuses it, and a conflict is the honest answer.
+    await unwrapRpc<unknown>(
+      this.db.rpc('dispute_open', {
+        p_order_id: orderId,
+        p_customer_id: customerId,
+        p_reason: input.reason,
+        p_message: input.message,
+        p_attachments: attachments,
+      }),
+      (error) => {
+        if (error.code === UNIQUE_VIOLATION) throw new ConflictException('A dispute is already open on this order');
+        throw unexpectedDbError(error);
+      }
+    );
+
+    const [view] = await Promise.all([this.byId(customerId, orderId, 'customer'), this.notify.disputeOpened(orderId)]);
+    return view;
+  }
+
+  /** Somewhere to put one photo for the shopper's dispute on this order — before opening it, or after. */
+  async disputeUploadAsCustomer(customerId: string, orderId: string, input: DisputeUploadInput) {
+    await this.disputableOrder(customerId, orderId);
+    return createDisputeUpload(this.db, orderId, input);
+  }
+
+  /**
+   * The shopper adds to their dispute: an answer to the shop, or to a question
+   * from the platform. Nothing once it is decided.
+   */
+  async addToDisputeAsCustomer(customerId: string, orderId: string, input: DisputeMessageInput) {
+    await this.disputableOrder(customerId, orderId);
+    const attachments = await assertDisputeAttachments(this.db, orderId, input.attachments, this.logger);
+    await this.postDisputeMessage(orderId, 'customer', customerId, input.message, attachments);
+
+    const [view] = await Promise.all([
+      this.byId(customerId, orderId, 'customer'),
+      this.notify.disputeMessage(orderId, 'customer'),
+    ]);
+    return view;
+  }
+
+  /**
+   * The shop's message in a dispute's thread — its answer the first time, one
+   * more message after that. Settling the dispute is the back office's call,
+   * not the shop's.
+   */
+  async replyToDispute(userId: string, orderId: string, input: ReplyDisputeInput) {
+    await this.shopOrder(userId, orderId);
+    const attachments = await assertDisputeAttachments(this.db, orderId, input.attachments, this.logger);
+    await this.postDisputeMessage(orderId, 'merchant', userId, input.message, attachments);
+
+    const [view] = await Promise.all([
+      this.byId(userId, orderId, 'merchant'),
+      this.notify.disputeMessage(orderId, 'merchant'),
+    ]);
+    return view;
+  }
+
+  /** Somewhere to put one photo for the shop's answer in this order's dispute. */
+  async disputeUploadAsMerchant(userId: string, orderId: string, input: DisputeUploadInput) {
+    await this.shopOrder(userId, orderId);
+    const dispute = await unwrap<{ orderId: string } | null>(
+      this.db.from('disputes').select('orderId:order_id').eq('order_id', orderId).maybeSingle()
+    );
+    // A shop has nothing to attach a photo to until a shopper has complained.
+    if (!dispute) throw new NotFoundException('No dispute on this order');
+    return createDisputeUpload(this.db, orderId, input);
+  }
+
+  /** One of the caller's own delivered orders: the only kind a shopper disputes. */
+  private async disputableOrder(customerId: string, orderId: string): Promise<void> {
     const order = await unwrap<{ id: string; status: OrderStatus } | null>(
       this.db.from('orders').select('id, status').eq('id', orderId).eq('customer_id', customerId).maybeSingle()
     );
@@ -679,47 +768,43 @@ export class OrdersService {
     if (order.status !== 'delivered') {
       throw new BadRequestException('A dispute can only be opened on a delivered order');
     }
-
-    // Reopening would overwrite what the shopper originally said, which is the
-    // one part of a dispute nobody should be able to rewrite. The mock returned
-    // the order unchanged; a conflict is the honest answer.
-    //
-    // `onConflictDoNothing().returning()` told the two cases apart by row count;
-    // here the unique violation comes back as a SQLSTATE instead.
-    const { error } = await this.db
-      .from('disputes')
-      .insert({ order_id: orderId, reason: input.reason, message: input.message, status: 'open' });
-    if (error) {
-      if (error.code === UNIQUE_VIOLATION) throw new ConflictException('A dispute is already open on this order');
-      throw unexpectedDbError(error);
-    }
-
-    const [view] = await Promise.all([this.byId(customerId, orderId, 'customer'), this.notify.disputeOpened(orderId)]);
-    return view;
   }
 
-  /** The merchant's answer. Settling the dispute is the back-office's call (Phase 6), not theirs. */
-  async replyToDispute(userId: string, orderId: string, input: ReplyDisputeInput) {
+  /** One of the caller's shop's orders — another shop's answers exactly like one that does not exist. */
+  private async shopOrder(userId: string, orderId: string): Promise<void> {
     const vendor = await this.vendorOwnedBy(userId);
-
     const order = await unwrap<{ id: string } | null>(
       this.db.from('orders').select('id').eq('id', orderId).eq('vendor_id', vendor.id).maybeSingle()
     );
     if (!order) throw new NotFoundException('Order not found');
+  }
 
-    // Only an open dispute takes a reply: one an admin has already resolved or
-    // rejected is closed, and reopening it is Phase 6's call, not a merchant's.
-    const updated = await unwrap<{ orderId: string }[]>(
-      this.db
-        .from('disputes')
-        .update({ status: 'answered', merchant_reply: input.message, answered_at: new Date().toISOString() })
-        .eq('order_id', orderId)
-        .in('status', ['open', 'answered'])
-        .select('orderId:order_id')
+  /** One more message in a thread (`dispute_post_message`), with its refusals said in words. */
+  private async postDisputeMessage(
+    orderId: string,
+    author: 'customer' | 'merchant',
+    authorId: string,
+    body: string,
+    attachments: string[]
+  ): Promise<void> {
+    await unwrapRpc<unknown>(
+      this.db.rpc('dispute_post_message', {
+        p_order_id: orderId,
+        p_author: author,
+        p_author_id: authorId,
+        p_body: body,
+        p_attachments: attachments,
+      }),
+      (error) => {
+        if (error.code === NOT_FOUND) throw new NotFoundException('No open dispute on this order');
+        // Decided: what is said after the decision would be read by nobody.
+        if (error.code === DISPUTE_CLOSED) throw new ConflictException('Ce litige est clos.');
+        if (error.code === DISPUTE_FULL) {
+          throw new ConflictException('Ce litige a atteint son nombre maximal de messages. Écrivez au soutien.');
+        }
+        throw unexpectedDbError(error);
+      }
     );
-    if (updated.length === 0) throw new NotFoundException('No open dispute on this order');
-
-    return this.byId(userId, orderId, 'merchant');
   }
 
   // ── reviews ───────────────────────────────────────────────────────────────

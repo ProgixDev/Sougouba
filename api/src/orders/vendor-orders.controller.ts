@@ -5,6 +5,7 @@ import { reportShopIssueSchema, type ReportShopIssueInput } from '../admin/dto/a
 import { CurrentUser } from '../auth/current-user.decorator.js';
 import { SupabaseAuthGuard } from '../auth/supabase-auth.guard.js';
 import { ZodValidationPipe } from '../common/pipes/zod-validation.pipe.js';
+import { disputeUploadSchema, type DisputeUploadInput } from './dispute-thread.js';
 import {
   advanceStatusSchema,
   orderQuerySchema,
@@ -69,6 +70,7 @@ export class VendorOrdersController {
     return this.orders.advanceAsMerchant(userId, id, body.status);
   }
 
+  /** The shop's message in the dispute's thread: its answer, then anything it adds. Up to three photos each. */
   @Post(':id/dispute/reply')
   replyToDispute(
     @CurrentUser() userId: string,
@@ -76,6 +78,16 @@ export class VendorOrdersController {
     @Body(new ZodValidationPipe(replyDisputeSchema)) body: ReplyDisputeInput
   ) {
     return this.orders.replyToDispute(userId, id, body);
+  }
+
+  /** A signed upload URL for one photo of the shop's answer — the path goes in the reply that follows. */
+  @Post(':id/dispute/upload')
+  disputeUpload(
+    @CurrentUser() userId: string,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body(new ZodValidationPipe(disputeUploadSchema)) body: DisputeUploadInput
+  ) {
+    return this.orders.disputeUploadAsMerchant(userId, id, body);
   }
 
   /**

@@ -245,23 +245,59 @@ export type OrderStatus =
  */
 export type DisputeReason = 'missing_items' | 'wrong_order' | 'quality' | 'late' | 'other';
 
+/** Who wrote a message in a dispute's thread. `admin` is Sougouba. */
+export type DisputeAuthor = 'customer' | 'merchant' | 'admin';
+
+/** One photo of a dispute. `url` is a signed link, null when it could not be issued. */
+export interface DisputeAttachment {
+  path: string;
+  url: string | null;
+}
+
 /**
- * A dispute raised on a delivered or cancelled order.
+ * One message of a dispute's thread.
  *
- * Two states, not three. The CDC puts *resolution* in the platform back-office —
- * an administrator arbitrating between the parties — which does not exist yet,
- * so the app models only what it can honestly do: the shopper reports, the
- * merchant answers. Nothing here marks a dispute settled, because nothing in the
- * app is entitled to.
+ * `request` is Sougouba asking `addressedTo` something before deciding;
+ * `decision` is its verdict, and the last message there will be.
+ */
+export interface DisputeMessage {
+  id: ID;
+  author: DisputeAuthor;
+  kind: 'message' | 'request' | 'decision';
+  addressedTo: 'customer' | 'merchant' | null;
+  body: string;
+  attachments: DisputeAttachment[];
+  createdAt: string;
+}
+
+/**
+ * A dispute raised on a delivered order (CDC addendum v1.1, §04).
+ *
+ * A case file: the shopper, the shop and Sougouba each add to one thread
+ * (`messages`), with photos, and Sougouba decides — `resolved` (the shopper was
+ * right, in whole or in part) or `rejected` (the order stands). The app can
+ * report and answer; it cannot settle, and offers nothing that implies it can.
+ *
+ * `message` and `merchantReply` are the first words of each side, kept for
+ * builds that read nothing else. `messages`, `resolution`, `refundAmountCad`
+ * and `waitingOn` are absent on a server older than the thread.
  */
 export interface OrderDispute {
   reason: DisputeReason;
   message: string;
   openedAt: string;
-  /** `resolved` is an administrator's decision in the back office, with or without a shop reply. */
-  status: 'open' | 'answered' | 'resolved';
-  merchantReply?: string;
-  answeredAt?: string;
+  status: 'open' | 'answered' | 'resolved' | 'rejected';
+  merchantReply?: string | null;
+  answeredAt?: string | null;
+  /** The whole thread, oldest first. Only on an order read on its own. */
+  messages?: DisputeMessage[];
+  /** Why Sougouba decided what it decided. */
+  resolution?: string | null;
+  /** What was refunded with the decision, if anything. */
+  refundAmountCad?: number | null;
+  /** The side Sougouba asked a question that is still unanswered. */
+  waitingOn?: 'customer' | 'merchant' | null;
+  resolvedAt?: string | null;
 }
 
 /**

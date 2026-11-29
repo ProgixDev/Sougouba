@@ -43,6 +43,7 @@ const ACTION_LABELS: Record<string, string> = lazy(() => ({
   'user.block': t('audit.actions.user_block'),
   'user.unblock': t('audit.actions.user_unblock'),
   'dispute.resolve': t('audit.actions.dispute_resolve'),
+  'dispute.request': t('audit.actions.dispute_request'),
   'courier_issue.resolve': t('audit.actions.courier_issue_resolve'),
   'vendor_issue.resolve': t('audit.actions.vendor_issue_resolve'),
   'order.refund': t('audit.actions.order_refund'),

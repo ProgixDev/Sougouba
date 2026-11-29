@@ -684,6 +684,57 @@ export type Database = {
           },
         ]
       }
+      dispute_messages: {
+        Row: {
+          addressed_to: Database["public"]["Enums"]["dispute_author"] | null
+          attachments: string[]
+          author: Database["public"]["Enums"]["dispute_author"]
+          author_id: string | null
+          body: string
+          created_at: string
+          id: string
+          kind: Database["public"]["Enums"]["dispute_message_kind"]
+          order_id: string
+        }
+        Insert: {
+          addressed_to?: Database["public"]["Enums"]["dispute_author"] | null
+          attachments?: string[]
+          author: Database["public"]["Enums"]["dispute_author"]
+          author_id?: string | null
+          body: string
+          created_at?: string
+          id?: string
+          kind?: Database["public"]["Enums"]["dispute_message_kind"]
+          order_id: string
+        }
+        Update: {
+          addressed_to?: Database["public"]["Enums"]["dispute_author"] | null
+          attachments?: string[]
+          author?: Database["public"]["Enums"]["dispute_author"]
+          author_id?: string | null
+          body?: string
+          created_at?: string
+          id?: string
+          kind?: Database["public"]["Enums"]["dispute_message_kind"]
+          order_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "dispute_messages_author_id_fkey"
+            columns: ["author_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "dispute_messages_order_id_fkey"
+            columns: ["order_id"]
+            isOneToOne: false
+            referencedRelation: "disputes"
+            referencedColumns: ["order_id"]
+          },
+        ]
+      }
       disputes: {
         Row: {
           answered_at: string | null
@@ -692,9 +743,12 @@ export type Database = {
           opened_at: string
           order_id: string
           reason: Database["public"]["Enums"]["dispute_reason"]
+          refund_amount_cad: number | null
+          resolution: string | null
           resolved_at: string | null
           resolved_by: string | null
           status: Database["public"]["Enums"]["dispute_status"]
+          waiting_on: Database["public"]["Enums"]["dispute_author"] | null
         }
         Insert: {
           answered_at?: string | null
@@ -703,9 +757,12 @@ export type Database = {
           opened_at?: string
           order_id: string
           reason: Database["public"]["Enums"]["dispute_reason"]
+          refund_amount_cad?: number | null
+          resolution?: string | null
           resolved_at?: string | null
           resolved_by?: string | null
           status?: Database["public"]["Enums"]["dispute_status"]
+          waiting_on?: Database["public"]["Enums"]["dispute_author"] | null
         }
         Update: {
           answered_at?: string | null
@@ -714,9 +771,12 @@ export type Database = {
           opened_at?: string
           order_id?: string
           reason?: Database["public"]["Enums"]["dispute_reason"]
+          refund_amount_cad?: number | null
+          resolution?: string | null
           resolved_at?: string | null
           resolved_by?: string | null
           status?: Database["public"]["Enums"]["dispute_status"]
+          waiting_on?: Database["public"]["Enums"]["dispute_author"] | null
         }
         Relationships: [
           {
@@ -2649,6 +2709,7 @@ export type Database = {
           p_note: string
           p_order_id: string
           p_outcome: string
+          p_refund_amount_cad?: number
         }
         Returns: {
           answered_at: string | null
@@ -2657,9 +2718,12 @@ export type Database = {
           opened_at: string
           order_id: string
           reason: Database["public"]["Enums"]["dispute_reason"]
+          refund_amount_cad: number | null
+          resolution: string | null
           resolved_at: string | null
           resolved_by: string | null
           status: Database["public"]["Enums"]["dispute_status"]
+          waiting_on: Database["public"]["Enums"]["dispute_author"] | null
         }
         SetofOptions: {
           from: "*"
@@ -2934,6 +2998,62 @@ export type Database = {
           pickup_lng: number
           vendor_id: string
         }[]
+      }
+      dispute_open: {
+        Args: {
+          p_attachments?: string[]
+          p_customer_id: string
+          p_message: string
+          p_order_id: string
+          p_reason: string
+        }
+        Returns: {
+          answered_at: string | null
+          merchant_reply: string | null
+          message: string
+          opened_at: string
+          order_id: string
+          reason: Database["public"]["Enums"]["dispute_reason"]
+          refund_amount_cad: number | null
+          resolution: string | null
+          resolved_at: string | null
+          resolved_by: string | null
+          status: Database["public"]["Enums"]["dispute_status"]
+          waiting_on: Database["public"]["Enums"]["dispute_author"] | null
+        }
+        SetofOptions: {
+          from: "*"
+          to: "disputes"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
+      dispute_post_message: {
+        Args: {
+          p_addressed_to?: string
+          p_attachments?: string[]
+          p_author: string
+          p_author_id: string
+          p_body: string
+          p_order_id: string
+        }
+        Returns: {
+          addressed_to: Database["public"]["Enums"]["dispute_author"] | null
+          attachments: string[]
+          author: Database["public"]["Enums"]["dispute_author"]
+          author_id: string | null
+          body: string
+          created_at: string
+          id: string
+          kind: Database["public"]["Enums"]["dispute_message_kind"]
+          order_id: string
+        }
+        SetofOptions: {
+          from: "*"
+          to: "dispute_messages"
+          isOneToOne: true
+          isSetofReturn: false
+        }
       }
       is_open: {
         Args: { v: Database["public"]["Tables"]["vendors"]["Row"] }
@@ -3324,6 +3444,8 @@ export type Database = {
         | "rejected"
         | "changes_requested"
       dispatch_offer_outcome: "accepted" | "declined" | "expired"
+      dispute_author: "customer" | "merchant" | "admin"
+      dispute_message_kind: "message" | "request" | "decision"
       dispute_reason:
         | "missing_items"
         | "wrong_order"
@@ -3527,6 +3649,8 @@ export const Constants = {
         "changes_requested",
       ],
       dispatch_offer_outcome: ["accepted", "declined", "expired"],
+      dispute_author: ["customer", "merchant", "admin"],
+      dispute_message_kind: ["message", "request", "decision"],
       dispute_reason: [
         "missing_items",
         "wrong_order",

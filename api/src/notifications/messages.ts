@@ -192,6 +192,34 @@ export const customerCopy = {
       },
     )) as Copy<{ ref: string }>,
 
+  /** The shop wrote in the thread of the shopper's dispute. */
+  disputeShopReplied: (({ ref }, l) =>
+    pick(
+      l,
+      {
+        title: 'Le commerce a répondu à votre signalement',
+        body: `Commande ${ref} — lisez sa réponse dans l’application.`,
+      },
+      {
+        title: 'The shop answered your report',
+        body: `Order ${ref} — read the answer in the app.`,
+      },
+    )) as Copy<{ ref: string }>,
+
+  /** The platform asked the shopper something before deciding. */
+  disputeQuestion: (({ ref }, l) =>
+    pick(
+      l,
+      {
+        title: 'Sougouba a une question sur votre signalement',
+        body: `Commande ${ref} — votre réponse aide à trancher.`,
+      },
+      {
+        title: 'Sougouba has a question about your report',
+        body: `Order ${ref} — your answer helps us decide.`,
+      },
+    )) as Copy<{ ref: string }>,
+
   supportReplied: ((_params, l) =>
     pick(
       l,
@@ -245,6 +273,48 @@ export const merchantCopy = {
       {
         title: 'A customer reported a problem',
         body: `Order ${ref} — reply from the app.`,
+      },
+    )) as Copy<{ ref: string }>,
+
+  /** The shopper added to the thread of a dispute on one of the shop's orders. */
+  disputeCustomerWrote: (({ ref }, l) =>
+    pick(
+      l,
+      {
+        title: 'Nouveau message dans un litige',
+        body: `Commande ${ref} — le client a ajouté un message.`,
+      },
+      {
+        title: 'New message in a dispute',
+        body: `Order ${ref} — the customer added a message.`,
+      },
+    )) as Copy<{ ref: string }>,
+
+  /** The platform asked the shop something before deciding. */
+  disputeQuestion: (({ ref }, l) =>
+    pick(
+      l,
+      {
+        title: 'Sougouba a une question sur un litige',
+        body: `Commande ${ref} — votre réponse aide à trancher.`,
+      },
+      {
+        title: 'Sougouba has a question about a dispute',
+        body: `Order ${ref} — your answer helps us decide.`,
+      },
+    )) as Copy<{ ref: string }>,
+
+  /** The platform decided a dispute on one of the shop's orders. */
+  disputeDecided: (({ ref }, l) =>
+    pick(
+      l,
+      {
+        title: 'Sougouba a rendu sa décision',
+        body: `Litige de la commande ${ref} — lisez la décision dans l’application.`,
+      },
+      {
+        title: 'Sougouba has decided',
+        body: `Dispute on order ${ref} — read the decision in the app.`,
       },
     )) as Copy<{ ref: string }>,
 

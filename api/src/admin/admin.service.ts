@@ -1,4 +1,4 @@
-import { ConflictException, Inject, Injectable, InternalServerErrorException, NotFoundException } from '@nestjs/common';
+import { ConflictException, Inject, Injectable, InternalServerErrorException, Logger, NotFoundException } from '@nestjs/common';
 import type { PostgrestError } from '@supabase/supabase-js';
 
 import type { Page } from '../catalog/dto/query.dto.js';
@@ -18,6 +18,7 @@ import {
 } from './dto/admin-detail.dto.js';
 import type {
   AdminSearchQuery,
+  AskDisputeInput,
   CourierIssueQuery,
   DisputeQuery,
   OrderListQuery,
@@ -30,6 +31,7 @@ import { RefundsService } from './refunds.service.js';
 import { formatReceiptNumber } from '../orders/receipts/receipt.js';
 import { deltaPct, overviewWindow, round2, type OverviewRange } from './stats-window.js';
 import { NotifyService } from '../notifications/notify.service.js';
+import { completeThread, DISPUTE_CLOSED, DISPUTE_FULL, loadDisputeThreads } from '../orders/dispute-thread.js';
 
 /**
  * True for a query made only of hex digits and dashes — someone pasting back a
@@ -70,6 +72,8 @@ export class AdminService {
   // No `AuditService` here any more: every audited action writes its own log
   // entry inside the transaction that makes the change. Only the *read* side
   // of the log is still a service, and only the controller needs it.
+  private readonly logger = new Logger(AdminService.name);
+
   constructor(
     @Inject(DB) private readonly db: Db,
     private readonly refunds: RefundsService,
@@ -85,12 +89,14 @@ export class AdminService {
     let q = this.db
       .from('disputes')
       .select(
-        `orderId:order_id, reason, message, status, openedAt:opened_at,
-         merchantReply:merchant_reply, answeredAt:answered_at, resolvedAt:resolved_at,
+        // `*` rather than a list: `resolution`, `waiting_on` and the decision's
+        // refund arrive with migration 0070, and a queue that named them would
+        // not open on a database it has not reached.
+        `*,
          orders!inner(
            orderTotalCad:total_cad, orderStatus:status, orderCreatedAt:created_at,
            refundedAt:refunded_at, refundAmountCad:refund_amount_cad, customerName:customer_name,
-           vendors!inner(vendorName:name)
+           vendors!inner(vendorId:id, vendorName:name)
          )`,
         { count: 'exact' }
       );
@@ -119,14 +125,20 @@ export class AdminService {
         const order = one(r.orders);
         const vendor = one(order?.vendors);
         return {
-          orderId: r.orderId,
+          orderId: r.order_id,
           reason: r.reason,
           message: r.message,
           status: r.status,
-          openedAt: r.openedAt,
-          merchantReply: r.merchantReply,
-          answeredAt: r.answeredAt,
-          resolvedAt: r.resolvedAt,
+          openedAt: r.opened_at,
+          merchantReply: r.merchant_reply,
+          answeredAt: r.answered_at,
+          resolvedAt: r.resolved_at,
+          // The decision: why, and what was given back with it.
+          resolution: r.resolution ?? null,
+          decisionRefundCad: r.refund_amount_cad == null ? null : Number(r.refund_amount_cad),
+          // The side the platform asked a question that is still unanswered.
+          waitingOn: r.waiting_on ?? null,
+          vendorId: vendor?.vendorId,
           orderTotalCad: Number(order?.orderTotalCad),
           orderStatus: order?.orderStatus,
           orderCreatedAt: order?.orderCreatedAt,
@@ -143,19 +155,123 @@ export class AdminService {
   }
 
   /**
-   * One dispute, keyed by its order.
+   * One dispute, keyed by its order: the queue's row, its thread, and what an
+   * administrator needs in front of them to decide.
    *
-   * Deliberately the same projection `listDisputes` returns rather than a
-   * richer one: the detail page and the queue row show the same facts, and two
-   * shapes for one entity is how they drift. Anything more — the basket, the
-   * delivery, the status trail — is already a `GET /admin/orders/:id` away, and
-   * the page links there.
+   * The row is the same projection `listDisputes` returns — two shapes for one
+   * entity is how they drift. On top of it:
+   *
+   * - `messages`: the thread, every photo with a signed link;
+   * - `context`: what was ordered and what it cost, who carried it and the
+   *   proof they left, and the marks the shopper gave the same order. A claim
+   *   of « low quality » reads differently beside five stars, and a claim of
+   *   « never arrived » beside a photo of the bag at the door.
    */
   async disputeDetail(orderId: string) {
     const page = await this.listDisputes({ limit: 1, offset: 0, orderId });
-    const [row] = page.items;
+    const [row] = page.items as Record<string, any>[];
     if (!row) throw new NotFoundException('No dispute on this order');
-    return row;
+
+    const [threads, context] = await Promise.all([
+      loadDisputeThreads(this.db, [orderId], this.logger),
+      this.disputeContext(orderId),
+    ]);
+    return {
+      ...row,
+      messages: completeThread(threads.get(orderId), row as Parameters<typeof completeThread>[1]),
+      context,
+    };
+  }
+
+  /** The order behind a dispute, as far as deciding it goes. Never fails the page: it is context. */
+  private async disputeContext(orderId: string) {
+    const [order, review] = await Promise.all([
+      this.db
+        .from('orders')
+        .select(
+          `subtotalCad:subtotal_cad, deliveryFeeCad:delivery_fee_cad, totalCad:total_cad,
+           items:order_items(name, qty, unitPriceCad:unit_price_cad),
+           delivery:order_deliveries(pickedUpAt:picked_up_at, deliveredAt:delivered_at,
+             courier:couriers(id, fullName:full_name),
+             proof:delivery_proofs(method, imagePath:image_path, note, at))`
+        )
+        .eq('id', orderId)
+        .maybeSingle()
+        .then(({ data, error }) => {
+          if (error) this.logger.warn(`Dispute context for order ${orderId} could not be read: ${error.message}`);
+          return data as Record<string, any> | null;
+        }),
+      // On its own, and tolerant: `order_reviews` is a table an older database may not have.
+      this.db
+        .from('order_reviews')
+        .select('vendorRating:vendor_rating, courierRating:courier_rating, comment, createdAt:created_at')
+        .eq('order_id', orderId)
+        .maybeSingle()
+        .then(({ data, error }) => (error ? null : data)),
+    ]);
+    if (!order) return null;
+
+    const delivery = one<any>(order.delivery);
+    const courier = one<any>(delivery?.courier);
+    const proof = one<any>(delivery?.proof);
+    let proofUrl: string | null = null;
+    if (proof?.imagePath) {
+      const signed = await this.db.storage.from(DELIVERY_PROOFS_BUCKET).createSignedUrl(proof.imagePath, 60 * 60);
+      if (signed.error) this.logger.warn(`Could not sign the proof of order ${orderId}: ${signed.error.message}`);
+      proofUrl = signed.data?.signedUrl ?? null;
+    }
+
+    return {
+      items: ((order.items ?? []) as any[]).map((i) => ({
+        name: i.name,
+        qty: i.qty,
+        unitPriceCad: Number(i.unitPriceCad),
+      })),
+      subtotalCad: Number(order.subtotalCad),
+      deliveryFeeCad: Number(order.deliveryFeeCad),
+      totalCad: Number(order.totalCad),
+      courier: courier ? { id: courier.id, fullName: courier.fullName } : null,
+      pickedUpAt: delivery?.pickedUpAt ?? null,
+      deliveredAt: delivery?.deliveredAt ?? null,
+      proof: proof ? { method: proof.method, note: proof.note ?? null, at: proof.at, imageUrl: proofUrl } : null,
+      review: review
+        ? {
+            vendorRating: (review as any).vendorRating,
+            courierRating: (review as any).courierRating ?? null,
+            comment: (review as any).comment ?? null,
+            createdAt: (review as any).createdAt,
+          }
+        : null,
+    };
+  }
+
+  /**
+   * The platform asks one side of a dispute a question before deciding.
+   *
+   * It is a message in the thread like any other — both sides read it — but it
+   * says whom it is for, the dispute then waits on that side (`waiting_on`),
+   * and that side alone is told. Written and audited together, in
+   * `dispute_post_message`.
+   */
+  async askDisputeParty(adminId: string, orderId: string, input: AskDisputeInput) {
+    await unwrapRpc<unknown>(
+      this.db.rpc('dispute_post_message', {
+        p_order_id: orderId,
+        p_author: 'admin',
+        p_author_id: adminId,
+        p_body: input.message,
+        p_attachments: [],
+        p_addressed_to: input.to,
+      }),
+      (error) => {
+        if (error.code === NOT_FOUND) throw new NotFoundException('No dispute on this order');
+        if (error.code === DISPUTE_CLOSED) throw new ConflictException('This dispute is already decided');
+        if (error.code === DISPUTE_FULL) throw new ConflictException('This dispute has reached its message limit');
+        throw unexpectedDbError(error);
+      }
+    );
+    await this.notify.disputeQuestion(orderId, input.to);
+    return this.disputeDetail(orderId);
   }
 
   /**
@@ -194,6 +310,9 @@ export class AdminService {
         p_order_id: orderId,
         p_outcome: input.outcome,
         p_note: input.note,
+        // Kept on the dispute beside the decision, so both sides read what was
+        // given back without going to look at the order.
+        ...(input.refundAmountCad !== undefined ? { p_refund_amount_cad: input.refundAmountCad } : {}),
         p_changes: {
           status: { from: dispute.status, to: input.outcome },
           // Recorded here as well as under `order.refund` above: the two are
@@ -840,6 +959,9 @@ export class AdminService {
     return (data as { fullName: string | null } | null)?.fullName ?? null;
   }
 }
+
+/** Private bucket of delivery proofs (`courier/delivery.service.ts` writes it); read here through a signed link. */
+const DELIVERY_PROOFS_BUCKET = 'delivery-proofs';
 
 /** `admin_resolve_dispute` / `admin_resolve_courier_issue` raise this when nothing matched. */
 const NOT_FOUND = 'SGB05';

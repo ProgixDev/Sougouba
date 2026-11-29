@@ -4,7 +4,9 @@ import { fetch } from 'expo/fetch';
 import type { DeliveryOffer } from '../../lib/dispatch';
 import { useSessionStore } from '../../store/useSessionStore';
 import { api, ApiError, apiUrl, type Page } from '../http';
+import type { PickedImage } from '../../hooks/useImagePicker';
 import type { DeliveryDetails } from './addresses';
+import { uploadMediaImage, type MediaImageType } from './media';
 import type {
   Address,
   Courier,
@@ -218,9 +220,34 @@ export async function cancelOrder(orderId: ID, input: { reason: string; note?: s
 
 export async function openDispute(
   orderId: ID,
-  input: { reason: string; message: string }
+  input: { reason: string; message: string; attachments?: string[] }
 ): Promise<Order | undefined> {
   return (await tryPost<Order>(`/orders/${orderId}/dispute`, input)) ?? undefined;
+}
+
+/**
+ * The shopper adds to their dispute's thread — an answer to the shop, or to a
+ * question from Sougouba. Throws with the server's sentence once it is decided.
+ */
+export async function addToDispute(orderId: ID, input: { message: string; attachments?: string[] }): Promise<Order> {
+  return api<Order>(`/orders/${orderId}/dispute/messages`, { method: 'POST', body: input });
+}
+
+/**
+ * Send one photo of a dispute to Storage and return the path a message then
+ * carries. The same two hops as a delivery proof: the API signs a one-shot
+ * upload URL under this order, the bytes go straight to Storage. `side` picks
+ * whose route asks — the shopper's or the shop's; each is refused the other's.
+ */
+export async function uploadDisputePhoto(
+  orderId: ID,
+  side: 'customer' | 'merchant',
+  image: PickedImage,
+  contentType: MediaImageType
+): Promise<string> {
+  const endpoint =
+    side === 'customer' ? `/orders/${orderId}/dispute/upload` : `/vendors/me/orders/${orderId}/dispute/upload`;
+  return uploadMediaImage(endpoint, image, contentType);
 }
 
 /** Rates a delivered order — once. A second call is a 409 with a sentence to show. */
@@ -231,8 +258,14 @@ export async function submitReview(
   return (await tryPost<Order>(`/orders/${orderId}/review`, input)) ?? undefined;
 }
 
-export async function replyToDispute(orderId: ID, message: string): Promise<Order | undefined> {
-  return (await tryPost<Order>(`/vendors/me/orders/${orderId}/dispute/reply`, { message })) ?? undefined;
+/** The shop's message in the dispute's thread: its answer, then anything it adds, each with up to three photos. */
+export async function replyToDispute(orderId: ID, message: string, attachments?: string[]): Promise<Order | undefined> {
+  return (
+    (await tryPost<Order>(`/vendors/me/orders/${orderId}/dispute/reply`, {
+      message,
+      ...(attachments?.length ? { attachments } : {}),
+    })) ?? undefined
+  );
 }
 
 /**

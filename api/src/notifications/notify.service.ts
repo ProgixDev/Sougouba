@@ -302,18 +302,76 @@ export class NotifyService {
     });
   }
 
-  /** The back office settled the shopper's dispute. */
+  /**
+   * The back office settled the shopper's dispute. Both sides are told: the
+   * shopper asked, and the shop is the one the decision is about.
+   */
   async disputeResolved(orderId: string): Promise<void> {
     await this.guard('disputeResolved', async () => {
       const order = await this.order(orderId);
       if (!order) return;
       const ref = orderReference(order.id);
-      await this.push.send([order.customerId], {
-        content: (l) => customerCopy.disputeResolved({ ref }, l),
-        url: customerOrderUrl(order.id),
-        channel: 'orders',
-        category: 'orderUpdates',
-      });
+      await Promise.all([
+        this.push.send([order.customerId], {
+          content: (l) => customerCopy.disputeResolved({ ref }, l),
+          url: customerOrderUrl(order.id),
+          channel: 'orders',
+          category: 'orderUpdates',
+        }),
+        order.vendor
+          ? this.push.send([order.vendor.ownerId], {
+              content: (l) => merchantCopy.disputeDecided({ ref }, l),
+              url: `/(business)/order/${order.id}`,
+              channel: 'orders',
+            })
+          : Promise.resolve(),
+      ]);
+    });
+  }
+
+  /** One side wrote in a dispute's thread: the other side is told. */
+  async disputeMessage(orderId: string, from: 'customer' | 'merchant'): Promise<void> {
+    await this.guard('disputeMessage', async () => {
+      const order = await this.order(orderId);
+      if (!order) return;
+      const ref = orderReference(order.id);
+      if (from === 'merchant') {
+        await this.push.send([order.customerId], {
+          content: (l) => customerCopy.disputeShopReplied({ ref }, l),
+          url: customerOrderUrl(order.id),
+          channel: 'orders',
+          category: 'orderUpdates',
+        });
+      } else if (order.vendor) {
+        await this.push.send([order.vendor.ownerId], {
+          content: (l) => merchantCopy.disputeCustomerWrote({ ref }, l),
+          url: `/(business)/order/${order.id}`,
+          channel: 'orders',
+        });
+      }
+    });
+  }
+
+  /** The platform asked one side of a dispute a question: that side is told, and only that side. */
+  async disputeQuestion(orderId: string, to: 'customer' | 'merchant'): Promise<void> {
+    await this.guard('disputeQuestion', async () => {
+      const order = await this.order(orderId);
+      if (!order) return;
+      const ref = orderReference(order.id);
+      if (to === 'customer') {
+        await this.push.send([order.customerId], {
+          content: (l) => customerCopy.disputeQuestion({ ref }, l),
+          url: customerOrderUrl(order.id),
+          channel: 'orders',
+          category: 'orderUpdates',
+        });
+      } else if (order.vendor) {
+        await this.push.send([order.vendor.ownerId], {
+          content: (l) => merchantCopy.disputeQuestion({ ref }, l),
+          url: `/(business)/order/${order.id}`,
+          channel: 'orders',
+        });
+      }
     });
   }
 

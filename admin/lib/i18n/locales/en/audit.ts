@@ -38,6 +38,7 @@ export const audit: Shape<typeof fr> = {
     user_block: 'Account blocked',
     user_unblock: 'Account unblocked',
     dispute_resolve: 'Dispute resolved',
+    dispute_request: 'Question asked in a dispute',
     courier_issue_resolve: 'Incident resolved',
     vendor_issue_resolve: 'Shop report dealt with',
     order_refund: 'Order refunded',

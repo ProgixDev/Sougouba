@@ -1,4 +1,11 @@
-import type { CourierIssueReason, DisputeReason, Order, OrderDispute, ShopIssueReason } from '@/data/types';
+import type {
+  CourierIssueReason,
+  DisputeMessage,
+  DisputeReason,
+  Order,
+  OrderDispute,
+  ShopIssueReason,
+} from '@/data/types';
 import type { MessageKey, TFunction } from '@/lib/i18n';
 
 /**
@@ -62,6 +69,56 @@ export function canReview(order: Order): boolean {
 export function disputeSummary(t: TFunction, dispute: OrderDispute): string {
   const reason = t(disputeReasonKey(dispute.reason));
   return dispute.status !== 'open' ? t('domain.dispute.answered', { reason }) : reason;
+}
+
+// ── the thread ──────────────────────────────────────────────────────────────
+
+/** Three photos a message: enough to show a problem, few enough to be looked at. */
+export const MAX_DISPUTE_PHOTOS = 3;
+
+/** Sougouba has decided: nothing more can be added, by anyone. */
+export function isDisputeSettled(dispute: OrderDispute): boolean {
+  return dispute.status === 'resolved' || dispute.status === 'rejected';
+}
+
+/**
+ * A dispute's thread, oldest first.
+ *
+ * The server sends it (`messages`). A server older than the thread sends only
+ * each side's first words, and the thread is rebuilt from those — so a screen
+ * draws one thing either way, and a build that reaches a phone before the
+ * server catches up shows what there is rather than nothing.
+ */
+export function disputeMessagesOf(dispute: OrderDispute): DisputeMessage[] {
+  if (dispute.messages) return dispute.messages;
+  const thread: DisputeMessage[] = [
+    {
+      id: 'opened',
+      author: 'customer',
+      kind: 'message',
+      addressedTo: null,
+      body: dispute.message,
+      attachments: [],
+      createdAt: dispute.openedAt,
+    },
+  ];
+  if (dispute.merchantReply) {
+    thread.push({
+      id: 'answered',
+      author: 'merchant',
+      kind: 'message',
+      addressedTo: null,
+      body: dispute.merchantReply,
+      attachments: [],
+      createdAt: dispute.answeredAt ?? dispute.openedAt,
+    });
+  }
+  return thread;
+}
+
+/** The badge's key for a dispute's state. `rejected` has its own: a refused claim is not a pending one. */
+export function disputeStatusKey(dispute: OrderDispute): MessageKey {
+  return `domain.disputeThread.status.${dispute.status}` as MessageKey;
 }
 
 // ── the courier's side ──────────────────────────────────────────────────────

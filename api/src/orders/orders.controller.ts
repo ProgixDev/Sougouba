@@ -5,15 +5,18 @@ import { CurrentUser } from '../auth/current-user.decorator.js';
 import { SupabaseAuthGuard } from '../auth/supabase-auth.guard.js';
 import { DispatchScheduler } from '../courier/dispatch.scheduler.js';
 import { ZodValidationPipe } from '../common/pipes/zod-validation.pipe.js';
+import { disputeUploadSchema, type DisputeUploadInput } from './dispute-thread.js';
 import {
   cancelOrderSchema,
   cartSchema,
+  disputeMessageSchema,
   openDisputeSchema,
   orderQuerySchema,
   placeOrderSchema,
   submitReviewSchema,
   type CancelOrderInput,
   type CartInput,
+  type DisputeMessageInput,
   type OpenDisputeInput,
   type OrderQuery,
   type PlaceOrderInput,
@@ -111,6 +114,26 @@ export class OrdersController {
     @Body(new ZodValidationPipe(openDisputeSchema)) body: OpenDisputeInput
   ) {
     return this.orders.openDispute(userId, id, body);
+  }
+
+  /** A signed upload URL for one photo of the shopper's dispute — the path goes in the message that follows. */
+  @Post(':id/dispute/upload')
+  disputeUpload(
+    @CurrentUser() userId: string,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body(new ZodValidationPipe(disputeUploadSchema)) body: DisputeUploadInput
+  ) {
+    return this.orders.disputeUploadAsCustomer(userId, id, body);
+  }
+
+  /** The shopper adds a message, or photos, to their dispute's thread. */
+  @Post(':id/dispute/messages')
+  addToDispute(
+    @CurrentUser() userId: string,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body(new ZodValidationPipe(disputeMessageSchema)) body: DisputeMessageInput
+  ) {
+    return this.orders.addToDisputeAsCustomer(userId, id, body);
   }
 
   @Post(':id/review')

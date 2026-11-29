@@ -90,6 +90,18 @@ export const resolveDisputeSchema = z
 
 export type ResolveDisputeInput = z.infer<typeof resolveDisputeSchema>;
 
+/**
+ * The platform asks one side of a dispute a question before deciding. `to` is
+ * whom the dispute then waits on, and who is told; both sides read the
+ * question in the thread.
+ */
+export const askDisputeSchema = z.object({
+  to: z.enum(['customer', 'merchant'], { message: 'Choisissez à qui poser la question' }),
+  message: z.string().trim().min(5, 'Écrivez votre question').max(2000),
+});
+
+export type AskDisputeInput = z.infer<typeof askDisputeSchema>;
+
 export const courierIssueQuerySchema = paginationSchema.extend({
   status: z.enum(['open', 'resolved']).optional(),
   /** Internal — `courierIssueDetail` narrows the queue query to one order. */

@@ -1,5 +1,5 @@
-import { apiGet, apiGetOrNull, apiPatch, type Page, type PageQuery } from './client';
-import type { AdminDispute, AdminDisputeStatus, ID } from '../types';
+import { apiGet, apiGetOrNull, apiPatch, apiPost, type Page, type PageQuery } from './client';
+import type { AdminDispute, AdminDisputeDetail, AdminDisputeStatus, ID } from '../types';
 
 /**
  * Disputes are keyed by their **order id**, not by an id of their own — the
@@ -12,8 +12,16 @@ export async function listDisputes(status: AdminDisputeStatus | undefined, page:
   return apiGet<Page<AdminDispute>>('/admin/disputes', { status, offset: page.offset, limit: page.limit, dir: page.dir });
 }
 
-export async function getDispute(orderId: ID): Promise<AdminDispute | null> {
-  return apiGetOrNull<AdminDispute>(`/admin/disputes/${orderId}`);
+export async function getDispute(orderId: ID): Promise<AdminDisputeDetail | null> {
+  return apiGetOrNull<AdminDisputeDetail>(`/admin/disputes/${orderId}`);
+}
+
+/**
+ * Ask the shopper or the shop a question before deciding. Both sides read it
+ * in the thread; `to` is who is told and whom the dispute then waits on.
+ */
+export async function askDisputeParty(orderId: ID, to: 'customer' | 'merchant', message: string): Promise<AdminDisputeDetail> {
+  return apiPost<AdminDisputeDetail>(`/admin/disputes/${orderId}/messages`, { to, message });
 }
 
 /**

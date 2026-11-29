@@ -62,6 +62,32 @@ export async function getOrdersPulse(): Promise<OrdersPulse> {
   }
 }
 
+/** What a dispute photo may be — what every reader of the thread can draw. */
+export const DISPUTE_PHOTO_TYPES = ['image/jpeg', 'image/png', 'image/webp'] as const;
+
+/**
+ * Send one photo of the shop's answer to Storage and return the path the reply
+ * then carries. Two hops, as in the app: the API signs a one-shot upload URL
+ * under this order, the bytes go straight to Storage.
+ */
+export async function uploadDisputePhoto(orderId: ID, file: File): Promise<string> {
+  const { path, uploadUrl } = await merchantApiPost<{ path: string; uploadUrl: string }>(
+    `/vendors/me/orders/${orderId}/dispute/upload`,
+    { contentType: file.type }
+  );
+  const response = await fetch(uploadUrl, { method: 'PUT', headers: { 'Content-Type': file.type }, body: file });
+  if (!response.ok) throw new ApiError(response.status, 'Envoi de la photo impossible. Veuillez réessayer.');
+  return path;
+}
+
+/** The shop's message in a dispute's thread: its answer, then anything it adds, each with up to three photos. */
+export async function replyToDispute(orderId: ID, message: string, attachments: string[]): Promise<Order> {
+  return merchantApiPost<Order>(`/vendors/me/orders/${orderId}/dispute/reply`, {
+    message,
+    ...(attachments.length ? { attachments } : {}),
+  });
+}
+
 /**
  * The shop reports a problem on one of its orders to Sougouba. One per order:
  * a second is refused, and the refusal throws with the server's sentence.

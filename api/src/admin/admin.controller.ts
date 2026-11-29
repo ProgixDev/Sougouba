@@ -43,6 +43,7 @@ import {
   orderListQuerySchema,
   overviewQuerySchema,
   refundOrderSchema,
+  askDisputeSchema,
   resolveCourierIssueSchema,
   resolveShopIssueSchema,
   shopIssueQuerySchema,
@@ -71,6 +72,7 @@ import {
   type OrderListQuery,
   type OverviewQuery,
   type RefundOrderInput,
+  type AskDisputeInput,
   type ResolveCourierIssueInput,
   type ResolveShopIssueInput,
   type ShopIssueQuery,
@@ -241,6 +243,17 @@ export class AdminController {
     @Body(new ZodValidationPipe(resolveDisputeSchema)) body: ResolveDisputeInput
   ) {
     return this.admin.resolveDispute(adminId, orderId, body);
+  }
+
+  /** Ask the shopper or the shop a question before deciding. Behind the permission that decides. */
+  @RequirePermission('disputes.resolve')
+  @Post('disputes/:orderId/messages')
+  askDisputeParty(
+    @CurrentUser() adminId: string,
+    @Param('orderId', ParseUUIDPipe) orderId: string,
+    @Body(new ZodValidationPipe(askDisputeSchema)) body: AskDisputeInput
+  ) {
+    return this.admin.askDisputeParty(adminId, orderId, body);
   }
 
   // ── courier issues ────────────────────────────────────────────────────────

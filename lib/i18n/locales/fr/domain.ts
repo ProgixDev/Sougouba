@@ -59,6 +59,42 @@ export const domain = {
   dispute: {
     answered: '%{reason} · répondu',
   },
+  /** A dispute's thread, as the shopper and the shop both read it. */
+  disputeThread: {
+    status: {
+      open: 'En attente',
+      answered: 'Répondu',
+      resolved: 'Accepté',
+      rejected: 'Refusé',
+    },
+    you: 'Vous',
+    shop: 'Le commerce',
+    customer: 'Le client',
+    platform: 'Sougouba',
+    questionForYou: 'Question de Sougouba — pour vous',
+    questionForShop: 'Question de Sougouba au commerce',
+    questionForCustomer: 'Question de Sougouba au client',
+    decisionTitle: 'Décision de Sougouba',
+    decisionResolved: 'Réclamation acceptée',
+    decisionRejected: 'Réclamation refusée',
+    refund: 'Remboursement : %{amount}',
+    noRefund: 'Sans remboursement',
+    noExplanation: 'Aucune explication n’a été jointe à cette décision.',
+    waitingOnYou: 'Sougouba attend votre réponse pour trancher.',
+    underReview: 'Sougouba examine le dossier et rendra sa décision ici.',
+    shopInformed: 'Le commerce a été informé. Vous verrez sa réponse ici.',
+    answerExpected: 'Répondez au client ci-dessous. Sougouba tranchera ensuite.',
+    photoUnavailable: 'Photo indisponible',
+    viewPhoto: 'Voir la photo',
+    composer: {
+      label: 'Ajouter un message',
+      labelAnswer: 'Votre réponse',
+      send: 'Envoyer',
+      addPhoto: 'Photo',
+      photosHint: 'Jusqu’à 3 photos par message.',
+      failed: 'Envoi impossible. Veuillez réessayer.',
+    },
+  },
   /** Why a shopper cancels an order the shop has not accepted yet. */
   cancelReason: {
     changed_mind: 'J’ai changé d’avis',

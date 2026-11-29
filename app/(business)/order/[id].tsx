@@ -63,11 +63,11 @@ export default function BusinessOrderDetailScreen() {
     }, [id])
   );
 
-  async function reply(message: string) {
+  async function reply(message: string, attachments: string[]) {
     if (!order) return;
     // The timestamp is the server's now — a client-supplied one is how a
     // dispute thread ends up out of order.
-    const updated = await ordersApi.replyToDispute(order.id, message);
+    const updated = await ordersApi.replyToDispute(order.id, message, attachments);
     if (updated) setOrder(updated);
   }
 
@@ -157,7 +157,7 @@ export default function BusinessOrderDetailScreen() {
               ) : null}
             </View>
 
-            {order.dispute ? <DisputeCard dispute={order.dispute} onReply={reply} /> : null}
+            {order.dispute ? <DisputeCard orderId={order.id} dispute={order.dispute} onReply={reply} /> : null}
 
             {/* Who stopped it and, when the shopper did, why — so the shop is
                 not left guessing whether to keep preparing. */}
