@@ -58,8 +58,6 @@ export default function AdminsPage() {
 
 function Admins() {
   useLocale();
-  const router = useRouter();
-  const pathname = usePathname();
   const params = useSearchParams();
   const tab = params.get('tab') === 'roles' ? 'roles' : 'members';
   const toast = useToast();
@@ -85,6 +83,8 @@ function Admins() {
   }, [toast]);
 
   useEffect(load, [load]);
+
+  const tabs = <AdminTabs tab={tab} admins={admins} roles={roles} />;
 
   return (
     <div className="mx-auto flex max-w-content flex-col gap-6">
@@ -127,38 +127,63 @@ function Admins() {
         />
       </KpiGrid>
 
-      <div className="flex max-w-full gap-1.5 self-start overflow-x-auto rounded-full border border-border bg-card p-1 [scrollbar-width:none]">
-        {[
-          {
-            key: 'members',
-            label: admins ? translate('admins.tabs.membersCount', { count: admins.length }) : translate('admins.tabs.members'),
-            icon: Users,
-          },
-          {
-            key: 'roles',
-            label: roles ? translate('admins.tabs.rolesCount', { count: roles.length }) : translate('admins.tabs.roles'),
-            icon: ShieldCheck,
-          },
-        ].map((t) => (
-          <button
-            key={t.key}
-            onClick={() => router.replace(`${pathname}?tab=${t.key}`)}
-            className={`flex shrink-0 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-full px-4 py-1.5 font-sans text-[0.8125rem] font-semibold transition-colors ${
-              tab === t.key ? 'bg-forest-600 text-white' : 'text-muted-foreground hover:text-foreground'
-            }`}
-          >
-            <t.icon size={14} /> {t.label}
-          </button>
-        ))}
-      </div>
-
       {admins === null || roles === null ? (
-        <Skeleton className="h-96 rounded-card" />
+        <>
+          <Toolbar tabs={tabs} />
+          <Skeleton className="h-96 rounded-card" />
+        </>
       ) : tab === 'members' ? (
-        <Members admins={admins} roles={roles} catalogue={catalogue} manage={manage} onChanged={load} />
+        <Members admins={admins} roles={roles} catalogue={catalogue} manage={manage} onChanged={load} tabs={tabs} />
       ) : (
-        <Roles roles={roles} catalogue={catalogue} manage={manage} onChanged={load} />
+        <Roles roles={roles} catalogue={catalogue} manage={manage} onChanged={load} tabs={tabs} />
       )}
+    </div>
+  );
+}
+
+/**
+ * The tabs on the left, the tab's own action on the right — one line, as list
+ * pages put "add" — rather than a button floating on its own between the tabs
+ * and the table.
+ */
+function Toolbar({ tabs, action }: { tabs: React.ReactNode; action?: React.ReactNode }) {
+  useLocale();
+  return (
+    <div className="flex flex-wrap items-center justify-between gap-3">
+      {tabs}
+      {action}
+    </div>
+  );
+}
+
+function AdminTabs({ tab, admins, roles }: { tab: 'members' | 'roles'; admins: AdminAccount[] | null; roles: AdminRole[] | null }) {
+  useLocale();
+  const router = useRouter();
+  const pathname = usePathname();
+  return (
+    <div className="flex max-w-full gap-1.5 overflow-x-auto rounded-full border border-border bg-card p-1 [scrollbar-width:none]">
+      {[
+        {
+          key: 'members',
+          label: admins ? translate('admins.tabs.membersCount', { count: admins.length }) : translate('admins.tabs.members'),
+          icon: Users,
+        },
+        {
+          key: 'roles',
+          label: roles ? translate('admins.tabs.rolesCount', { count: roles.length }) : translate('admins.tabs.roles'),
+          icon: ShieldCheck,
+        },
+      ].map((t) => (
+        <button
+          key={t.key}
+          onClick={() => router.replace(`${pathname}?tab=${t.key}`)}
+          className={`flex shrink-0 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-full px-4 py-1.5 font-sans text-[0.8125rem] font-semibold transition-colors ${
+            tab === t.key ? 'bg-forest-600 text-white' : 'text-muted-foreground hover:text-foreground'
+          }`}
+        >
+          <t.icon size={14} /> {t.label}
+        </button>
+      ))}
     </div>
   );
 }
@@ -171,12 +196,14 @@ function Members({
   catalogue,
   manage,
   onChanged,
+  tabs,
 }: {
   admins: AdminAccount[];
   roles: AdminRole[];
   catalogue: PermissionGroup[];
   manage: boolean;
   onChanged: () => void;
+  tabs: React.ReactNode;
 }) {
   useLocale();
   const toast = useToast();
@@ -215,6 +242,16 @@ function Members({
 
   return (
     <div className="flex flex-col gap-4">
+      <Toolbar
+        tabs={tabs}
+        action={
+          manage && (
+            <Button onClick={() => setDialog('new')}>
+              <UserPlus size={15} /> {translate('admins.members.add')}
+            </Button>
+          )
+        }
+      />
       {created && (
         <Card elevated={false} className="flex flex-col gap-3 border-forest-600/40 bg-forest-600/5 p-5">
           <div className="flex items-center gap-2">
@@ -247,11 +284,6 @@ function Members({
         </Card>
       )}
 
-      {manage && (
-        <Button className="self-start" onClick={() => setDialog('new')}>
-          <UserPlus size={15} /> {translate('admins.members.add')}
-        </Button>
-      )}
       {dialog !== null && (
         <AccessDialog
           admin={dialog === 'new' ? null : dialog}
@@ -602,11 +634,13 @@ function Roles({
   catalogue,
   manage,
   onChanged,
+  tabs,
 }: {
   roles: AdminRole[];
   catalogue: PermissionGroup[];
   manage: boolean;
   onChanged: () => void;
+  tabs: React.ReactNode;
 }) {
   useLocale();
   const toast = useToast();
@@ -630,11 +664,17 @@ function Roles({
 
   return (
     <div className="flex flex-col gap-4">
-      {manage && editing === null && (
-        <Button className="self-start" onClick={() => setEditing('new')}>
-          <Plus size={15} /> {translate('admins.roles.new')}
-        </Button>
-      )}
+      <Toolbar
+        tabs={tabs}
+        action={
+          manage &&
+          editing === null && (
+            <Button onClick={() => setEditing('new')}>
+              <Plus size={15} /> {translate('admins.roles.new')}
+            </Button>
+          )
+        }
+      />
       {editing !== null && (
         <RoleEditor
           role={editing === 'new' ? null : editing}
