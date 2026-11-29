@@ -74,6 +74,41 @@ export const hero = {
   trust: ['Paiement sécurisé Stripe', 'Apple Pay et Google Pay', 'Suivi GPS en direct'],
 };
 
+/**
+ * Where the apps are downloaded. Null until each one is published: the page
+ * must not send anyone to a store listing that does not exist. Read by the
+ * referral invitation, which offers the stores once there are stores to offer.
+ */
+export const stores: { ios: string | null; android: string | null } = {
+  ios: null,
+  android: null,
+};
+
+/**
+ * The invitation a visitor sees when they arrive on a friend's referral link
+ * (`sougouba.ca/?ref=SGB-XXXXXX`, shared from the app's « Parrainer un ami »).
+ *
+ * No figures here on purpose. How many points, and from what first order, are
+ * set in the back office and stated in the message the friend sent; a number
+ * written on this page would be the one that goes stale.
+ */
+export const referral = {
+  title: 'Un ami vous invite',
+  // Before the apps are out: the code has to survive until there is somewhere to type it.
+  bodySoon:
+    "Gardez ce code. Le jour de l'ouverture, entrez-le en créant votre compte dans l'application : vous recevrez tous les deux des points Sougouba après votre première commande.",
+  // Once `stores` has a link.
+  bodyLive:
+    "Téléchargez l'application et entrez ce code en créant votre compte : vous recevrez tous les deux des points Sougouba après votre première commande.",
+  codeLabel: 'Code de parrainage',
+  copy: 'Copier le code',
+  copied: 'Code copié',
+  copyFailed: 'Copie impossible ici. Notez le code, ou sélectionnez-le pour le copier.',
+  dismiss: 'Masquer',
+  storeIos: "Télécharger sur l'App Store",
+  storeAndroid: 'Télécharger sur Google Play',
+};
+
 export const proof = {
   eyebrow: 'La preuve',
   stats: [

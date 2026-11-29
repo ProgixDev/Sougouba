@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 import { ShieldCheck, Apple, Navigation } from 'lucide-react';
 import { Button } from '@/components/ui';
 import { BrandBasket } from '@/components/site/BrandBasket';
+import { ReferralInvite } from '@/components/site/ReferralInvite';
 import { hero, neighbourhoods } from '@/lib/content';
 import { cn } from '@/lib/cn';
 
@@ -36,6 +37,9 @@ export function Hero() {
           on the marquee alone does not shrink the item's min-content contribution.
         */}
         <div className="min-w-0">
+          {/* Only for a visitor who arrived on a friend's referral link; nothing otherwise. */}
+          <ReferralInvite />
+
           {/* Neighbourhoods, not cities. Paused on hover and under reduced motion. */}
           <div className="hero-marquee mb-7 max-w-full">
             <div className="hero-marquee-track flex w-max gap-3">

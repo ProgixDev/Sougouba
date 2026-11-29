@@ -18,10 +18,11 @@ import { formatCad } from '@/lib/format';
 import { useSessionStore } from '@/store/useSessionStore';
 
 /**
- * `sougouba.ca` is the marketing site's real domain (see `web/lib/content.ts`);
- * a `?ref=` landing page for it is a two-line addition there whenever that
- * site is touched next — this link is honest about the code it carries even
- * before that page exists to read the param.
+ * `sougouba.ca` is the marketing site's real domain (see `web/lib/content.ts`).
+ * Its home page reads `?ref=`: a friend who opens this link is shown the code,
+ * can copy it, and is told where to type it
+ * (`web/components/site/ReferralInvite.tsx`). The site accepts only the shape
+ * `referralCodeFor` produces — change one and the other must follow.
  */
 const REFERRAL_LINK_BASE = 'https://sougouba.ca/?ref=';
 
