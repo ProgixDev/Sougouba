@@ -14,6 +14,7 @@ Sougouba is a multi-vendor local delivery marketplace with three roles in one mo
 | `api/` | Backend API | NestJS + Fastify, Supabase (via PostgREST / `supabase-js`), Stripe Connect, Firebase Cloud Messaging, OpenAI |
 | `admin/` | Super-admin back office + merchant portal | Next.js 15 |
 | `web/` | Marketing landing page | Next.js |
+| `docs-site/` | User guides (back office, merchants, couriers), for docs.sougouba.ca — see `docs-site/README.md` | Next.js, static export |
 | `api/drizzle/*.sql` | Database migrations (folder name is historical — Drizzle is uninstalled) | Plain SQL, applied to Supabase |
 | `docs/` | Plans, progress logs, the contract (`Devis contractuel…pdf`) | |
 | `CDC Sougouba.pdf` | Client's requirements addendum | |
@@ -104,6 +105,9 @@ cd admin && npm install && cp .env.example .env.local && npm run dev
 
 # Landing page
 cd web && npm install && npm run dev
+
+# User guides (and their screenshots: npm run captures)
+cd docs-site && npm install && npm run dev
 ```
 
 Tip: Debug + Metro can be flaky in the simulator; a Release build (`npx expo run:ios --configuration Release`) is more reliable for testing.
@@ -203,4 +207,5 @@ After the transfer, check:
 - `api/PROGRESS.md` — API build log, migrations, security findings (code snippets before 2026-09-08 describe the old Drizzle version)
 - `docs/Devis contractuel · Progix — Sougouba.pdf` — the contract (scope, budget, ownership, 90-day support)
 - `CDC Sougouba.pdf` — requirements addendum (monetization, admin scope)
+- `docs-site/README.md` — the user guides: writing a page, retaking the screenshots, hosting at docs.sougouba.ca
 - `git log` — commit messages are detailed and explain the why

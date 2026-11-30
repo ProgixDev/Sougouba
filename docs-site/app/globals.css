@@ -1,0 +1,264 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/*
+ * The product's own tokens (see admin/app/globals.css): the guides sit beside
+ * the screens they explain and should read as the same thing. RGB triplets so
+ * Tailwind's <alpha-value> works.
+ */
+:root {
+  --color-background: 250 249 247;
+  --color-foreground: 41 37 32;
+  --color-card: 255 255 255;
+  --color-muted: 240 238 234;
+  --color-muted-foreground: 110 102 92;
+  --color-border: 226 222 215;
+  --color-border-strong: 169 161 150;
+
+  /* Forest unless a guide says otherwise (`[data-guide]` below). */
+  --accent: 36 107 71;
+  --accent-soft: 238 246 241;
+  --accent-ink: 28 84 57;
+}
+
+/* A tonal derivation, not an inversion — forest-tinted near-blacks. */
+.dark {
+  --color-background: 11 23 18;
+  --color-foreground: 243 239 230;
+  --color-card: 19 36 32;
+  --color-muted: 27 48 42;
+  --color-muted-foreground: 169 161 150;
+  --color-border: 36 56 47;
+  --color-border-strong: 69 107 89;
+  --accent: 130 190 156;
+  --accent-soft: 23 66 46;
+  --accent-ink: 175 215 192;
+  color-scheme: dark;
+}
+
+/* Each guide in its own colour, so a reader always knows which one they are in. */
+[data-guide='commercants'] {
+  --accent: 191 81 34;
+  --accent-soft: 253 243 238;
+  --accent-ink: 156 64 27;
+}
+[data-guide='livreurs'] {
+  --accent: 142 96 19;
+  --accent-soft: 253 248 233;
+  --accent-ink: 113 78 20;
+}
+.dark [data-guide='commercants'] {
+  --accent: 238 159 114;
+  --accent-soft: 100 42 19;
+  --accent-ink: 245 196 168;
+}
+.dark [data-guide='livreurs'] {
+  --accent: 237 201 87;
+  --accent-soft: 92 65 20;
+  --accent-ink: 244 221 140;
+}
+
+html {
+  scroll-behavior: smooth;
+  /* A heading reached by its anchor stops under the sticky header, not behind it. */
+  scroll-padding-top: 5.5rem;
+}
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+}
+
+body {
+  background: rgb(var(--color-background));
+  color: rgb(var(--color-foreground));
+}
+
+:focus-visible {
+  outline: 2px solid rgb(var(--accent));
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+
+/* ── the article ───────────────────────────────────────────────────────────
+   Plain element selectors under one class: the text comes from Markdown and
+   carries no classes of its own. */
+.article {
+  font-size: 1rem;
+  line-height: 1.7;
+}
+.article > * + * { margin-top: 1.15rem; }
+
+.article h2 {
+  margin-top: 2.75rem;
+  font-family: var(--font-display), Georgia, serif;
+  font-size: 1.5rem;
+  font-weight: 700;
+  line-height: 1.25;
+  letter-spacing: -0.01em;
+}
+.article h3 {
+  margin-top: 2rem;
+  font-family: var(--font-display), Georgia, serif;
+  font-size: 1.125rem;
+  font-weight: 600;
+  line-height: 1.3;
+}
+.article .anchor { color: inherit; text-decoration: none; }
+.article .anchor:hover::after {
+  content: ' #';
+  color: rgb(var(--accent));
+  font-weight: 400;
+}
+
+.article p a,
+.article li a {
+  color: rgb(var(--accent-ink));
+  font-weight: 600;
+  text-decoration: underline;
+  text-decoration-color: rgb(var(--accent) / 0.4);
+  text-underline-offset: 3px;
+}
+.article p a:hover,
+.article li a:hover { text-decoration-color: rgb(var(--accent)); }
+
+/* What is written on a button or a menu, as it is written on screen. */
+.article strong { font-weight: 650; }
+.article code {
+  padding: 0.1em 0.4em;
+  border-radius: 6px;
+  background: rgb(var(--color-muted));
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 0.875em;
+}
+
+.article ul { list-style: none; padding-left: 0; }
+.article ul > li {
+  position: relative;
+  padding-left: 1.4rem;
+}
+.article ul > li + li { margin-top: 0.45rem; }
+.article ul > li::before {
+  content: '';
+  position: absolute;
+  left: 0.3rem;
+  top: 0.72em;
+  width: 6px;
+  height: 6px;
+  border-radius: 9999px;
+  background: rgb(var(--accent));
+}
+.article li > ul, .article li > ol { margin-top: 0.5rem; }
+
+/* Steps: a numbered list is a thing done in order, and is drawn as one —
+   a number in the guide's colour, a thread down to the next. */
+.article ol {
+  list-style: none;
+  counter-reset: step;
+  padding-left: 0;
+}
+.article ol > li {
+  position: relative;
+  counter-increment: step;
+  padding-left: 3rem;
+  padding-bottom: 1.1rem;
+}
+.article ol > li:last-child { padding-bottom: 0; }
+.article ol > li::before {
+  content: counter(step);
+  position: absolute;
+  left: 0;
+  top: 0.05rem;
+  width: 1.9rem;
+  height: 1.9rem;
+  border-radius: 9999px;
+  background: rgb(var(--accent));
+  color: rgb(var(--color-background));
+  font-family: var(--font-display), Georgia, serif;
+  font-size: 0.875rem;
+  font-weight: 700;
+  line-height: 1.9rem;
+  text-align: center;
+}
+.article ol > li:not(:last-child)::after {
+  content: '';
+  position: absolute;
+  left: calc(0.95rem - 1px);
+  top: 2.2rem;
+  bottom: 0.15rem;
+  width: 2px;
+  border-radius: 2px;
+  background: rgb(var(--accent) / 0.22);
+}
+.article ol > li > p:first-child { margin-top: 0; }
+
+.article figure { margin-top: 1.6rem; margin-bottom: 1.6rem; }
+.article figure a { display: block; }
+/* Its own size from the file (`width`/`height`), never wider than the column. */
+.article figure img {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  margin-inline: auto;
+  border: 1px solid rgb(var(--color-border));
+  border-radius: 14px;
+  background: rgb(var(--color-card));
+  box-shadow: 0 10px 30px rgb(10 32 24 / 0.08);
+}
+.article figcaption {
+  margin-top: 0.6rem;
+  color: rgb(var(--color-muted-foreground));
+  font-size: 0.8125rem;
+  line-height: 1.5;
+  text-align: center;
+}
+/* A phone's screen is tall and narrow: shown at a phone's width, not the column's. */
+.article figure.phone img { max-width: min(100%, 320px); border-radius: 28px; }
+/* A figure inside a step lines up with the step's text. */
+.article li figure { margin-top: 0.9rem; margin-bottom: 0.4rem; }
+
+.article .callout {
+  border-left: 3px solid rgb(var(--accent));
+  border-radius: 0 12px 12px 0;
+  background: rgb(var(--accent-soft));
+  padding: 0.9rem 1.1rem;
+  font-size: 0.9375rem;
+  line-height: 1.6;
+}
+.article .callout > p + p { margin-top: 0.25rem; }
+.article .callout-label {
+  color: rgb(var(--accent-ink));
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+}
+/* A warning is terracotta whatever the guide: it is about risk, not about where you are. */
+.article .callout-warning {
+  border-left-color: rgb(191 81 34);
+  background: rgb(253 243 238);
+}
+.article .callout-warning .callout-label { color: rgb(156 64 27); }
+.dark .article .callout-warning { background: rgb(100 42 19 / 0.5); border-left-color: rgb(238 159 114); }
+.dark .article .callout-warning .callout-label { color: rgb(245 196 168); }
+
+.article .table-scroll { overflow-x: auto; }
+.article table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.9375rem;
+  line-height: 1.5;
+}
+.article th {
+  border-bottom: 2px solid rgb(var(--color-border));
+  padding: 0.55rem 0.9rem 0.55rem 0;
+  color: rgb(var(--color-muted-foreground));
+  font-size: 0.8125rem;
+  font-weight: 600;
+  text-align: left;
+  white-space: nowrap;
+}
+.article td {
+  border-bottom: 1px solid rgb(var(--color-border));
+  padding: 0.65rem 0.9rem 0.65rem 0;
+  vertical-align: top;
+}
+.article hr { border: 0; border-top: 1px solid rgb(var(--color-border)); margin: 2.25rem 0; }

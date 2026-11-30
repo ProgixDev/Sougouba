@@ -21,6 +21,7 @@
     "node_modules",
     "admin",
     "web",
-    "api"
+    "api",
+    "docs-site"
   ]
 }
