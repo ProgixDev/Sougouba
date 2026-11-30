@@ -1,5 +1,5 @@
 import { router, useFocusEffect } from 'expo-router';
-import { Hourglass, Power, Wallet } from 'lucide-react-native';
+import { Hourglass, PackageX, Power, Wallet } from 'lucide-react-native';
 import { useCallback, useEffect, useState } from 'react';
 import { StyleSheet, View, type LayoutChangeEvent } from 'react-native';
 
@@ -9,6 +9,7 @@ import { useT } from '@/lib/i18n/useT';
 import { DeliveryMap } from '@/components/map';
 import { Text } from '@/components/ui';
 import { couriersApi, ordersApi, vendorsApi } from '@/data/api';
+import { ApiError } from '@/data/http';
 import type { Order, Vendor } from '@/data/types';
 import { useCourierEarnings } from '@/hooks/useCourierEarnings';
 import { useCourierProfile } from '@/hooks/useCourierProfile';
@@ -167,18 +168,30 @@ export default function MissionsScreen() {
       // else. Passing them from here would let a courier name their own
       // earnings, which is why the server stopped accepting them.
       const assigned = await ordersApi.assignCourier(offer.id);
-      // `assignCourier` returns undefined when someone else got there first —
-      // the courier is told, rather than handed a run they do not have.
+      // No order back: the offer is not there any more (404).
       if (!assigned) {
-        clearOffer('declined');
+        runGone();
         return;
       }
       clearOffer('accepted');
       setOrder(assigned);
       setVendor(shop);
+    } catch (error) {
+      // 409: the server looked again and the run is not to be had — the order
+      // was cancelled since the offer was shown, the offer ran out, or another
+      // courier took it. The card would otherwise sit there, its button doing
+      // nothing, until its timer ended.
+      if (error instanceof ApiError && error.status === 409) runGone();
+      else throw error;
     } finally {
       setBusy(false);
     }
+  }
+
+  /** The offer on screen cannot be accepted any more: take it down, and say why nothing happened. */
+  function runGone() {
+    clearOffer('declined');
+    dialog.notice({ title: t('courier.offer.goneTitle'), message: t('courier.offer.goneBody'), icon: PackageX });
   }
 
   function decline() {

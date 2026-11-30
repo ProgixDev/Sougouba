@@ -263,6 +263,9 @@ export const courier = {
     toDropoff: '%{distance} de livraison',
     decline: 'Refuser',
     accept: 'Accepter',
+    /** Accepting was refused: cancelled since, expired, or taken by another courier. */
+    goneTitle: 'Cette course n’est plus disponible',
+    goneBody: 'Elle a été annulée ou attribuée entre-temps. La prochaine arrive dès qu’une commande est prête près de vous.',
   },
   mission: {
     onSite: 'Sur place — récupérez la commande',

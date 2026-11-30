@@ -142,32 +142,34 @@ export class DispatchService {
 
     const toDropoff = haversine(order.pickupLat, order.pickupLng, order.dropoffLat, order.dropoffLng);
 
-    // Two ticks overlapping would otherwise both offer the same pair. The
-    // unique index makes the second a duplicate-key error rather than a second
-    // offer, and it is swallowed for the same reason `onConflictDoNothing` was.
-    const { error } = await this.db.from('dispatch_offers').insert({
-      order_id: order.orderId,
-      courier_id: candidate.id,
-      vendor_id: order.vendorId,
-      expires_at: offerExpiryFrom().toISOString(),
-      distance_to_pickup_km: round2(Number(candidate.distance_to_pickup_km)),
-      distance_to_dropoff_km: round2(toDropoff),
-      // The tip is unknown at offer time and is not promised here. Quoting a
-      // number that later shrinks is worse than quoting the floor.
-      estimated_earnings_cad: courierEarnings(toDropoff),
-    });
-    if (error && error.code !== UNIQUE_VIOLATION) throw unexpectedDbError(error);
+    // The offer is made by the database, with the order's row locked: the list
+    // this tick works from is a moment old, and an order cancelled in that
+    // moment must not be offered (`dispatch_offer`, migration 0072). It answers
+    // with no id when it made no offer — the order is no longer waiting, or a
+    // racing tick already offered this pair.
+    const offerId = await unwrapRpc<string | null>(
+      this.db.rpc('dispatch_offer', {
+        p_order_id: order.orderId,
+        p_courier_id: candidate.id,
+        p_vendor_id: order.vendorId,
+        p_expires_at: offerExpiryFrom().toISOString(),
+        p_distance_to_pickup_km: round2(Number(candidate.distance_to_pickup_km)),
+        p_distance_to_dropoff_km: round2(toDropoff),
+        // The tip is unknown at offer time and is not promised here. Quoting a
+        // number that later shrinks is worse than quoting the floor.
+        p_estimated_earnings_cad: courierEarnings(toDropoff),
+      })
+    );
+    if (!offerId) return false;
 
-    // Only for an offer this tick actually created — the duplicate a racing
-    // tick lost was already pushed by the tick that won.
-    if (!error) {
-      await this.notify.offerMade({
-        courierId: candidate.id,
-        vendorId: order.vendorId,
-        distanceToPickupKm: Number(candidate.distance_to_pickup_km),
-        earningsCad: courierEarnings(toDropoff),
-      });
-    }
+    // Only for an offer this tick actually created — nobody is told about a
+    // run they were not offered.
+    await this.notify.offerMade({
+      courierId: candidate.id,
+      vendorId: order.vendorId,
+      distanceToPickupKm: Number(candidate.distance_to_pickup_km),
+      earningsCad: courierEarnings(toDropoff),
+    });
 
     return true;
   }
@@ -278,6 +280,10 @@ export class DispatchService {
       }),
       (error) => {
         if (error.code === ALREADY_TAKEN) throw new ConflictException(error.message);
+        // Checked again by the database, under the order's lock: what this
+        // method read a moment ago may have changed since (migration 0072).
+        if (error.code === ORDER_NOT_WAITING) throw new ConflictException('Cette commande n’est plus disponible.');
+        if (error.code === OFFER_GONE) throw new ConflictException('Cette offre n’est plus disponible.');
         throw unexpectedDbError(error);
       }
     );
@@ -331,8 +337,10 @@ function round2(value: number): number {
 
 /** `dispatch_accept` raises this when another courier claimed the run first. */
 const ALREADY_TAKEN = 'SGB07';
-/** Postgres's own code for "unique violation". */
-const UNIQUE_VIOLATION = '23505';
+/** `dispatch_accept`: the order is no longer `ready` — cancelled, usually — when the courier accepts. */
+const ORDER_NOT_WAITING = 'SGB15';
+/** `dispatch_accept`: the offer was answered, has expired, or is not this courier's. */
+const OFFER_GONE = 'SGB16';
 
 /**
  * ⚠️ Never let `error.message` reach the client: PostgREST echoes constraint

@@ -2974,6 +2974,18 @@ export type Database = {
           vehicle: string
         }[]
       }
+      dispatch_offer: {
+        Args: {
+          p_courier_id: string
+          p_distance_to_dropoff_km: number
+          p_distance_to_pickup_km: number
+          p_estimated_earnings_cad: number
+          p_expires_at: string
+          p_order_id: string
+          p_vendor_id: string
+        }
+        Returns: string
+      }
       dispatch_stalled_orders: {
         Args: { p_max_waiting_min?: number; p_min_waiting_min: number }
         Returns: {

@@ -253,6 +253,8 @@ export const courier: Widen<typeof reference> = {
     toDropoff: '%{distance} to deliver',
     decline: 'Decline',
     accept: 'Accept',
+    goneTitle: 'This run is no longer available',
+    goneBody: 'It was cancelled or given to someone else in the meantime. The next one comes as soon as an order is ready near you.',
   },
   mission: {
     onSite: 'On site — collect the order',
