@@ -1,4 +1,4 @@
-import type { Product } from '../types';
+import type { Product } from '../../data/types';
 
 export const products: Product[] = [
   // Marché Bamako — produce, grains, spices

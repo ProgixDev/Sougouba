@@ -7,8 +7,8 @@
  * `data/api/loyalty.ts`, which needs a real AsyncStorage and is exercised by
  * running the app instead. Run with `npm run verify:loyalty`.
  */
-import { orders as seedOrders } from '../data/seed/orders';
-import { users as seedUsers } from '../data/seed/users';
+import { orders as seedOrders } from './fixtures/orders';
+import { users as seedUsers } from './fixtures/users';
 import {
   MAX_REDEMPTION_SHARE,
   POINTS_EXPIRY_MONTHS,

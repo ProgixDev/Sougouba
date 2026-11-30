@@ -113,7 +113,7 @@ export function applyFilters(products: Product[], filters: ProductFilters): Prod
       return [...filtered].sort((a, b) => b.priceCad - a.priceCad);
     case 'name':
       // `'fr-CA'` on purpose, and not the app locale: product names are French
-      // in both languages (see the scope note on `data/seed/products.ts`), so the
+      // in both languages (merchants name their products in French), so the
       // collator should keep sorting them by French rules — that is what puts
       // "épices" where a reader expects it. Do not "fix" this to the UI language.
       return [...filtered].sort((a, b) => a.name.localeCompare(b.name, 'fr-CA'));

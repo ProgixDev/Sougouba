@@ -1,6 +1,6 @@
 import type { ImageSourcePropType } from 'react-native';
 
-import { productImages } from '@/data/images.generated';
+import { productImages } from '@/data/bundledImages';
 
 /**
  * The photo that stands for each category in the Home strip.
@@ -13,14 +13,18 @@ import { productImages } from '@/data/images.generated';
  * Picked for how they survive a 64px circular crop: a single subject, filling
  * the frame, readable at a glance. Anything absent falls back to the tinted
  * placeholder in CategoryCircle.
+ *
+ * ⚠️ Keyed by the category's **slug**, which is the same on every database. It
+ * was keyed by the prototype's ids (`cat_produce`…); the real ones are uuids,
+ * so not one photo was found and the strip showed eight tinted icons.
  */
 export const categoryImages: Record<string, ImageSourcePropType | undefined> = {
-  cat_produce: productImages.prd_mangue_kent,
-  cat_spices: productImages.prd_ras_el_hanout,
-  cat_meat: productImages.prd_merguez_maison,
-  cat_beverages: productImages.prd_jus_bissap,
-  cat_prepared: productImages.prd_thieboudienne,
-  cat_dairy: productImages.prd_lben,
-  cat_grains: productImages.prd_riz_brise,
-  cat_bakery: productImages.prd_cornes_gazelle,
+  'fruits-legumes': productImages.prd_mangue_kent,
+  'epices-condiments': productImages.prd_ras_el_hanout,
+  'viande-halal': productImages.prd_merguez_maison,
+  boissons: productImages.prd_jus_bissap,
+  'plats-prepares': productImages.prd_thieboudienne,
+  'produits-laitiers': productImages.prd_lben,
+  'cereales-legumineuses': productImages.prd_riz_brise,
+  'pains-patisseries': productImages.prd_cornes_gazelle,
 };

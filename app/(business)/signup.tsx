@@ -9,7 +9,6 @@ import { BackHeader, Skeleton, Text } from '@/components/ui';
 import { vendorsApi } from '@/data/api';
 import type { ShopApplicationFile } from '@/data/api/vendors';
 import type { PickedDocument, ShopAddressInput } from '@/lib/validation/merchant';
-import { coordinatesFor } from '@/lib/postalGeo';
 import { routes } from '@/lib/routes';
 import { useSessionStore } from '@/store/useSessionStore';
 
@@ -119,15 +118,7 @@ export default function ShopSignupScreen() {
         name: values.identity.name,
         specialtyId: values.identity.specialtyId,
         isHalalCertified: values.identity.isHalalCertified,
-        address: {
-          id: `addr_${user.id}_shop`,
-          label: values.identity.name,
-          street,
-          city,
-          postalCode,
-          ...coordinatesFor(postalCode, city),
-          isDefault: true,
-        },
+        address: { street, city, postalCode },
         deliveryEtaMin: Number(deliveryEtaMin),
         registration: {
           ...registration,
@@ -145,18 +136,10 @@ export default function ShopSignupScreen() {
       vendorType: values.identity.vendorType,
       specialtyId: values.identity.specialtyId,
       isHalalCertified: values.identity.isHalalCertified,
-      address: {
-        id: `addr_${user.id}_shop`,
-        label: values.identity.name,
-        street,
-        city,
-        postalCode,
-        // The same offline geocoder the customer address book uses — a shop at
-        // `0,0` would sit off the coast of Africa and break every distance and
-        // every dispatch ranking that reads it.
-        ...coordinatesFor(postalCode, city),
-        isDefault: true,
-      },
+      // Street, city and postal code only: the server works out where that is
+      // (`GeoService`), so every distance and every dispatch ranking reads a
+      // position the phone had no say in.
+      address: { street, city, postalCode },
       deliveryEtaMin: Number(deliveryEtaMin),
       registration: {
         ...registration,

@@ -100,7 +100,8 @@ export interface ShopApplication {
   /** An entry of the back-office specialty list for this `vendorType`. */
   specialtyId: ID;
   isHalalCertified: boolean;
-  address: Address;
+  /** Where the shop is. No coordinates: the API geocodes the address itself, as it does a shopper's. */
+  address: Pick<Address, 'street' | 'city' | 'postalCode'>;
   deliveryEtaMin: number;
   registration: {
     legalName: string;

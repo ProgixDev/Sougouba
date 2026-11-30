@@ -1,4 +1,4 @@
-import type { Category } from '../types';
+import type { Category } from '../../data/types';
 
 export const categories: Category[] = [
   { id: 'cat_produce', slug: 'fruits-legumes', name: { fr: 'Fruits & Légumes', en: 'Fruit & Vegetables' }, shortName: { fr: 'Fruits', en: 'Fruit' }, icon: 'carrot', colorToken: 'forest' },

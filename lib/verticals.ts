@@ -1,7 +1,7 @@
 import { ShoppingBasket, UtensilsCrossed, type LucideIcon } from 'lucide-react-native';
 import type { ImageSourcePropType } from 'react-native';
 
-import { productImages, vendorImages } from '@/data/images.generated';
+import { productImages, vendorImages } from '@/data/bundledImages';
 import type { VendorType } from '@/data/types';
 import { forest, terracotta } from '@/theme/tokens';
 

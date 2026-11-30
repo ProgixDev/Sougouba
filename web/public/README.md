@@ -77,9 +77,9 @@ is exactly the softness a brand section cannot afford.
 | **35185310** | `onboarding/spices` **and** `vnd_souk_medina` | **High** — §05's full-bleed ingredient wall is this photo. If a vendor cover for Souk El Medina appears anywhere on the same page, the same photograph runs twice. |
 | **21531369** | `onboarding/table` **and** `prd_couscous_fin` | Lower — a product photo, less likely to appear on the landing page. |
 
-`scripts/fetch-product-images.mjs` dedupes picked photos across the catalogue, but
-the onboarding four were hand-picked outside that script, so the dedupe never saw
-them. **This is an app-side bug as much as a web one.**
+The script that fetched the demo catalogue's photos (removed 2026-11-30 with that
+catalogue) deduped its picks, but the onboarding four were hand-picked outside it,
+so the dedupe never saw them. **This is an app-side bug as much as a web one.**
 
 Until it is fixed at the source: do not place `vnd_souk_medina`'s cover on the same
 page as the spices wall.

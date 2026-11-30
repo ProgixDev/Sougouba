@@ -1,6 +1,6 @@
 import { Carrot, Croissant, CupSoda, Drumstick, Flame, type LucideIcon, Milk, Utensils, Wheat } from 'lucide-react-native';
 
-/** Maps Category.icon (data/seed/categories.ts) to its Lucide component. */
+/** Maps `Category.icon` — as the API's `categories` table names it — to its Lucide component. */
 export const categoryIcons: Record<string, LucideIcon> = {
   carrot: Carrot,
   flame: Flame,

@@ -6,7 +6,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Avatar, Text } from '@/components/ui';
 import { useT } from '@/lib/i18n/useT';
-import { vendorImages } from '@/data/images.generated';
+import { vendorImages } from '@/data/bundledImages';
 import { useColorScheme, useThemeColors } from '@/hooks/useColorScheme';
 
 export interface ProfileHeaderProps {

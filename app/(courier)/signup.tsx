@@ -9,7 +9,6 @@ import { BackHeader, Skeleton, Text } from '@/components/ui';
 import { authApi, couriersApi } from '@/data/api';
 import type { CourierApplicationFile } from '@/data/api/couriers';
 import { mediaImageType } from '@/data/api/media';
-import { coordinatesFor } from '@/lib/postalGeo';
 import { routes } from '@/lib/routes';
 import { isMotorised, type CourierIdentityInput } from '@/lib/validation/courier';
 import { useSessionStore } from '@/store/useSessionStore';
@@ -122,10 +121,6 @@ export default function CourierSignupScreen() {
       ...(photoUrl ? { photoUrl } : {}),
       city: identity.city,
       postalCode: identity.postalCode,
-      // The postal code is the only location the form asks for, and a courier
-      // ranked from `0,0` would be somewhere off the coast of Africa. The same
-      // offline geocoder the address book uses turns it into a real centroid.
-      base: coordinatesFor(identity.postalCode, identity.city),
       documents: {
         ...(idDocumentPath ? { idDocumentPath } : {}),
         ...(licenceDocumentPath ? { licenceDocumentPath } : {}),

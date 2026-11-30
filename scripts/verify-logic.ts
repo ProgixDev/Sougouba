@@ -5,8 +5,8 @@
  * a blank price, or an aggregation that counts cancelled revenue, compiles
  * perfectly and is still wrong. Run with `npm run verify:logic`.
  */
-import { products as seedProducts } from '../data/seed/products';
-import { orders as seedOrders } from '../data/seed/orders';
+import { products as seedProducts } from './fixtures/products';
+import { orders as seedOrders } from './fixtures/orders';
 import { summariseOrders } from '../lib/analytics';
 import {
   PAYOUT_WEEKDAY,
@@ -20,7 +20,7 @@ import { deliveryPin, legDurationMin } from '../data/delivery';
 import { distanceKm } from '../data/utils/geo';
 import { etaMinutes, locateOnRoute, splitPath, type RouteLeg } from '../lib/courierRoute';
 import { OFFER_TIMEOUT_MS, isOfferExpired, offerRemainingMs, rankCouriers } from '../lib/dispatch';
-import { couriers as seedCouriers } from '../data/seed/couriers';
+import { couriers as seedCouriers } from './fixtures/couriers';
 import {
   advanceActionKey,
   courierActionKey,
@@ -44,7 +44,7 @@ import {
   withRecentSearch,
 } from '../lib/searchSuggestions';
 import { addressSchema } from '../lib/validation/profile';
-import { parseDayMonthYear, shopDocumentsSchema, shopPayoutSchema } from '../lib/validation/merchant';
+import { parseDayMonthYear, shopDocumentsSchema } from '../lib/validation/merchant';
 import { parseTags, productSchema } from '../lib/validation/product';
 
 let failures = 0;
@@ -352,7 +352,8 @@ rangeStart.setHours(0, 0, 0, 0);
 rangeStart.setDate(rangeStart.getDate() - 29);
 
 const tanit = seedOrders.filter((o) => o.vendorId === 'vnd_boulangerie_tanit');
-const s30 = summariseOrders(tanit, 30, NOW);
+// The rate is the platform's setting, read from the server by the app: the shop's 12 % here.
+const s30 = summariseOrders(tanit, 30, 0.12, NOW);
 
 check('30 buckets for a 30-day range', s30.buckets.length === 30, String(s30.buckets.length));
 // Revenue is the goods sold: neither the taxes the shop remits nor the delivery
@@ -652,12 +653,6 @@ check('every filter set counts once', activeFilterCount({ sort: 'name', priceBan
   check('31/02 is not a day', parseDayMonthYear('31/02/2030') === null);
   check('ISO input is not DD/MM/YYYY', parseDayMonthYear('2030-02-01') === null);
 
-  check('Stripe needs no bank document',
-    shopPayoutSchema.safeParse({ payoutMethod: 'stripe', bankDocument: null }).success);
-  check('bank_document needs the document',
-    !shopPayoutSchema.safeParse({ payoutMethod: 'bank_document', bankDocument: null }).success);
-  check('bank_document with the document parses',
-    shopPayoutSchema.safeParse({ payoutMethod: 'bank_document', bankDocument: doc }).success);
 }
 
 // ── search suggestions ───────────────────────────────────────────────────────

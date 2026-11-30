@@ -52,7 +52,7 @@ export function CategoryCircle({ category, selected = false, onPress, size = 68 
   const scale = useSharedValue(1);
   const selection = useSharedValue(selected ? 1 : 0);
 
-  const photo = categoryImages[category.id];
+  const photo = categoryImages[category.slug];
   const Icon = categoryIcons[category.icon];
   const palette = categoryPalette[category.colorToken as keyof typeof categoryPalette] ?? categoryPalette.forest;
 

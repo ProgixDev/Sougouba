@@ -1,5 +1,5 @@
-import type { Courier, VehicleType } from '../types';
-import { hashString, mulberry32 } from '../utils/random';
+import type { Courier, VehicleType } from '../../data/types';
+import { hashString, mulberry32 } from '../../data/utils/random';
 
 /**
  * The livreurs on the road.

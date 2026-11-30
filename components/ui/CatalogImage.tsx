@@ -4,18 +4,18 @@ import type { LucideIcon } from 'lucide-react-native';
 import { ImageOff } from 'lucide-react-native';
 import { View } from 'react-native';
 
-import { productImages, vendorImages } from '@/data/images.generated';
 import { mediaUrl } from '@/lib/media';
 import { forest, mustard, terracotta } from '@/theme/tokens';
 
 export interface CatalogImageProps {
-  /** A product or vendor id — the key into the generated image map. */
+  /** The product's or the shop's id: what an image-less card's tint is drawn from, and stays the same for. */
   id: string;
+  /** What is pictured. Not read today — both draw alike — and kept so a call says which it is. */
   kind: 'product' | 'vendor';
   /**
    * The row's own image — `product.imageUrl`, `vendor.coverUrl` — as the API
-   * returns it (a Storage path). Preferred over the bundled set, which is keyed
-   * by the old mock ids and only covers the prototype's catalogue.
+   * returns it (a Storage path). Without one the card shows its placeholder:
+   * the app carries no photo of a shop's or a product's own.
    */
   path?: string | null;
   /** Category icon, used by the placeholder so an image-less card still reads as food. */
@@ -51,7 +51,6 @@ function tintFor(id: string) {
 
 export function CatalogImage({
   id,
-  kind,
   icon: Icon,
   height,
   width,
@@ -60,7 +59,7 @@ export function CatalogImage({
   path,
 }: CatalogImageProps) {
   const remote = mediaUrl(path);
-  const source = remote ? { uri: remote } : kind === 'product' ? productImages[id] : vendorImages[id];
+  const source = remote ? { uri: remote } : null;
 
   // Sizing goes through `style`, never `className`: expo-image is a third-party
   // component and this project registers no cssInterop, so NativeWind classes

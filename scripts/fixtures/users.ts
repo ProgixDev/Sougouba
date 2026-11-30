@@ -1,4 +1,4 @@
-import type { User } from '../types';
+import type { User } from '../../data/types';
 
 /**
  * Pre-baked demo accounts — usable as "quick demo login" shortcuts in dev.
@@ -181,7 +181,7 @@ export const users: User[] = [
     favoriteVendorIds: [],
     addresses: [],
   },
-  // One account per seeded courier. Kept in the same order as `data/seed/couriers.ts`,
+  // One account per seeded courier. Kept in the same order as `couriers.ts`,
   // whose `userId` must resolve to one of these — `scripts/verify-seed.ts` asserts it.
   ...([
     ['usr_courier_moussa', 'Moussa Traoré', 'moussa.traore@example.com', 'crr_moussa'],

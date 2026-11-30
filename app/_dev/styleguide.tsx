@@ -19,7 +19,6 @@ import {
   Text,
 } from '@/components/ui';
 import { CategoryRow } from '@/components/customer';
-import { categories } from '@/data/seed/categories';
 import type { Category } from '@/data/types';
 import {
   formatCad,
@@ -45,6 +44,14 @@ import { useThemeStore } from '@/store/useThemeStore';
  * without this guard `/_dev/styleguide` is a real route in the store build,
  * reachable by deep link.
  */
+/** A few categories to draw the row and the chips with — shaped as the API's, and nothing a screen reads. */
+const categories: Category[] = [
+  { id: 'cat_produce', slug: 'fruits-legumes', name: { fr: 'Fruits & Légumes', en: 'Fruit & Vegetables' }, shortName: { fr: 'Fruits', en: 'Fruit' }, icon: 'carrot', colorToken: 'forest' },
+  { id: 'cat_spices', slug: 'epices-condiments', name: { fr: 'Épices & Condiments', en: 'Spices & Condiments' }, shortName: { fr: 'Épices', en: 'Spices' }, icon: 'flame', colorToken: 'terracotta' },
+  { id: 'cat_meat', slug: 'viande-halal', name: { fr: 'Viande Halal', en: 'Halal Meat' }, shortName: { fr: 'Viande', en: 'Meat' }, icon: 'drumstick', colorToken: 'mustard' },
+  { id: 'cat_beverages', slug: 'boissons', name: { fr: 'Boissons', en: 'Drinks' }, shortName: { fr: 'Boissons', en: 'Drinks' }, icon: 'cup-soda', colorToken: 'forest' },
+];
+
 export default function StyleguideScreen() {
   if (!__DEV__) return <Redirect href="/" />;
   return <Styleguide />;

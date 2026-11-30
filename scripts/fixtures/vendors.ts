@@ -1,4 +1,4 @@
-import type { Vendor } from '../types';
+import type { Vendor } from '../../data/types';
 
 /**
  * `status` is stamped on at the export rather than typed ten times: every shop

@@ -79,7 +79,6 @@ export interface CourierApplication {
   insurance?: CourierInsurance;
   city: string;
   postalCode?: string;
-  base: { lat: number; lng: number };
   photoUrl?: string;
   /** Storage paths returned by {@link uploadApplicationDocument}. */
   documents?: {
@@ -124,7 +123,7 @@ export async function uploadApplicationDocument(kind: CourierDocumentKind, docum
  * Banking is not part of the file: Stripe collects it after approval, through
  * {@link startPayoutOnboarding}, and this database holds an account id.
  *
- * `base` is dropped: the API geocodes the postal code and city itself, for
+ * No position is sent: the API geocodes the postal code and city itself, for
  * the same reason it re-prices an order — a client-supplied coordinate is a
  * client-supplied delivery fee.
  */

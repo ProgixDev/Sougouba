@@ -1,7 +1,7 @@
-import { courierEarnings } from '../courierPay';
-import { deliveryPin, legDurationMin } from '../delivery';
-import { deliveryFeeBetween } from '../deliveryPricing';
-import { orderTotal, roundCad, taxesOn } from '../taxes';
+import { courierEarnings } from '../../data/courierPay';
+import { deliveryPin, legDurationMin } from '../../data/delivery';
+import { deliveryFeeBetween } from '../../data/deliveryPricing';
+import { orderTotal, roundCad, taxesOn } from '../../data/taxes';
 import type {
   Address,
   Courier,
@@ -11,10 +11,10 @@ import type {
   OrderItem,
   OrderStatus,
   ProofMethod,
-} from '../types';
-import { distanceKm } from '../utils/geo';
-import { hashString, mulberry32 } from '../utils/random';
-import { addMinutesIso, minutesOfDay, localIsoAt, localMinutesAgo, localWeekday } from '../utils/time';
+} from '../../data/types';
+import { distanceKm } from '../../data/utils/geo';
+import { hashString, mulberry32 } from '../../data/utils/random';
+import { addMinutesIso, minutesOfDay, localIsoAt, localMinutesAgo, localWeekday } from '../../data/utils/time';
 import { couriers } from './couriers';
 import { products } from './products';
 import { users } from './users';
@@ -90,7 +90,7 @@ export interface OrderSpec {
    * ones nearest the shop. Runtime demo history (formerly `ensureDemoRuns`, now seeded server-side)
    * sets it, because the whole point of those rows is that *this* courier
    * delivered them — and a courier who signed up in the app is not in
-   * `data/seed/couriers.ts` for the proximity draw to find.
+   * `couriers.ts` for the proximity draw to find.
    */
   courier?: Pick<Courier, 'id' | 'base' | 'vehicle'>;
   /** Device-local wall-clock time with an explicit offset; the app formats with fr-CA. */

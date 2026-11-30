@@ -152,9 +152,9 @@ export default function CustomerHomeScreen() {
 
   /**
    * What the header names: the same address `origin` measures from, or nothing.
-   * `deliveryAddressFor` falls back to a seeded downtown address for accounts
-   * with none, and printing that would tell a shopper in Laval they live on
-   * Sainte-Catherine — the header asks them to choose instead.
+   * `deliveryAddressFor` falls back to the centre of the served area for
+   * accounts with none — a point to measure from, not somewhere they live —
+   * so the header asks them to choose instead.
    */
   const location = useMemo(() => {
     const saved = user?.addresses.find((a) => a.isDefault) ?? user?.addresses[0];

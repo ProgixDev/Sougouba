@@ -2,11 +2,11 @@ import { BASE_FARE_CAD, PER_KM_CAD } from '../data/courierPay';
 import { deliveryPin } from '../data/delivery';
 import { DELIVERY_TIERS, deliveryFeeFor } from '../data/deliveryPricing';
 import { GST_RATE, QST_RATE, taxesOn, orderTotal } from '../data/taxes';
-import { couriers } from '../data/seed/couriers';
-import { orders } from '../data/seed/orders';
-import { vendors } from '../data/seed/vendors';
-import { products } from '../data/seed/products';
-import { users } from '../data/seed/users';
+import { couriers } from './fixtures/couriers';
+import { orders } from './fixtures/orders';
+import { vendors } from './fixtures/vendors';
+import { products } from './fixtures/products';
+import { users } from './fixtures/users';
 import { isPostalCodeInCity, isServedCity } from '../data/cities';
 import { distanceKm } from '../data/utils/geo';
 
