@@ -109,11 +109,13 @@ export default function OnboardingScreen() {
           ))}
         </View>
 
+        {/* Not felt: four presses in a row through the slides, each a buzz on an Android phone. */}
         <Button
           label={isLast ? t('onboarding.start') : t('onboarding.next')}
           variant="cta"
           size="lg"
           fullWidth
+          haptics={false}
           onPress={next}
         />
       </View>

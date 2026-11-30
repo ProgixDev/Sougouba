@@ -17,6 +17,13 @@ export interface ButtonProps extends Omit<PressableProps, 'children'> {
   disabled?: boolean;
   fullWidth?: boolean;
   icon?: React.ReactNode;
+  /**
+   * Whether a press is felt. On by default; off where pressing is a series of
+   * steps — paging through the onboarding — and a buzz on each is noise. On
+   * Android a press is a real vibration (`impactAsync` drives the motor), not
+   * the faint tick iOS gives.
+   */
+  haptics?: boolean;
 }
 
 const sizeClasses: Record<Size, string> = {
@@ -47,6 +54,7 @@ export function Button({
   disabled = false,
   fullWidth = false,
   icon,
+  haptics = true,
   onPressIn,
   onPressOut,
   ...rest
@@ -104,7 +112,7 @@ export function Button({
       }}
       onPress={(e) => {
         if (!isDisabled) {
-          Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+          if (haptics) Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
           rest.onPress?.(e);
         }
       }}
