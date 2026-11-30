@@ -75,6 +75,9 @@ const config = {
     // (2026-11-30; `pro.progix.sougouba` before, on Progix's). An id is fixed
     // at the first upload, on both stores.
     bundleIdentifier: 'ca.sougouba.app',
+    // That account's team. Written into the Xcode project at prebuild, so an
+    // archive is signed for it without choosing the team by hand each time.
+    appleTeamId: '8365RG3SA9',
     googleServicesFile: googleServiceInfoPlist,
     infoPlist: {
       ITSAppUsesNonExemptEncryption: false,
