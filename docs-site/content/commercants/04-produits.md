@@ -9,20 +9,22 @@ Votre catalogue se gère depuis l’onglet **Catalogue** de l’application, ou 
 
 1. Dans l’application, ouvrez **Catalogue** et touchez **Ajouter un produit**. Sur le web, ouvrez **Produits** et cliquez sur **Nouveau produit**.
 2. Ajoutez une **photo**. Une photo nette, sur fond clair, se vend mieux.
-3. Entrez le **nom** et la **description**.
+3. Entrez le **nom** et la **description** : 10 caractères au moins.
 4. Choisissez le **rayon**.
-5. Entrez le **prix** et la **quantité en stock**.
-6. Enregistrez.
+5. Entrez le **prix de vente** et la **quantité en stock**.
+6. Enregistrez. Sur le web : **Ajouter le produit**, dans la barre en bas de la page.
 
 ![La liste des produits dans l’espace commerçant](/captures/commercants/produits.webp "La page Produits : prix, stock et interrupteur « En vente » sur chaque ligne.")
 
 Facultatif :
 
-- **Prix barré** : l’ancien prix, affiché rayé à côté du nouveau.
-- **Étiquettes** : séparées par des virgules, par exemple bio, frais, halal.
+- **Prix barré** : l’ancien prix, affiché rayé à côté du nouveau. Sur le web, la réduction que verront les clients s’affiche sous le champ.
+- **Étiquettes** : des mots courts, par exemple bio, frais, halal. Sur le web, tapez-en une puis **Entrée**, ou choisissez parmi les suggestions.
 - **Valeurs nutritionnelles** : calories, protéines, lipides, poids. Elles s’affichent sur la fiche si vous les remplissez.
 
-![Le formulaire d’un produit](/captures/commercants/produit-fiche.webp "La fiche d’un produit dans l’espace commerçant.")
+![La fiche d’un produit](/captures/commercants/produit-fiche.webp "La fiche d’un produit sur le web : le formulaire à gauche, l’aperçu client à droite.")
+
+Sur le web, l’encadré **Aperçu client** montre le produit tel qu’il apparaîtra dans l’application, au fil de la saisie : photo, nom, prix, réduction, étiquettes.
 
 ## Stock et mise en vente
 
@@ -35,7 +37,9 @@ Facultatif :
 
 ## Modifier ou supprimer
 
-Ouvrez le produit, changez ce qu’il faut, enregistrez. **Supprimer ce produit** le retire définitivement du catalogue ; les commandes passées le gardent.
+Ouvrez le produit, changez ce qu’il faut, enregistrez. Sur le web, la barre **Modifications non enregistrées** apparaît dès le premier changement, avec **Enregistrer** et **Annuler**.
+
+Pour supprimer : **Supprimer ce produit** dans l’application, ou **Supprimer le produit** en bas de la fiche sur le web. Le produit quitte définitivement le catalogue ; les commandes passées le gardent.
 
 ## « Masqué par Sougouba »
 

@@ -9,11 +9,14 @@ Deux situations différentes. Dans un **litige**, un client se plaint d’une co
 
 Un client peut contester une commande livrée : articles manquants, commande incorrecte, qualité, retard. Vous recevez une notification, et la commande apparaît dans l’onglet **Commandes**, sous **Litiges**.
 
-1. Ouvrez la commande. Vous lisez le message du client et ses photos.
-2. Écrivez votre réponse. Ajoutez jusqu’à **trois photos** si elles appuient votre version : le sac préparé, le ticket, l’étiquette.
-3. Envoyez.
+1. Ouvrez la commande. Sur le web, le litige s’affiche en haut de la page tant qu’il est ouvert.
+2. Lisez le message du client et ses photos.
+3. Écrivez votre réponse dans **Votre message**. Ajoutez jusqu’à **trois photos** si elles appuient votre version : le sac préparé, le ticket, l’étiquette. Sur le web, vous pouvez les glisser dans le cadre prévu.
+4. **Envoyer**.
 
-![Un litige sur une commande, dans l’espace commerçant](/captures/commercants/litige.webp "Le fil du litige sur la page de la commande, avec le champ de réponse.")
+Sur le web, trois étapes résument où en est le litige : **Réclamation du client**, **Votre réponse**, **Décision de Sougouba**.
+
+![Un litige sur une commande, dans l’espace commerçant](/captures/commercants/litige.webp "Le litige en haut de la commande : les trois étapes, l’échange, puis votre réponse.")
 
 ## Comment un litige se termine
 

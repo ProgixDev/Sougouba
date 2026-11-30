@@ -5,9 +5,11 @@ summary: Ce que les clients voient en ouvrant votre boutique, vos heures d’ouv
 
 Tout se règle depuis l’onglet **Boutique** de l’application, ou depuis la page **Boutique** de l’espace commerçant.
 
+Sur le web, la page s’ouvre sur un **aperçu de votre boutique** telle que les clients la voient : photo, nom, spécialité, ouverture, délai. Le menu à côté mène à ses quatre sections : **Vitrine**, **Horaires**, **Rayons** et **Abonnement**.
+
 ## Votre page
 
-Dans l’application : **Boutique**, puis **Modifier ma boutique**.
+Dans l’application : **Boutique**, puis **Modifier ma boutique**. Sur le web : la section **Vitrine**.
 
 | Champ | À savoir |
 |---|---|
@@ -17,13 +19,19 @@ Dans l’application : **Boutique**, puis **Modifier ma boutique**.
 | **Délai annoncé** | Préparation et livraison, de 10 à 180 minutes. |
 | **Certifié halal** | Affiche le badge Halal sur votre boutique. Une preuve peut vous être demandée. |
 
-![La page Boutique de l’espace commerçant](/captures/commercants/boutique.webp "La page Boutique de l’espace commerçant : votre page, puis vos horaires, vos rayons et votre abonnement.")
+![La section Vitrine de la page Boutique](/captures/commercants/boutique.webp "L’aperçu de votre boutique, puis la section Vitrine. L’aperçu suit ce que vous tapez, avant même l’enregistrement.")
+
+Sur le web, une barre **Modifications non enregistrées** apparaît en bas dès que vous changez quelque chose. **Enregistrer** applique tout d’un coup, vitrine et horaires ; **Annuler** revient à ce qui était enregistré.
 
 ## Vos horaires
 
 1. Pour chaque jour, activez l’interrupteur si vous ouvrez, puis choisissez l’heure d’ouverture et l’heure de fermeture.
 2. **Copier le lundi sur toute la semaine** recopie la première ligne sur les six autres.
 3. Enregistrez.
+
+Sur le web, une barre montre chaque journée de 6 h à minuit, et le bas de la section résume la semaine : jours d’ouverture et heures au total.
+
+![La section Horaires de la page Boutique](/captures/commercants/horaires.webp "Les horaires de la semaine. Le jour même est signalé sous son nom.")
 
 En dehors de ces heures, votre boutique s’affiche **fermée** et ne reçoit pas de commandes.
 
@@ -34,7 +42,7 @@ En dehors de ces heures, votre boutique s’affiche **fermée** et ne reçoit pa
 
 Chaque produit est rangé dans un **rayon** : « Épices », « Boissons », « Surgelés »… Pour un restaurant, ce sont les **sections du menu** : « Entrées », « Plats », « Boissons ».
 
-Dans l’application : **Boutique**, puis **Rayons**. Dans l’espace commerçant : la carte **Rayons** de la page **Boutique**.
+Dans l’application : **Boutique**, puis **Rayons**. Dans l’espace commerçant : la section **Rayons** de la page **Boutique**.
 
 - **Ajouter** : tapez le nom dans **Nouveau rayon**, puis **Ajouter**.
 - **Renommer** : touchez le crayon, modifiez, validez.

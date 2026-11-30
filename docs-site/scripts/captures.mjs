@@ -136,7 +136,8 @@ const SHOTS = [
 
   // merchant portal
   { guide: 'commercants', name: 'apercu', url: '/merchant', ready: shows('Commandes récentes'), settle: 1200, frame: 'window' },
-  { guide: 'commercants', name: 'boutique', url: '/merchant/shop', ready: shows('Horaires d’ouverture') },
+  { guide: 'commercants', name: 'boutique', url: '/merchant/shop#vitrine', ready: shows('Votre vitrine') },
+  { guide: 'commercants', name: 'horaires', url: '/merchant/shop#horaires', ready: shows('Copier le lundi sur toute la semaine'), steps: [scrollToText('Horaires d’ouverture', 40)] },
   { guide: 'commercants', name: 'produits', url: '/merchant/products', ready: shows('Ras el hanout 100 g') },
   { guide: 'commercants', name: 'produit-fiche', url: `/merchant/products/${A.PRODUCTS[0].id}`, ready: shows('Ras el hanout 100 g') },
   { guide: 'commercants', name: 'commandes', url: '/merchant/orders', ready: shows('Thomas Côté') },
@@ -186,6 +187,8 @@ try {
   chrome = await launchChrome();
   const page = await chrome.newPage();
   await page.setViewport(WIDTH, HEIGHT);
+  // The guides are French: dates, numbers and the time fields drawn as a French-Canadian reader sees them.
+  await page.send('Emulation.setLocaleOverride', { locale: 'fr-CA' });
   await page.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-color-scheme', value: 'light' }, { name: 'prefers-reduced-motion', value: 'reduce' }] });
 
   let signedIn = false;

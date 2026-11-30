@@ -9,13 +9,17 @@ Un code promo est une réduction sur les produits de votre boutique. Le client l
 
 Dans l’application : **Boutique**, puis **Codes promo**. Dans l’espace commerçant : la page **Codes promo**.
 
-1. **Code** : ce que le client tape, par exemple `BIENVENUE10`. De 3 à 20 lettres ou chiffres, sans espace.
-2. **Type de réduction** : **Pourcentage**, de 1 à 90 %, ou **Montant fixe**, de 0,01 $ à 500 $.
+1. **Code** : ce que le client tape, par exemple `BIENVENUE10`. De 3 à 20 lettres ou chiffres, sans espace. Sur le web, **Suggérer** en propose un à partir du nom de votre boutique.
+2. **Type de réduction** : **Pourcentage**, de 1 à 90 %, ou **Montant fixe**, de 0,01 $ à 500 $. Sur le web, les valeurs courantes se choisissent d’un clic.
 3. **Nombre d’utilisations** : facultatif. Vide, le code est illimité.
 4. **Durée de validité** : facultatif, de 1 à 365 jours. Vide, le code n’a pas de date de fin.
 5. **Créer le code**.
 
-![La page Codes promo de l’espace commerçant](/captures/commercants/codes-promo.webp "Le formulaire de création, puis la liste de vos codes et leurs utilisations.")
+Sur le web, le ticket en haut du formulaire montre le code tel que le client le recevra, pendant que vous le remplissez.
+
+![La page Codes promo de l’espace commerçant](/captures/commercants/codes-promo.webp "Vos codes à gauche, avec leurs utilisations ; le formulaire « Nouveau code » à droite.")
+
+En haut de la page, trois chiffres : vos codes actifs, le nombre total d’utilisations et le code le plus utilisé. Chaque code montre combien de fois il a servi, sur combien permis, et jusqu’à quand il est valable. L’icône à côté du code le copie, pour le partager.
 
 ## Ce qu’il faut savoir
 

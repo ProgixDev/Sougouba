@@ -21,7 +21,17 @@ export async function launchChrome({ port = 9231 } = {}) {
   const profile = mkdtempSync(join(tmpdir(), 'sougouba-docs-'));
   const proc = spawn(
     binary,
-    ['--headless=new', `--remote-debugging-port=${port}`, `--user-data-dir=${profile}`, '--no-first-run', '--no-default-browser-check', '--hide-scrollbars', '--lang=fr-CA'],
+    [
+      '--headless=new',
+      `--remote-debugging-port=${port}`,
+      `--user-data-dir=${profile}`,
+      '--no-first-run',
+      '--no-default-browser-check',
+      '--hide-scrollbars',
+      '--lang=fr-CA',
+      // On a Mac, Chrome takes its language from the system's list, not from --lang: the time fields would read « 9:00 AM ».
+      ...(process.platform === 'darwin' ? ['-AppleLanguages', '(fr-CA)'] : []),
+    ],
     { stdio: 'ignore' }
   );
   const deadline = Date.now() + 20_000;

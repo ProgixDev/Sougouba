@@ -9,7 +9,7 @@ Les clients paient Sougouba. Votre part vous est reversée par virement, sur vot
 
 À faire une fois, après l’approbation de votre boutique.
 
-1. Dans l’application : **Boutique**, puis **Relevés et versements**. Sur le web : la page **Versements**, carte **Versements**.
+1. Dans l’application : **Boutique**, puis **Relevés et versements**. Sur le web : la page **Versements**, encadré **Prochain versement**.
 2. Touchez **Configurer mes versements**.
 3. Remplissez le formulaire sécurisé de Stripe : identité, entreprise, coordonnées bancaires. Quelques minutes, sans compte Stripe préalable.
 4. Revenez dans Sougouba.
@@ -33,7 +33,7 @@ Les clients paient Sougouba. Votre part vous est reversée par virement, sur vot
 
 Les frais de livraison et les pourboires ne passent pas par vous : ils reviennent à Sougouba, qui rémunère le livreur.
 
-La carte **Versements** annonce la date et le montant du prochain versement, et liste les derniers.
+Sur le web, l’encadré **Prochain versement** annonce le montant et le vendredi où il part ; la liste **Derniers versements** montre ceux déjà reçus.
 
 > [!NOTE]
 > Si des remboursements dépassent vos ventes livrées depuis le dernier versement, la différence est retenue sur les suivants.
@@ -42,7 +42,9 @@ La carte **Versements** annonce la date et le montant du prochain versement, et 
 
 Un relevé est émis le **1er de chaque mois** pour le mois écoulé. Dans l’application : **Boutique**, puis **Relevés et versements**. Sur le web : la page **Versements**.
 
-![La page des relevés dans l’espace commerçant](/captures/commercants/releves.webp "Le mois en cours, en chiffres provisoires, puis les relevés émis.")
+![La page Versements de l’espace commerçant](/captures/commercants/releves.webp "Le prochain versement, puis le mois en cours : votre part, la commission et vos codes promo.")
+
+La barre du mois en cours montre où va chaque dollar de vos ventes livrées : votre part, la commission Sougouba et vos codes promo.
 
 Chaque relevé détaille :
 

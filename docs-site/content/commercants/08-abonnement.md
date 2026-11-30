@@ -16,7 +16,7 @@ Vous êtes prévenu **7 jours**, puis **2 jours** avant la fin.
 
 ## S’abonner
 
-1. Dans l’application : **Boutique**, puis **Souscrire l’abonnement**. Sur le web : la page **Boutique**, carte **Abonnement mensuel**, puis **S’abonner**.
+1. Dans l’application : **Boutique**, puis **Souscrire l’abonnement**. Sur le web : la page **Boutique**, section **Abonnement**, puis **S’abonner**.
 2. Entrez votre carte sur la page sécurisée de Stripe.
 3. Revenez dans Sougouba : la carte affiche **Abonnement actif** et la date du prochain prélèvement.
 
