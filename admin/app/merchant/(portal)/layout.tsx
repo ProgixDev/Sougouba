@@ -62,7 +62,8 @@ export default function MerchantPortalLayout({ children }: { children: React.Rea
       .then((s) => s && setSession(s))
       .catch(() => undefined);
   }, []);
-  const portal = useMemo(() => ({ refreshSession }), [refreshSession]);
+  const vendorName = session?.vendorName ?? '';
+  const portal = useMemo(() => ({ refreshSession, vendorName }), [refreshSession, vendorName]);
 
   if (!session) return null;
 

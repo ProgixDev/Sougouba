@@ -1,30 +1,287 @@
 'use client';
-import { useState } from 'react';
-import { TicketPercent } from 'lucide-react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { CalendarClock, Copy, DollarSign, Percent, Sparkles, TicketPercent, TrendingUp, Users } from 'lucide-react';
 import { Card } from '@/components/ui/Card';
-import { PageHeader } from '@/components/insights/Insights';
+import { PageHeader, KpiCard } from '@/components/insights/Insights';
 import { Text } from '@/components/ui/Text';
 import { Button } from '@/components/ui/Button';
-import { Input } from '@/components/ui/Input';
 import { Badge } from '@/components/ui/Badge';
-import { DataTable, type Column } from '@/components/data/DataTable';
+import { Skeleton } from '@/components/data/Skeleton';
+import { EmptyState } from '@/components/data/EmptyState';
 import { ConfirmDialog } from '@/components/ConfirmDialog';
 import { useToast } from '@/components/Toast';
-import { SelectField } from '@/components/merchant/fields';
+import { Callout, Chip, Segmented, TextField } from '@/components/merchant/PortalUi';
 import { createCoupon, deactivateCoupon, listMyCoupons, type Coupon, type CouponInput } from '@/lib/api/merchantBilling';
+import { useMerchantPortal } from '@/lib/merchantPortal';
 import { failureMessage, parseCount, parseMoney } from '@/lib/merchantForm';
-import { usePagedList } from '@/lib/usePagedList';
-import { formatCad, formatDate, formatPercent } from '@/lib/format';
+import { formatCad, formatDate, formatNumber, formatPercent } from '@/lib/format';
+import { cn } from '@/lib/cn';
 import { t, useLocale } from '@/lib/i18n';
 
 type Errors = { code?: string; value?: string; usageLimit?: string; validDays?: string };
+type Filter = 'active' | 'ended' | 'all';
+
+const DAY_MS = 86_400_000;
+/** The most the API lists at once — more codes than a shop keeps. */
+const LOAD_LIMIT = 100;
 
 /**
- * The shop's promo codes, on the web: create one, see how often each was
- * used, end one early. Same rules as the mobile app's screen — the API checks
- * both.
+ * The shop's promo codes, on the web: create one — seeing the ticket the
+ * customer will type before it exists — see how far each has gone, end one
+ * early. Same rules as the mobile app's screen; the API checks both.
  */
 export default function MerchantCouponsPage() {
+  useLocale();
+  const toast = useToast();
+  const { vendorName } = useMerchantPortal();
+  const [coupons, setCoupons] = useState<Coupon[] | null>(null);
+  const [total, setTotal] = useState(0);
+  const [failed, setFailed] = useState(false);
+  const [filter, setFilter] = useState<Filter>('active');
+  const [ending, setEnding] = useState<Coupon | null>(null);
+  const [endingBusy, setEndingBusy] = useState(false);
+
+  const load = useCallback(() => {
+    setFailed(false);
+    listMyCoupons({ offset: 0, limit: LOAD_LIMIT })
+      .then((page) => {
+        setCoupons(page.items);
+        setTotal(page.total);
+      })
+      .catch(() => setFailed(true));
+  }, []);
+  useEffect(load, [load]);
+
+  async function end() {
+    if (!ending) return;
+    setEndingBusy(true);
+    try {
+      await deactivateCoupon(ending.id);
+      toast('success', t('portal.coupons.ended', { code: ending.code }));
+      load();
+    } catch (error) {
+      toast('error', failureMessage(error, t('portal.coupons.endFailed')));
+    } finally {
+      setEndingBusy(false);
+      setEnding(null);
+    }
+  }
+
+  const active = coupons?.filter((c) => c.active) ?? [];
+  const ended = coupons?.filter((c) => !c.active) ?? [];
+  const shown = filter === 'active' ? active : filter === 'ended' ? ended : coupons ?? [];
+  const uses = coupons?.reduce((sum, c) => sum + c.usedCount, 0) ?? 0;
+  const best = coupons?.reduce<Coupon | null>((top, c) => (c.usedCount > (top?.usedCount ?? 0) ? c : top), null) ?? null;
+
+  return (
+    <div className="flex flex-col gap-6">
+      <PageHeader icon={TicketPercent} title={t('nav.merchant.coupons')} description={t('portal.coupons.description')} />
+
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-3 sm:gap-4">
+        <KpiCard
+          icon={TicketPercent}
+          label={t('portal.coupons.kpi.active')}
+          value={formatNumber(active.length)}
+          hint={t('portal.coupons.kpi.activeHint', { count: ended.length })}
+          loading={coupons === null && !failed}
+        />
+        <KpiCard
+          icon={Users}
+          tone="mustard"
+          label={t('portal.coupons.kpi.uses')}
+          value={formatNumber(uses)}
+          hint={t('portal.coupons.kpi.usesHint')}
+          loading={coupons === null && !failed}
+        />
+        <KpiCard
+          icon={TrendingUp}
+          tone="terracotta"
+          label={t('portal.coupons.kpi.best')}
+          value={best ? best.code : '—'}
+          hint={best ? t('portal.coupons.kpi.bestHint', { count: best.usedCount }) : t('portal.coupons.kpi.bestNone')}
+          loading={coupons === null && !failed}
+        />
+      </div>
+
+      <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,25rem)]">
+        <div className="lg:sticky lg:top-6 lg:order-last">
+          <CreateCoupon vendorName={vendorName} onCreated={load} />
+        </div>
+
+        <Card as="section" className="overflow-hidden">
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border px-5 py-4 sm:px-6">
+            <Text as="h2" variant="subtitle">
+              {t('portal.coupons.listTitle')}
+            </Text>
+            <div role="tablist" aria-label={t('portal.coupons.listTitle')} className="flex gap-1 rounded-full bg-muted p-1">
+              {(
+                [
+                  ['active', t('portal.coupons.filters.active'), active.length],
+                  ['ended', t('portal.coupons.filters.ended'), ended.length],
+                  ['all', t('portal.coupons.filters.all'), coupons?.length ?? 0],
+                ] as const
+              ).map(([key, label, count]) => (
+                <button
+                  key={key}
+                  type="button"
+                  role="tab"
+                  aria-selected={filter === key}
+                  onClick={() => setFilter(key)}
+                  className={cn(
+                    'cursor-pointer rounded-full px-3 py-1.5 font-sans text-[0.75rem] font-semibold transition-colors',
+                    filter === key ? 'bg-card text-foreground shadow-card' : 'text-muted-foreground hover:text-foreground'
+                  )}
+                >
+                  {label} <span className="tabular opacity-60">{count}</span>
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div className="flex flex-col gap-3 p-4 sm:p-5">
+            {failed ? (
+              <Text variant="body" tone="destructive">
+                {t('portal.coupons.loadFailed')}
+              </Text>
+            ) : coupons === null ? (
+              <>
+                <Skeleton className="h-28 rounded-2xl" />
+                <Skeleton className="h-28 rounded-2xl" />
+              </>
+            ) : shown.length === 0 ? (
+              <EmptyState
+                icon={TicketPercent}
+                title={filter === 'ended' ? t('portal.coupons.emptyEndedTitle') : t('portal.coupons.emptyTitle')}
+                description={filter === 'ended' ? t('portal.coupons.emptyEndedDescription') : t('portal.coupons.emptyDescription')}
+              />
+            ) : (
+              shown.map((coupon) => <CouponTicket key={coupon.id} coupon={coupon} onEnd={() => setEnding(coupon)} />)
+            )}
+            {total > LOAD_LIMIT && (
+              <Text variant="caption" tone="muted">
+                {t('portal.coupons.firstOnly', { count: LOAD_LIMIT })}
+              </Text>
+            )}
+          </div>
+        </Card>
+      </div>
+
+      <ConfirmDialog
+        open={ending !== null}
+        title={t('portal.coupons.confirmEnd.title', { code: ending?.code ?? '' })}
+        description={t('portal.coupons.confirmEnd.description')}
+        confirmLabel={t('portal.coupons.confirmEnd.confirmLabel')}
+        tone="destructive"
+        busy={endingBusy}
+        onConfirm={end}
+        onCancel={() => setEnding(null)}
+      />
+    </div>
+  );
+}
+
+// ── one code, as a ticket ───────────────────────────────────────────────────
+
+function discountText(type: CouponInput['discountType'], value: number): string {
+  return type === 'percentage' ? formatPercent(value / 100) : formatCad(value);
+}
+
+function CouponTicket({ coupon, onEnd }: { coupon: Coupon; onEnd: () => void }) {
+  useLocale();
+  const toast = useToast();
+  const now = Date.now();
+  const endsAt = coupon.endsAt ? new Date(coupon.endsAt).getTime() : null;
+  const daysLeft = endsAt ? Math.max(0, Math.ceil((endsAt - now) / DAY_MS)) : null;
+  const share = coupon.usageLimit ? Math.min(1, coupon.usedCount / coupon.usageLimit) : null;
+
+  async function copy() {
+    try {
+      await navigator.clipboard.writeText(coupon.code);
+      toast('success', t('portal.coupons.copied', { code: coupon.code }));
+    } catch {
+      toast('error', t('portal.coupons.copyFailed'));
+    }
+  }
+
+  const validity = coupon.active
+    ? endsAt
+      ? daysLeft
+        ? t('portal.coupons.until', { date: formatDate(coupon.endsAt!), count: daysLeft })
+        : t('portal.coupons.untilToday', { date: formatDate(coupon.endsAt!) })
+      : t('portal.coupons.noEndDate')
+    : endsAt && endsAt < now
+      ? t('portal.coupons.expiredOn', { date: formatDate(coupon.endsAt!) })
+      : t('portal.coupons.stoppedEarly');
+
+  return (
+    <article className={cn('flex overflow-hidden rounded-2xl border border-border bg-card', !coupon.active && 'opacity-70')}>
+      <div
+        className={cn(
+          'flex w-24 shrink-0 flex-col items-center justify-center px-2 py-4 text-center sm:w-28',
+          coupon.active ? 'bg-forest-50 text-forest-800 dark:bg-forest-950 dark:text-forest-100' : 'bg-muted text-muted-foreground'
+        )}
+      >
+        <span className="font-display text-[1.375rem] font-extrabold leading-none tabular sm:text-[1.5rem]">−{discountText(coupon.discountType, coupon.discountValue)}</span>
+        <span className="mt-1 font-sans text-[0.6875rem] font-semibold">{t('portal.coupons.off')}</span>
+      </div>
+      {/* The tear line of a ticket. */}
+      <div className="relative w-0 border-l-2 border-dashed border-border" aria-hidden>
+        <span className="absolute -left-[9px] -top-2 h-4 w-4 rounded-full bg-background" />
+        <span className="absolute -bottom-2 -left-[9px] h-4 w-4 rounded-full bg-background" />
+      </div>
+      <div className="flex min-w-0 flex-1 flex-col gap-2.5 p-4">
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="font-mono text-[1.0625rem] font-bold tracking-[0.08em] text-foreground">{coupon.code}</span>
+          <button
+            type="button"
+            onClick={copy}
+            aria-label={t('portal.coupons.copy', { code: coupon.code })}
+            title={t('portal.coupons.copy', { code: coupon.code })}
+            className="inline-flex h-7 w-7 cursor-pointer items-center justify-center rounded-full text-muted-foreground hover:bg-muted hover:text-foreground"
+          >
+            <Copy size={14} />
+          </button>
+          <Badge tone={coupon.active ? 'success' : 'neutral'}>{coupon.active ? t('portal.coupons.stateActive') : t('portal.coupons.stateEnded')}</Badge>
+          {coupon.active && (
+            <Button variant="danger" size="sm" onClick={onEnd} className="ml-auto">
+              {t('portal.coupons.end')}
+            </Button>
+          )}
+        </div>
+        <div>
+          <div className="flex items-baseline justify-between gap-3 font-sans text-[0.8125rem]">
+            <span className="text-foreground">
+              {coupon.usedCount === 0
+                ? coupon.usageLimit
+                  ? t('portal.coupons.neverUsedOf', { limit: coupon.usageLimit })
+                  : t('portal.coupons.neverUsed')
+                : coupon.usageLimit
+                  ? t('portal.coupons.usedOf', { count: coupon.usedCount, limit: coupon.usageLimit })
+                  : t('portal.coupons.used', { count: coupon.usedCount })}
+            </span>
+            {share !== null && <span className="tabular text-muted-foreground">{formatPercent(share)}</span>}
+          </div>
+          {share !== null && (
+            <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-muted">
+              <div className={cn('h-full rounded-full', coupon.active ? 'bg-forest-500' : 'bg-neutral-400')} style={{ width: `${Math.max(share * 100, 2)}%` }} />
+            </div>
+          )}
+        </div>
+        <span className="flex items-center gap-1.5 font-sans text-[0.75rem] text-muted-foreground">
+          <CalendarClock size={13} /> {validity}
+        </span>
+      </div>
+    </article>
+  );
+}
+
+// ── a new code ──────────────────────────────────────────────────────────────
+
+const PERCENT_PICKS = [5, 10, 15, 20];
+const AMOUNT_PICKS = [5, 10, 15];
+const DAY_PICKS = [7, 30, 90];
+
+function CreateCoupon({ vendorName, onCreated }: { vendorName: string; onCreated: () => void }) {
   useLocale();
   const toast = useToast();
   const [code, setCode] = useState('');
@@ -34,33 +291,35 @@ export default function MerchantCouponsPage() {
   const [validDays, setValidDays] = useState('');
   const [errors, setErrors] = useState<Errors>({});
   const [saving, setSaving] = useState(false);
-  // Remounts the form's inputs after a code is created, so their floating labels come back down.
-  const [formKey, setFormKey] = useState(0);
-  const [ending, setEnding] = useState<Coupon | null>(null);
-  const [endingBusy, setEndingBusy] = useState(false);
 
-  const list = usePagedList<Coupon>(({ offset, limit }) => listMyCoupons({ offset, limit }), 'all');
+  const percentage = discountType === 'percentage';
+  const amount = percentage ? parseCount(value) : parseMoney(value);
+  const limit = usageLimit.trim() ? parseCount(usageLimit) : null;
+  const days = validDays.trim() ? parseCount(validDays) : null;
+
+  /** A code from the shop's name and the discount: « SOUK10 ». */
+  const suggestion = useMemo(() => {
+    const word = (vendorName.normalize('NFD').replace(/[̀-ͯ]/g, '').toUpperCase().match(/[A-Z0-9]{3,}/g) ?? ['PROMO'])[0].slice(0, 8);
+    return `${word}${amount !== null && amount > 0 ? Math.round(amount) : 10}`.slice(0, 20);
+  }, [vendorName, amount]);
+
+  function set(setter: (v: string) => void, key: keyof Errors) {
+    return (next: string) => {
+      setter(next);
+      if (errors[key]) setErrors((current) => ({ ...current, [key]: undefined }));
+    };
+  }
 
   async function create(event: React.FormEvent) {
     event.preventDefault();
     const next: Errors = {};
     const cleanCode = code.trim().toUpperCase();
     if (!/^[A-Z0-9]{3,20}$/.test(cleanCode)) next.code = t('portal.coupons.errors.code');
-
-    let amount: number | null;
-    if (discountType === 'percentage') {
-      amount = parseCount(value);
-      if (amount === null || amount < 1 || amount > 90) next.value = t('portal.coupons.errors.percentage');
-    } else {
-      amount = parseMoney(value);
-      if (amount === null || amount <= 0 || amount > 500) next.value = t('portal.coupons.errors.amount');
+    if (percentage ? amount === null || amount < 1 || amount > 90 : amount === null || amount <= 0 || amount > 500) {
+      next.value = percentage ? t('portal.coupons.errors.percentage') : t('portal.coupons.errors.amount');
     }
-
-    const limit = usageLimit.trim() ? parseCount(usageLimit) : undefined;
-    if (limit === null || (limit !== undefined && (limit < 1 || limit > 100_000))) next.usageLimit = t('portal.coupons.errors.usageLimit');
-    const days = validDays.trim() ? parseCount(validDays) : undefined;
-    if (days === null || (days !== undefined && (days < 1 || days > 365))) next.validDays = t('portal.coupons.errors.validDays');
-
+    if (usageLimit.trim() && (limit === null || limit < 1 || limit > 100_000)) next.usageLimit = t('portal.coupons.errors.usageLimit');
+    if (validDays.trim() && (days === null || days < 1 || days > 365)) next.validDays = t('portal.coupons.errors.validDays');
     setErrors(next);
     if (Object.keys(next).length > 0 || amount === null) return;
 
@@ -78,9 +337,7 @@ export default function MerchantCouponsPage() {
       setValue('');
       setUsageLimit('');
       setValidDays('');
-      setFormKey((key) => key + 1);
-      list.setPage(1);
-      list.reload();
+      onCreated();
     } catch (error) {
       toast('error', failureMessage(error, t('portal.coupons.createFailed')));
     } finally {
@@ -88,178 +345,136 @@ export default function MerchantCouponsPage() {
     }
   }
 
-  async function end() {
-    if (!ending) return;
-    setEndingBusy(true);
-    try {
-      await deactivateCoupon(ending.id);
-      toast('success', t('portal.coupons.ended', { code: ending.code }));
-      list.reload();
-    } catch (error) {
-      toast('error', failureMessage(error, t('portal.coupons.endFailed')));
-    } finally {
-      setEndingBusy(false);
-      setEnding(null);
-    }
-  }
-
-  const columns: Column<Coupon>[] = [
-    {
-      key: 'code',
-      header: t('portal.coupons.columns.code'),
-      render: (c) => (
-        <Text variant="body" className="font-semibold tracking-wide">
-          {c.code}
-        </Text>
-      ),
-    },
-    {
-      key: 'discount',
-      header: t('portal.coupons.columns.discount'),
-      render: (c) => <Text variant="body" className="tabular">{c.discountType === 'percentage' ? formatPercent(c.discountValue / 100) : formatCad(c.discountValue)}</Text>,
-    },
-    {
-      key: 'used',
-      header: t('portal.coupons.columns.uses'),
-      render: (c) => (
-        <Text variant="body" className="tabular">
-          {c.usedCount}
-          {c.usageLimit !== null ? ` / ${c.usageLimit}` : ''}
-        </Text>
-      ),
-    },
-    {
-      key: 'endsAt',
-      header: t('portal.coupons.columns.end'),
-      render: (c) => (
-        <Text variant="body" tone="muted">
-          {c.endsAt ? formatDate(c.endsAt) : t('portal.coupons.noEndDate')}
-        </Text>
-      ),
-    },
-    {
-      key: 'status',
-      header: t('portal.coupons.columns.state'),
-      render: (c) => <Badge tone={c.active ? 'success' : 'neutral'}>{c.active ? t('portal.coupons.stateActive') : t('portal.coupons.stateEnded')}</Badge>,
-    },
-    {
-      key: 'action',
-      header: '',
-      className: 'text-right',
-      render: (c) =>
-        c.active ? (
-          <Button variant="outline" size="sm" onClick={() => setEnding(c)}>
-            {t('portal.coupons.end')}
-          </Button>
-        ) : null,
-    },
-  ];
+  const previewValue =
+    amount !== null && amount > 0 ? discountText(discountType, amount) : percentage ? t('portal.coupons.preview.emptyPercent') : t('portal.coupons.preview.emptyAmount');
 
   return (
-    <div className="flex flex-col gap-6">
-      <PageHeader
-        icon={TicketPercent}
-        title={t('nav.merchant.coupons')}
-        description={t('portal.coupons.description')}
-      />
+    <Card as="section" className="overflow-hidden">
+      <div className="flex items-center gap-3 border-b border-border px-5 py-4">
+        <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-forest-50 text-forest-700 dark:bg-forest-950 dark:text-forest-200">
+          <Sparkles size={17} />
+        </div>
+        <Text as="h2" variant="subtitle">
+          {t('portal.coupons.form.title')}
+        </Text>
+      </div>
 
-      <Card as="section" className="p-5 sm:p-6">
-        <form key={formKey} onSubmit={create} noValidate className="flex flex-col gap-5">
-          <Text variant="subtitle">{t('portal.coupons.form.title')}</Text>
-          <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-            <Input
-              label={t('portal.coupons.form.code')}
-              required
-              maxLength={20}
-              value={code}
-              error={errors.code}
-              helper={t('portal.coupons.form.codeHelper')}
-              autoCapitalize="characters"
-              onChange={(e) => setCode(e.target.value.toUpperCase())}
-            />
-            <SelectField
-              label={t('portal.coupons.form.type')}
-              value={discountType}
-              options={[
-                { value: 'percentage', label: t('portal.coupons.form.typePercentage') },
-                { value: 'fixed', label: t('portal.coupons.form.typeFixed') },
-              ]}
-              onChange={(next) => {
-                setDiscountType(next as CouponInput['discountType']);
-                setErrors((current) => ({ ...current, value: undefined }));
-              }}
-            />
-            <Input
-              label={discountType === 'percentage' ? t('portal.coupons.form.percentage') : t('portal.coupons.form.amount')}
-              required
-              inputMode={discountType === 'percentage' ? 'numeric' : 'decimal'}
-              value={value}
-              error={errors.value}
-              helper={discountType === 'percentage' ? t('portal.coupons.form.percentageHelper') : t('portal.coupons.form.amountHelper')}
-              onChange={(e) => setValue(e.target.value)}
-            />
-            <Input
-              label={t('portal.coupons.form.usageLimit')}
-              inputMode="numeric"
-              value={usageLimit}
-              error={errors.usageLimit}
-              helper={t('portal.coupons.form.usageLimitHelper')}
-              onChange={(e) => setUsageLimit(e.target.value)}
-            />
-            <Input
+      <form onSubmit={create} noValidate className="flex flex-col gap-5 p-5">
+        {/* What the customer will be given, before it exists. */}
+        <div className="relative overflow-hidden rounded-2xl bg-gradient-to-br from-forest-600 to-forest-800 p-5 text-white shadow-card" aria-hidden>
+          <span className="absolute -left-3 top-1/2 h-6 w-6 -translate-y-1/2 rounded-full bg-card" />
+          <span className="absolute -right-3 top-1/2 h-6 w-6 -translate-y-1/2 rounded-full bg-card" />
+          <p className="font-sans text-[0.6875rem] font-semibold uppercase tracking-[0.12em] text-white/70">{vendorName || t('portal.coupons.preview.shop')}</p>
+          <p className="mt-1 font-display text-[2rem] font-extrabold leading-none tabular">−{previewValue}</p>
+          <p className="mt-1 font-sans text-[0.75rem] text-white/80">{t('portal.coupons.preview.onProducts')}</p>
+          <div className="mt-4 flex items-center justify-between gap-3 border-t border-dashed border-white/30 pt-3">
+            <span className="font-mono text-[1.0625rem] font-bold tracking-[0.12em]">{code.trim() || t('portal.coupons.preview.code')}</span>
+            <span className="text-right font-sans text-[0.6875rem] text-white/75">
+              {limit ? t('portal.coupons.preview.limit', { count: limit }) : t('portal.coupons.preview.unlimited')}
+              <br />
+              {days ? t('portal.coupons.preview.days', { count: days }) : t('portal.coupons.preview.noEnd')}
+            </span>
+          </div>
+        </div>
+
+        <div>
+          <TextField
+            label={t('portal.coupons.form.code')}
+            required
+            value={code}
+            maxLength={20}
+            error={errors.code}
+            helper={t('portal.coupons.form.codeHelper')}
+            onChange={(next) => set(setCode, 'code')(next.toUpperCase().replace(/\s/g, ''))}
+          />
+          <button
+            type="button"
+            onClick={() => set(setCode, 'code')(suggestion)}
+            className="mt-1.5 inline-flex cursor-pointer items-center gap-1 font-sans text-[0.75rem] font-semibold text-primary hover:underline"
+          >
+            <Sparkles size={12} /> {t('portal.coupons.form.suggest', { code: suggestion })}
+          </button>
+        </div>
+
+        <div className="flex flex-col gap-2">
+          <span className="font-sans text-[0.8125rem] font-medium text-foreground">{t('portal.coupons.form.type')}</span>
+          <Segmented<CouponInput['discountType']>
+            label={t('portal.coupons.form.type')}
+            value={discountType}
+            onChange={(next) => {
+              setDiscountType(next);
+              setValue('');
+              setErrors((current) => ({ ...current, value: undefined }));
+            }}
+            options={[
+              { value: 'percentage', label: t('portal.coupons.form.typePercentage'), icon: Percent },
+              { value: 'fixed', label: t('portal.coupons.form.typeFixed'), icon: DollarSign },
+            ]}
+          />
+        </div>
+
+        <div>
+          <TextField
+            label={percentage ? t('portal.coupons.form.percentage') : t('portal.coupons.form.amount')}
+            required
+            value={value}
+            error={errors.value}
+            helper={percentage ? t('portal.coupons.form.percentageHelper') : t('portal.coupons.form.amountHelper')}
+            onChange={set(setValue, 'value')}
+            inputMode={percentage ? 'numeric' : 'decimal'}
+            unit={percentage ? '%' : '$'}
+            align="right"
+          />
+          <div className="mt-2 flex flex-wrap gap-1.5">
+            {(percentage ? PERCENT_PICKS : AMOUNT_PICKS).map((pick) => (
+              <Chip key={pick} active={amount === pick} onClick={() => set(setValue, 'value')(String(pick))}>
+                {percentage ? formatPercent(pick / 100) : formatCad(pick)}
+              </Chip>
+            ))}
+          </div>
+        </div>
+
+        <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2">
+          <TextField
+            label={t('portal.coupons.form.usageLimit')}
+            value={usageLimit}
+            error={errors.usageLimit}
+            placeholder={t('portal.coupons.form.unlimited')}
+            helper={t('portal.coupons.form.usageLimitHelper')}
+            onChange={set(setUsageLimit, 'usageLimit')}
+            inputMode="numeric"
+            align="right"
+          />
+          <div>
+            <TextField
               label={t('portal.coupons.form.validDays')}
-              inputMode="numeric"
               value={validDays}
               error={errors.validDays}
-              helper={t('portal.coupons.form.validDaysHelper')}
-              onChange={(e) => setValidDays(e.target.value)}
+              placeholder={t('portal.coupons.form.noEnd')}
+              onChange={set(setValidDays, 'validDays')}
+              inputMode="numeric"
+              unit={t('portal.coupons.form.daysUnit')}
+              align="right"
             />
+            <div className="mt-2 flex flex-wrap gap-1.5">
+              {DAY_PICKS.map((pick) => (
+                <Chip key={pick} active={days === pick} onClick={() => set(setValidDays, 'validDays')(String(pick))}>
+                  {t('portal.coupons.form.daysPick', { count: pick })}
+                </Chip>
+              ))}
+              <Chip active={!validDays.trim()} onClick={() => set(setValidDays, 'validDays')('')}>
+                {t('portal.coupons.form.noEnd')}
+              </Chip>
+            </div>
           </div>
-          <div>
-            <Button type="submit" disabled={saving}>
-              {saving ? t('portal.coupons.form.creating') : t('portal.coupons.form.create')}
-            </Button>
-          </div>
-        </form>
-      </Card>
+        </div>
 
-      {list.error && (
-        <Text variant="body" tone="destructive">
-          {t('portal.coupons.loadFailed')}
-        </Text>
-      )}
+        <Callout>{t('portal.coupons.fundedNote')}</Callout>
 
-      <Card elevated>
-        <DataTable
-          columns={columns}
-          rows={list.rows ?? []}
-          keyField={(c) => c.id}
-          loading={list.rows === null && !list.error}
-          emptyIcon={TicketPercent}
-          emptyTitle={t('portal.coupons.emptyTitle')}
-          emptyDescription={t('portal.coupons.emptyDescription')}
-          server={{
-            page: list.page,
-            pageSize: list.pageSize,
-            total: list.total,
-            onPage: list.setPage,
-            onPageSize: list.setPageSize,
-            sort: list.sort,
-            onSort: list.setSort,
-          }}
-        />
-      </Card>
-
-      <ConfirmDialog
-        open={ending !== null}
-        title={t('portal.coupons.confirmEnd.title', { code: ending?.code ?? '' })}
-        description={t('portal.coupons.confirmEnd.description')}
-        confirmLabel={t('portal.coupons.confirmEnd.confirmLabel')}
-        tone="destructive"
-        busy={endingBusy}
-        onConfirm={end}
-        onCancel={() => setEnding(null)}
-      />
-    </div>
+        <Button type="submit" size="lg" disabled={saving} className="w-full">
+          {saving ? t('portal.coupons.form.creating') : t('portal.coupons.form.create')}
+        </Button>
+      </form>
+    </Card>
   );
 }

@@ -1,7 +1,7 @@
 'use client';
 import { useEffect, useState } from 'react';
 import { useParams } from 'next/navigation';
-import { Flag, ImagePlus, MapPin, MessageCircleWarning, TriangleAlert, X } from 'lucide-react';
+import { Flag, MapPin, TriangleAlert } from 'lucide-react';
 import { Breadcrumbs } from '@/components/layout/Breadcrumbs';
 import { Card } from '@/components/ui/Card';
 import { Text } from '@/components/ui/Text';
@@ -11,21 +11,14 @@ import { Button } from '@/components/ui/Button';
 import { SelectField, TextArea } from '@/components/merchant/fields';
 import { useToast } from '@/components/Toast';
 import { ApiError } from '@/lib/api/client';
-import { DisputeThread } from '@/components/disputes/DisputeThread';
-import {
-  DISPUTE_PHOTO_TYPES,
-  getMerchantOrder,
-  replyToDispute,
-  reportShopIssue,
-  uploadDisputePhoto,
-} from '@/lib/api/merchantOrders';
-import { disputeMessagesOf, isDisputeSettled } from '@/lib/disputeThread';
+import { DisputeCase } from '@/components/merchant/DisputeCase';
+import { getMerchantOrder, reportShopIssue } from '@/lib/api/merchantOrders';
+import { isDisputeSettled } from '@/lib/disputeThread';
 import {
   orderStatusMeta,
   CANCELLED_BY_LABELS,
   CANCEL_REASON_LABELS,
   COURIER_ISSUE_REASON_LABELS,
-  DISPUTE_REASON_LABELS,
   SHOP_ISSUE_REASON_LABELS,
 } from '@/lib/statusMeta';
 import { formatCad, formatDateTime } from '@/lib/format';
@@ -87,6 +80,9 @@ export default function MerchantOrderDetailPage() {
           )}
         </div>
       </div>
+
+      {/* A dispute still open is what the shop came for: before the order itself. */}
+      {order.dispute && !isDisputeSettled(order.dispute) && <DisputeCase order={order} onChange={setOrder} />}
 
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
         <Card className="p-5 lg:col-span-2">
@@ -153,39 +149,7 @@ export default function MerchantOrderDetailPage() {
         </div>
       </div>
 
-      {order.dispute && (
-        <Card className="p-5">
-          <div className="mb-3 flex flex-wrap items-center gap-2">
-            <MessageCircleWarning size={17} className="text-destructive" />
-            <Text variant="subtitle">{t('portal.orders.detail.dispute.title', { reason: DISPUTE_REASON_LABELS[order.dispute.reason] })}</Text>
-          </div>
-          {/* The whole thread — the customer's words and photos, the shop's own,
-              Sougouba's questions and, in the end, its decision. */}
-          <DisputeThread
-            messages={disputeMessagesOf(order.dispute)}
-            viewer="merchant"
-            status={order.dispute.status}
-            resolution={order.dispute.resolution}
-            refundCad={order.dispute.refundAmountCad}
-            resolvedAt={order.dispute.resolvedAt}
-          />
-          {/* Until Sougouba decides, the shop can add to it. Only with a server
-              that keeps threads: an older one holds one answer and would write
-              a second over it. */}
-          {isDisputeSettled(order.dispute) ? null : order.dispute.messages ? (
-            <DisputeReply
-              orderId={order.id}
-              waitingOnShop={order.dispute.waitingOn === 'merchant'}
-              firstAnswer={order.dispute.status === 'open'}
-              onSent={setOrder}
-            />
-          ) : (
-            <Text variant="caption" tone="muted" className="mt-3">
-              {t('portal.orders.detail.dispute.note')}
-            </Text>
-          )}
-        </Card>
-      )}
+      {order.dispute && isDisputeSettled(order.dispute) && <DisputeCase order={order} onChange={setOrder} />}
 
       {order.courierIssue && (
         <Card className="p-5">
@@ -223,138 +187,6 @@ export default function MerchantOrderDetailPage() {
       ) : order.shopIssue === null ? (
         <ReportForm orderId={order.id} onSent={(shopIssue) => setOrder({ ...order, shopIssue })} />
       ) : null}
-    </div>
-  );
-}
-
-const MAX_PHOTOS = 3;
-const MAX_PHOTO_BYTES = 8 * 1024 * 1024;
-
-/** The shop's next message in a dispute: a few words, up to three photos — the packed bag, the receipt. */
-function DisputeReply({
-  orderId,
-  waitingOnShop,
-  firstAnswer,
-  onSent,
-}: {
-  orderId: string;
-  waitingOnShop: boolean;
-  firstAnswer: boolean;
-  onSent: (order: Order) => void;
-}) {
-  useLocale();
-  const toast = useToast();
-  const [message, setMessage] = useState('');
-  const [photos, setPhotos] = useState<{ file: File; preview: string }[]>([]);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-
-  function pick(files: FileList | null) {
-    if (!files) return;
-    const picked = [...files];
-    if (picked.some((f) => !(DISPUTE_PHOTO_TYPES as readonly string[]).includes(f.type) || f.size > MAX_PHOTO_BYTES)) {
-      setError(t('portal.orders.detail.dispute.badPhoto'));
-      return;
-    }
-    if (photos.length + picked.length > MAX_PHOTOS) {
-      setError(t('portal.orders.detail.dispute.tooMany'));
-      return;
-    }
-    setError(null);
-    setPhotos([...photos, ...picked.map((file) => ({ file, preview: URL.createObjectURL(file) }))]);
-  }
-
-  function remove(index: number) {
-    URL.revokeObjectURL(photos[index].preview);
-    setPhotos(photos.filter((_, i) => i !== index));
-  }
-
-  async function send() {
-    if (busy || message.trim().length === 0) return;
-    setBusy(true);
-    setError(null);
-    try {
-      // The photos go up first, then the message that names them.
-      const attachments: string[] = [];
-      for (const photo of photos) attachments.push(await uploadDisputePhoto(orderId, photo.file));
-      onSent(await replyToDispute(orderId, message.trim(), attachments));
-      photos.forEach((p) => URL.revokeObjectURL(p.preview));
-      setMessage('');
-      setPhotos([]);
-      toast('success', t('portal.orders.detail.dispute.sent'));
-    } catch (e) {
-      setError(e instanceof ApiError && e.status >= 400 && e.status < 500 && e.message ? e.message : t('portal.orders.detail.dispute.failed'));
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  return (
-    <div className="mt-4 flex max-w-2xl flex-col gap-3 border-t border-border pt-4" data-dispute-reply>
-      <Text variant="caption" tone={waitingOnShop ? 'default' : 'muted'} className={waitingOnShop ? 'font-semibold text-primary' : ''}>
-        {waitingOnShop
-          ? t('portal.orders.detail.dispute.waitingOnYou')
-          : firstAnswer
-            ? t('portal.orders.detail.dispute.answerExpected')
-            : t('portal.orders.detail.dispute.stillOpen')}
-      </Text>
-      <TextArea
-        label={t('portal.orders.detail.dispute.reply')}
-        value={message}
-        onChange={(value) => {
-          setMessage(value);
-          setError(null);
-        }}
-        rows={3}
-        maxLength={2000}
-        error={error ?? undefined}
-        required
-      />
-      {photos.length > 0 && (
-        <div className="flex flex-wrap gap-2">
-          {photos.map((photo, index) => (
-            <span key={photo.preview} className="relative">
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={photo.preview} alt="" className="h-20 w-20 rounded-lg border border-border object-cover" />
-              <button
-                type="button"
-                aria-label={t('portal.orders.detail.dispute.removePhoto')}
-                onClick={() => remove(index)}
-                disabled={busy}
-                className="absolute -right-1.5 -top-1.5 flex h-6 w-6 cursor-pointer items-center justify-center rounded-full bg-foreground text-background"
-              >
-                <X size={13} />
-              </button>
-            </span>
-          ))}
-        </div>
-      )}
-      <div className="flex flex-wrap items-center gap-3">
-        {photos.length < MAX_PHOTOS && (
-          <label className="inline-flex cursor-pointer items-center gap-2 rounded-full border-[1.5px] border-border-strong px-4 py-2 font-sans text-[0.8125rem] font-semibold text-foreground hover:bg-muted">
-            <ImagePlus size={15} />
-            {t('portal.orders.detail.dispute.addPhotos')}
-            <input
-              type="file"
-              accept={DISPUTE_PHOTO_TYPES.join(',')}
-              multiple
-              className="sr-only"
-              disabled={busy}
-              onChange={(e) => {
-                pick(e.target.files);
-                // The same file can be picked again after being removed.
-                e.target.value = '';
-              }}
-            />
-          </label>
-        )}
-        <Button variant="primary" onClick={send} disabled={busy || message.trim().length === 0}>
-          {busy ? t('common.states.wait') : t('portal.orders.detail.dispute.send')}
-        </Button>
-      </div>
-      <Text variant="caption" tone="muted">
-        {t('portal.orders.detail.dispute.photosHint')}
-      </Text>
     </div>
   );
 }

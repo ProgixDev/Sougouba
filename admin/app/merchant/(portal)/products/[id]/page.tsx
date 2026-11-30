@@ -4,7 +4,7 @@ import { useParams } from 'next/navigation';
 import { Breadcrumbs } from '@/components/layout/Breadcrumbs';
 import { Text } from '@/components/ui/Text';
 import { Skeleton } from '@/components/data/Skeleton';
-import { ProductEditor, useProductEditorData } from '@/components/merchant/ProductEditor';
+import { ProductEditor, ProductStateBadge, useProductEditorData } from '@/components/merchant/ProductEditor';
 import { getMyProduct, type Product } from '@/lib/api/merchantCatalog';
 import { t, useLocale } from '@/lib/i18n';
 
@@ -24,9 +24,13 @@ export default function MerchantEditProductPage() {
   return (
     <div className="flex flex-col gap-2">
       <Breadcrumbs items={[{ label: t('nav.merchant.products'), href: '/merchant/products' }, { label: product?.name ?? t('portal.products.editor.fallbackTitle') }]} />
-      <Text as="h1" variant="display" className="mb-4">
-        {product?.name ?? t('portal.products.editor.fallbackTitle')}
-      </Text>
+      <div className="mb-4 flex flex-wrap items-center gap-x-3 gap-y-1.5">
+        <Text as="h1" variant="display">
+          {product?.name ?? t('portal.products.editor.fallbackTitle')}
+        </Text>
+        {/* As saved: what customers are shown right now, not what is being typed. */}
+        {product && <ProductStateBadge hidden={Boolean(product.hiddenByAdmin)} available={product.isAvailable} stock={product.stockQty} />}
+      </div>
       {failed || loadFailed ? (
         <Text variant="body" tone="destructive">
           {t('portal.products.editor.loadFailed')}

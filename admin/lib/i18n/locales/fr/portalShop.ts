@@ -4,23 +4,60 @@
  * the form fields they share.
  */
 export const portalShop = {
-  saving: 'Enregistrement…',
   saveFailed: 'Enregistrement impossible. Veuillez réessayer.',
+  saved: 'Boutique enregistrée',
+  fixFields: 'Corrigez les champs indiqués avant d’enregistrer.',
+  unsaved: {
+    title: 'Modifications non enregistrées',
+    body: 'Votre vitrine et vos horaires changent pour les clients dès l’enregistrement.',
+  },
+  nav: {
+    label: 'Sections de la boutique',
+    vitrine: 'Vitrine',
+    horaires: 'Horaires',
+    rayons: 'Rayons',
+    menu: 'Sections du menu',
+    abonnement: 'Abonnement',
+  },
+  /** The preview of the shop's page at the top of « Boutique ». */
+  hero: {
+    label: 'Aperçu de votre boutique',
+    preview: 'Aperçu client',
+    type: {
+      grocery: 'Épicerie',
+      restaurant: 'Restaurant',
+    },
+    status: {
+      approved: 'En ligne',
+      pending: 'En cours de vérification',
+      changes_requested: 'Dossier à corriger',
+      suspended: 'Suspendue',
+      rejected: 'Demande non retenue',
+      subscription_hold: 'Hors ligne',
+    },
+    openUntil: 'Ouvert · ferme à {time}',
+    opensAt: 'Fermé · ouvre à {time}',
+    opensTomorrow: 'Fermé · ouvre demain à {time}',
+    opensOn: 'Fermé · ouvre {day} à {time}',
+    closedAllWeek: 'Fermé toute la semaine',
+    eta: '{minutes} min',
+    halal: 'Halal',
+  },
   /** `ShopInfoCard` — what customers read about the shop. */
   info: {
-    title: 'Votre boutique',
-    subtitle: 'Ce que les clients voient en ouvrant votre page.',
+    title: 'Votre vitrine',
+    subtitle: 'Ce que les clients voient en ouvrant votre page. L’aperçu ci-dessus suit ce que vous tapez.',
     cover: 'Photo de couverture',
     coverHelper: 'Une photo large de votre boutique ou de vos produits. JPEG, PNG ou WebP, 8 Mo au maximum.',
     name: 'Nom de la boutique',
     specialty: 'Spécialité',
     specialtyHelper: 'En quelques mots : « Épicerie sénégalaise », « Pâtisserie orientale »…',
-    eta: 'Délai de préparation et livraison (min)',
-    etaHelper: 'Le délai annoncé aux clients, de 10 à 180 minutes.',
+    etaLabel: 'Délai annoncé',
+    etaHelper: 'Préparation et livraison, annoncées aux clients : de 10 à 180 minutes.',
+    minutes: 'min',
     halal: 'Certifié halal',
     halalHint: 'Affiche le badge halal sur votre boutique.',
     nothingToSave: 'Rien à enregistrer',
-    saved: 'Boutique enregistrée',
     errors: {
       name: 'Nom de la boutique requis',
       specialty: 'Entre 3 et 40 caractères',
@@ -31,6 +68,12 @@ export const portalShop = {
   hours: {
     title: 'Horaires d’ouverture',
     subtitle: 'En dehors de ces heures, votre boutique s’affiche fermée et ne reçoit pas de commandes.',
+    summary: {
+      one: 'Ouvert {count} jour sur 7 · {hours} h par semaine, heure de Montréal',
+      other: 'Ouvert {count} jours sur 7 · {hours} h par semaine, heure de Montréal',
+    },
+    summaryClosed: 'Fermé toute la semaine : activez au moins un jour pour recevoir des commandes.',
+    today: 'Aujourd’hui',
     copyMonday: 'Copier le lundi sur toute la semaine',
     openSwitch: '{day} : ouvert',
     closed: 'Fermé',
@@ -38,8 +81,6 @@ export const portalShop = {
     to: 'à',
     closing: '{day}, fermeture',
     invalid: 'Heures invalides',
-    save: 'Enregistrer les horaires',
-    saved: 'Horaires enregistrés',
     wrongOrder: 'L’heure de fermeture doit suivre l’heure d’ouverture.',
   },
   /** `ShopSectionsCard` — « rayons » for a grocery, « sections du menu » for a restaurant. */
@@ -51,6 +92,8 @@ export const portalShop = {
       nameLabel: 'Nom du rayon',
       newLabel: 'Nouveau rayon',
       removeBody: 'Seul un rayon vide peut être supprimé. Les produits ne sont jamais supprimés avec lui.',
+      count: { one: '{count} rayon', other: '{count} rayons' },
+      placeholder: 'Épices, Boissons, Surgelés…',
     },
     menu: {
       title: 'Sections du menu',
@@ -59,6 +102,8 @@ export const portalShop = {
       nameLabel: 'Nom de la section',
       newLabel: 'Nouvelle section',
       removeBody: 'Seule une section vide peut être supprimée. Les plats ne sont jamais supprimés avec elle.',
+      count: { one: '{count} section', other: '{count} sections' },
+      placeholder: 'Entrées, Plats, Desserts…',
     },
     saveName: 'Enregistrer le nom',
     rename: 'Renommer {name}',
@@ -81,6 +126,10 @@ export const portalShop = {
     },
     loadFailed: 'Impossible de lire votre abonnement. Rechargez la page.',
     perMonth: 'par mois',
+    monthly: 'Abonnement',
+    commission: 'Commission',
+    perSale: 'par vente',
+    secure: 'Paiement sécurisé par Stripe : Sougouba ne voit jamais votre carte.',
     unavailable: 'Le paiement en ligne de l’abonnement n’est pas encore activé. Vous serez prévenu dès qu’il le sera.',
     opening: 'Ouverture…',
     updateCard: 'Mettre à jour ma carte',
@@ -110,8 +159,14 @@ export const portalShop = {
   },
   /** `PayoutsCard`. */
   payouts: {
-    title: 'Versements',
     intro: 'Chaque vendredi, pour les commandes livrées : vos produits et leurs taxes, moins la commission et vos codes promo.',
+    nextTitle: 'Prochain versement',
+    nextOn: '{date}',
+    nextOnWithOrders: { one: '{date} · {count} commande livrée', other: '{date} · {count} commandes livrées' },
+    summaryFailed: 'Le montant à verser n’a pas pu être lu. Rechargez la page.',
+    none: 'Aucun versement pour l’instant. Le premier part le vendredi qui suit votre première commande livrée.',
+    onItsWay: 'En cours',
+    orders: { one: '{count} commande', other: '{count} commandes' },
     state: {
       active: {
         label: 'Versements actifs',
@@ -130,11 +185,6 @@ export const portalShop = {
         body: 'Impossible de joindre le service de paiement pour le moment. Vos ventes sont bien enregistrées.',
       },
     },
-    next: 'prochain versement, le {date}',
-    nextWithOrders: {
-      one: 'prochain versement, le {date} · {count} commande',
-      other: 'prochain versement, le {date} · {count} commandes',
-    },
     negative: 'Des remboursements dépassent vos ventes livrées depuis le dernier versement. La différence sera retenue sur les prochains.',
     notOpen: 'Les versements automatiques ne sont pas encore ouverts par Sougouba. Vos ventes sont enregistrées et figurent sur vos relevés.',
     opening: 'Ouverture…',
@@ -142,8 +192,6 @@ export const portalShop = {
     review: 'Revoir mes informations',
     stripeFailed: 'Ouverture de Stripe impossible. Veuillez réessayer.',
     recent: 'Derniers versements',
-    paidRow: { one: '{date} · {count} commande', other: '{date} · {count} commandes' },
-    pendingRow: { one: 'En cours · {count} commande', other: 'En cours · {count} commandes' },
   },
   /** `fields.tsx` — the form controls shared by the shop page and the product form. */
   fields: {

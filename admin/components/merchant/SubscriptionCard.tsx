@@ -1,20 +1,21 @@
 'use client';
 import { useEffect, useState } from 'react';
-import { Card } from '@/components/ui/Card';
+import { CalendarClock, CreditCard, Lock, Percent, type LucideIcon } from 'lucide-react';
 import { Text } from '@/components/ui/Text';
 import { Button } from '@/components/ui/Button';
 import { Badge, type Tone } from '@/components/ui/Badge';
 import { Skeleton } from '@/components/data/Skeleton';
 import { useToast } from '@/components/Toast';
-import { getMySubscription, openSubscriptionPortal, startSubscriptionCheckout, type Subscription } from '@/lib/api/merchantBilling';
+import { Callout, PortalSection } from './PortalUi';
+import { getMyPlan, getMySubscription, openSubscriptionPortal, startSubscriptionCheckout, type Subscription } from '@/lib/api/merchantBilling';
 import { failureMessage } from '@/lib/merchantForm';
-import { formatCad, formatDate, lastFreeDay } from '@/lib/format';
+import { formatCad, formatDate, formatPercent, lastFreeDay } from '@/lib/format';
 import { t, lazy, useLocale } from '@/lib/i18n';
 
 /**
- * The shop's monthly subscription: where it stands, and the way to Stripe to
- * start it, change the card or cancel. The card is entered on Stripe's own
- * page — this portal never sees it.
+ * The shop's monthly subscription: what it costs beside the commission, where
+ * it stands, and the way to Stripe to start it, change the card or cancel. The
+ * card is entered on Stripe's own page — this portal never sees it.
  *
  * `reloadKey` changes when the merchant comes back from Stripe, so the status
  * is read again rather than assumed from the address they came back to.
@@ -35,6 +36,7 @@ export function SubscriptionCard({ reloadKey, onLoaded }: { reloadKey: number; o
   useLocale();
   const toast = useToast();
   const [subscription, setSubscription] = useState<Subscription | null>(null);
+  const [plan, setPlan] = useState<{ commissionRate: number; monthlySubscriptionCad: number } | null>(null);
   const [failed, setFailed] = useState(false);
   const [leaving, setLeaving] = useState(false);
 
@@ -49,6 +51,11 @@ export function SubscriptionCard({ reloadKey, onLoaded }: { reloadKey: number; o
     // `onLoaded` is the page's to keep stable or not; a new one is no reason to ask Stripe again.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [reloadKey]);
+
+  // The commission beside the fee: what the shop pays Sougouba, in one place. Without it, the fee alone.
+  useEffect(() => {
+    getMyPlan().then(setPlan).catch(() => undefined);
+  }, []);
 
   /** Off to Stripe, in this tab: it sends the merchant back here when they are done. */
   async function go(link: () => Promise<string>) {
@@ -84,65 +91,95 @@ export function SubscriptionCard({ reloadKey, onLoaded }: { reloadKey: number; o
   const alarming = Boolean(subscription?.offline || (subscription?.offlineAt && !subscription.freeUntil));
 
   return (
-    <Card as="section" className="flex flex-col gap-4 p-5 sm:p-6">
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <Text variant="subtitle">{t('portalShop.subscription.title')}</Text>
-          <Text variant="body" tone="muted" className="mt-0.5 max-w-xl">
-            {t('portalShop.subscription.intro')}
-          </Text>
-        </div>
-        {subscription && <Badge tone={STATUS[subscription.status].tone}>{STATUS[subscription.status].label}</Badge>}
-      </div>
-
+    <PortalSection
+      icon={CreditCard}
+      title={t('portalShop.subscription.title')}
+      subtitle={t('portalShop.subscription.intro')}
+      aside={subscription && <Badge tone={STATUS[subscription.status].tone}>{STATUS[subscription.status].label}</Badge>}
+    >
       {failed ? (
         <Text variant="body" tone="destructive">
           {t('portalShop.subscription.loadFailed')}
         </Text>
       ) : !subscription ? (
-        <Skeleton className="h-16 rounded-lg" />
+        <Skeleton className="h-40 rounded-xl" />
       ) : (
-        <>
-          <div className="flex items-baseline gap-2">
-            <span className="font-display text-[1.75rem] font-bold tabular text-foreground">{formatCad(subscription.priceCad)}</span>
-            <span className="font-sans text-[0.875rem] text-muted-foreground">{t('portalShop.subscription.perMonth')}</span>
+        <div className="flex flex-col gap-5">
+          <div className="grid gap-3 sm:grid-cols-2">
+            <PlanFigure icon={CalendarClock} label={t('portalShop.subscription.monthly')} value={formatCad(subscription.priceCad)} unit={t('portalShop.subscription.perMonth')} />
+            {plan && (
+              <PlanFigure
+                icon={Percent}
+                label={t('portalShop.subscription.commission')}
+                value={formatPercent(plan.commissionRate)}
+                unit={t('portalShop.subscription.perSale')}
+              />
+            )}
           </div>
 
-          <Text variant="body" tone="muted">
-            {describe(subscription)}
-          </Text>
-          {notice && (
-            <Text variant="body" tone={alarming ? 'destructive' : 'default'} className="font-medium">
-              {notice}
-            </Text>
-          )}
+          {notice && <Callout tone={alarming ? 'danger' : 'info'}>{notice}</Callout>}
+
+          <div className="flex flex-col gap-3 rounded-xl bg-muted/50 p-4 sm:flex-row sm:items-center sm:justify-between">
+            <Text variant="body">{describe(subscription)}</Text>
+            {subscription.available && (
+              <div className="shrink-0">
+                {subscribed ? (
+                  <Button variant="outline" onClick={() => go(openSubscriptionPortal)} disabled={leaving}>
+                    {leaving
+                      ? t('portalShop.subscription.opening')
+                      : subscription.status === 'past_due'
+                        ? t('portalShop.subscription.updateCard')
+                        : t('portalShop.subscription.manage')}
+                  </Button>
+                ) : (
+                  <Button onClick={() => go(startSubscriptionCheckout)} disabled={leaving}>
+                    {leaving ? t('portalShop.subscription.opening') : t('portalShop.subscription.subscribe')}
+                  </Button>
+                )}
+              </div>
+            )}
+          </div>
 
           {!subscription.available ? (
-            <Text variant="body" tone="muted">
+            <Text variant="caption" tone="muted">
               {t('portalShop.subscription.unavailable')}
             </Text>
           ) : (
-            <div>
-              {subscribed ? (
-                <Button variant="outline" onClick={() => go(openSubscriptionPortal)} disabled={leaving}>
-                  {leaving ? t('portalShop.subscription.opening') : subscription.status === 'past_due' ? t('portalShop.subscription.updateCard') : t('portalShop.subscription.manage')}
-                </Button>
-              ) : (
-                <Button onClick={() => go(startSubscriptionCheckout)} disabled={leaving}>
-                  {leaving ? t('portalShop.subscription.opening') : t('portalShop.subscription.subscribe')}
-                </Button>
-              )}
+            <div className="flex flex-col gap-1">
               {/* Subscribing during the free period costs none of it: the card is charged when it ends. */}
               {!subscribed && subscription.firstChargeAt && (
-                <Text variant="caption" tone="muted" className="mt-2">
+                <Text variant="caption" tone="muted">
                   {t('portalShop.subscription.firstCharge', { date: formatDate(subscription.firstChargeAt) })}
                 </Text>
               )}
+              <Text variant="caption" tone="muted" className="flex items-center gap-1.5">
+                <Lock size={12} /> {t('portalShop.subscription.secure')}
+              </Text>
             </div>
           )}
-        </>
+        </div>
       )}
-    </Card>
+    </PortalSection>
+  );
+}
+
+function PlanFigure({ icon: Icon, label, value, unit }: { icon: LucideIcon; label: string; value: string; unit: string }) {
+  useLocale();
+  return (
+    <div className="flex items-center gap-3.5 rounded-xl border border-border p-4">
+      <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-terracotta-50 text-terracotta-700 dark:bg-terracotta-950 dark:text-terracotta-200">
+        <Icon size={18} />
+      </div>
+      <div className="min-w-0">
+        <Text variant="caption" tone="muted">
+          {label}
+        </Text>
+        <p className="font-sans text-[0.875rem] text-muted-foreground">
+          <span className="mr-1 font-display text-[1.5rem] font-bold tabular text-foreground">{value}</span>
+          {unit}
+        </p>
+      </div>
+    </div>
   );
 }
 

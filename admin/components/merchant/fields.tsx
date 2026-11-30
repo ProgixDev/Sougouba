@@ -206,6 +206,8 @@ export function ImageField({
   upload,
   helper,
   aspect = 'aspect-square',
+  hideLabel,
+  previewClassName = 'w-36',
 }: {
   label: string;
   value: string;
@@ -213,6 +215,9 @@ export function ImageField({
   upload: (file: File) => Promise<string>;
   helper?: ReactNode;
   aspect?: string;
+  /** The row it sits in already names it. */
+  hideLabel?: boolean;
+  previewClassName?: string;
 }) {
   useLocale();
   const input = useRef<HTMLInputElement>(null);
@@ -237,9 +242,9 @@ export function ImageField({
 
   return (
     <div>
-      <span className={labelClass}>{label}</span>
+      {!hideLabel && <span className={labelClass}>{label}</span>}
       <div className="flex flex-wrap items-start gap-4">
-        <div className={cn('relative w-36 shrink-0 overflow-hidden rounded-lg border border-border bg-muted', aspect)}>
+        <div className={cn('relative shrink-0 overflow-hidden rounded-lg border border-border bg-muted', previewClassName, aspect)}>
           {src ? (
             <img src={src} alt="" className="h-full w-full object-cover" />
           ) : (
@@ -279,7 +284,7 @@ export function ImageField({
               {t('portalShop.fields.image.remove')}
             </button>
           )}
-          <p className="max-w-xs font-sans text-[0.75rem] text-muted-foreground">{helper ?? t('portalShop.fields.image.formats')}</p>
+          {helper !== '' && <p className="max-w-xs font-sans text-[0.75rem] text-muted-foreground">{helper ?? t('portalShop.fields.image.formats')}</p>}
           {error && (
             <p role="alert" className="font-sans text-[0.75rem] text-destructive">
               {error}
