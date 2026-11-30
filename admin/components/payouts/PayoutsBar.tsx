@@ -85,16 +85,9 @@ function BalanceBlock({ balance }: { balance: PayoutBalance }) {
         <span className="block font-sans text-[0.75rem] text-muted-foreground">{t('payouts.balance.title')}</span>
         <span className="block font-sans text-[1rem] font-bold tabular">{formatCad(balance.availableCad ?? 0)}</span>
       </div>
-      <div className="flex flex-col items-end gap-1">
-        <Badge tone={short ? 'destructive' : 'success'}>
-          {short ? t('payouts.balance.short', { amount: formatCad(balance.shortCad ?? 0) }) : t('payouts.balance.covers')}
-        </Badge>
-        {(balance.pendingCad ?? 0) > 0 && (
-          <span title={t('payouts.balance.pendingHint')} className="font-sans text-[0.6875rem] tabular text-muted-foreground">
-            {t('payouts.balance.pending', { amount: formatCad(balance.pendingCad ?? 0) })}
-          </span>
-        )}
-      </div>
+      <Badge tone={short ? 'destructive' : 'success'}>
+        {short ? t('payouts.balance.short', { amount: formatCad(balance.shortCad ?? 0) }) : t('payouts.balance.covers')}
+      </Badge>
     </div>
   );
 }

@@ -32,8 +32,6 @@ export const payouts = {
     title: 'Solde Stripe',
     covers: 'Couvre les virements',
     short: 'Manque {amount}',
-    pending: '+{amount} en route',
-    pendingHint: 'Paiements récents, disponibles dans les prochains jours',
     waiting: 'En attente du solde : {who} — nouvel essai automatique',
     waitingCouriers: { one: '{count} livreur', other: '{count} livreurs' },
   },

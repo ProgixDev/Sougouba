@@ -24,8 +24,6 @@ export const payouts: Shape<typeof fr> = {
     title: 'Stripe balance',
     covers: 'Covers the payouts',
     short: '{amount} short',
-    pending: '+{amount} on its way',
-    pendingHint: 'Recent payments, available over the next days',
     waiting: 'Waiting on the balance: {who} — retried automatically',
     waitingCouriers: { one: '{count} courier', other: '{count} couriers' },
   },
