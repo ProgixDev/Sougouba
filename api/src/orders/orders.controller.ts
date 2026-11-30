@@ -9,6 +9,7 @@ import { disputeUploadSchema, type DisputeUploadInput } from './dispute-thread.j
 import {
   cancelOrderSchema,
   cartSchema,
+  deliveryQuoteSchema,
   disputeMessageSchema,
   openDisputeSchema,
   orderQuerySchema,
@@ -16,6 +17,7 @@ import {
   submitReviewSchema,
   type CancelOrderInput,
   type CartInput,
+  type DeliveryQuoteInput,
   type DisputeMessageInput,
   type OpenDisputeInput,
   type OrderQuery,
@@ -51,6 +53,15 @@ export class OrdersController {
   @Post('quote')
   quote(@CurrentUser() userId: string, @Body(new ZodValidationPipe(cartSchema)) body: CartInput) {
     return this.orders.quoteFor(userId, body);
+  }
+
+  /**
+   * What the delivery costs, on the road route — for the cart and the checkout
+   * to show before anything is priced for real. Declared before `:id` too.
+   */
+  @Post('delivery-quote')
+  deliveryQuote(@CurrentUser() userId: string, @Body(new ZodValidationPipe(deliveryQuoteSchema)) body: DeliveryQuoteInput) {
+    return this.orders.deliveryQuoteFor(userId, body);
   }
 
   @Post('payment-intent')

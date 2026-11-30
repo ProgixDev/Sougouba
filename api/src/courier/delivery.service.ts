@@ -57,7 +57,7 @@ export class DeliveryService {
         .from('order_deliveries')
         .select(
           `orderId:order_id, courierId:courier_id, pickedUpAt:picked_up_at,
-           deliveredAt:delivered_at, distanceKm:distance_km, pin,
+           deliveredAt:delivered_at, distanceKm:distance_km, dropoffEtaMin:dropoff_eta_min, pin,
            orders!inner(status)`
         )
         .eq('order_id', orderId)
@@ -266,7 +266,7 @@ export class DeliveryService {
     // Frozen here, once, from the distance recorded at assignment and the tip
     // as it finally landed. Never re-derived afterwards: recomputing pay from
     // today's rates would rewrite a courier's history the day a rate changes.
-    const earningsCad = courierEarnings(Number(run.distanceKm), tipCad);
+    const earningsCad = courierEarnings(Number(run.distanceKm), tipCad, Number(run.dropoffEtaMin ?? 0));
 
     // Status, timestamps, frozen pay, the proof, the history row and the
     // courier's run counter — one transaction. Proof and status must not drift

@@ -59,7 +59,7 @@ function world(setup: { orders?: Record<string, string>; issues?: Record<string,
   };
   const db = { from } as unknown as Db;
   const unused = {} as never;
-  const service = new OrdersService(db, unused, unused, unused, unused, unused, unused, unused, unused);
+  const service = new OrdersService(db, unused, unused, unused, unused, unused, unused, unused, unused, unused);
   return { service, db, issues };
 }
 

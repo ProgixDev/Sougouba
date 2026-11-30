@@ -271,7 +271,7 @@ function world(setup: {
   const db = { from, rpc, storage: s.storage } as unknown as Db;
   const notify = { disputeOpened: vi.fn(async () => undefined), disputeMessage: vi.fn(async () => undefined) };
   const unused = {} as never;
-  const service = new OrdersService(db, unused, unused, unused, unused, notify as unknown as NotifyService, unused, unused, unused);
+  const service = new OrdersService(db, unused, unused, unused, unused, notify as unknown as NotifyService, unused, unused, unused, unused);
   // The read that follows a write is not what these tests are about.
   vi.spyOn(service, 'byId').mockResolvedValue({ id: ORDER } as never);
   return { service, rpc, notify, calls: s.calls };

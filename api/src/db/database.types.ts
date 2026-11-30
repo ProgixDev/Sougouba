@@ -1473,6 +1473,8 @@ export type Database = {
           delivery_door_code: string | null
           delivery_dropoff: string
           delivery_fee_cad: number
+          delivery_distance_km: number | null
+          delivery_duration_min: number | null
           delivery_notes: string | null
           delivery_unit: string | null
           gst_cad: number
@@ -1517,6 +1519,8 @@ export type Database = {
           delivery_door_code?: string | null
           delivery_dropoff?: string
           delivery_fee_cad: number
+          delivery_distance_km: number | null
+          delivery_duration_min: number | null
           delivery_notes?: string | null
           delivery_unit?: string | null
           gst_cad: number
@@ -1561,6 +1565,8 @@ export type Database = {
           delivery_door_code?: string | null
           delivery_dropoff?: string
           delivery_fee_cad?: number
+          delivery_distance_km?: number | null
+          delivery_duration_min?: number | null
           delivery_notes?: string | null
           delivery_unit?: string | null
           gst_cad?: number

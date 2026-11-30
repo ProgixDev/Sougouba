@@ -20,10 +20,19 @@ import { randomInt } from 'node:crypto';
  */
 export const BASE_FARE_CAD = 3.5;
 export const PER_KM_CAD = 0.9;
+/**
+ * Per minute of the shop-to-shopper leg — the industry's third term, for slow
+ * runs in traffic. 0 until the client sets a rate; the minutes are already
+ * handed in everywhere, so setting it is this one line.
+ */
+export const PER_MIN_CAD = 0;
 
-/** Shop-to-shopper distance only. The leg to the shop is the cost of doing business. */
-export function courierFare(distanceKm: number): number {
-  return round2(BASE_FARE_CAD + Math.max(0, distanceKm) * PER_KM_CAD);
+/**
+ * Shop-to-shopper only: its road kilometres (the order's route) and minutes.
+ * The leg to the shop is the cost of doing business.
+ */
+export function courierFare(distanceKm: number, minutes = 0): number {
+  return round2(BASE_FARE_CAD + Math.max(0, distanceKm) * PER_KM_CAD + Math.max(0, minutes) * PER_MIN_CAD);
 }
 
 /**
@@ -31,8 +40,8 @@ export function courierFare(distanceKm: number): number {
  * carries no commission, which is why it is added here rather than folded into
  * the fare.
  */
-export function courierEarnings(distanceKm: number, tipCad = 0): number {
-  return round2(courierFare(distanceKm) + Math.max(0, tipCad));
+export function courierEarnings(distanceKm: number, tipCad = 0, minutes = 0): number {
+  return round2(courierFare(distanceKm, minutes) + Math.max(0, tipCad));
 }
 
 function round2(value: number): number {
@@ -60,6 +69,16 @@ export const VEHICLE_SPEED_KMH: Record<VehicleType, number> = {
 export function legDurationMin(distanceKm: number, vehicle: VehicleType): number {
   const hours = Math.max(0, distanceKm) / VEHICLE_SPEED_KMH[vehicle];
   return Math.max(1, Math.round(hours * 60));
+}
+
+/**
+ * The shop-to-shopper leg in minutes for this courier: Mapbox's driving time
+ * with traffic (the order's route) for a car or a scooter, which ride the same
+ * roads; the vehicle's speed for a bike, which does not.
+ */
+export function dropoffMinutes(distanceKm: number, vehicle: VehicleType, drivingMin?: number | null): number {
+  if (vehicle !== 'bike' && drivingMin != null && drivingMin > 0) return drivingMin;
+  return legDurationMin(distanceKm, vehicle);
 }
 
 // ── the PIN ─────────────────────────────────────────────────────────────────

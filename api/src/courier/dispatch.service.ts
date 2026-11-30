@@ -13,7 +13,7 @@ import { camelize } from '../db/case.js';
 import { DB } from '../db/db.module.js';
 import { one } from '../db/embed.js';
 import { unwrap, unwrapRpc } from '../db/unwrap.js';
-import { courierEarnings, generateDeliveryPin, legDurationMin, type VehicleType } from './courier-pay.js';
+import { courierEarnings, generateDeliveryPin, legDurationMin, type VehicleType, dropoffMinutes } from './courier-pay.js';
 import { HEARTBEAT_TTL_MS, MAX_PICKUP_DISTANCE_KM, offerExpiryFrom } from './dispatch-rules.js';
 import { NotifyService } from '../notifications/notify.service.js';
 
@@ -140,7 +140,12 @@ export class DispatchService {
       return false;
     }
 
-    const toDropoff = haversine(order.pickupLat, order.pickupLng, order.dropoffLat, order.dropoffLng);
+    // The road route the order was priced on: the courier is offered — and so
+    // paid — on the kilometres the shopper paid for. The straight line only
+    // for an order placed before routes were recorded.
+    const route = await this.orderRoute(order.orderId);
+    const toDropoff = route.km ?? haversine(order.pickupLat, order.pickupLng, order.dropoffLat, order.dropoffLng);
+    const minutes = dropoffMinutes(toDropoff, candidate.vehicle as VehicleType, route.min);
 
     // The offer is made by the database, with the order's row locked: the list
     // this tick works from is a moment old, and an order cancelled in that
@@ -157,7 +162,7 @@ export class DispatchService {
         p_distance_to_dropoff_km: round2(toDropoff),
         // The tip is unknown at offer time and is not promised here. Quoting a
         // number that later shrinks is worse than quoting the floor.
-        p_estimated_earnings_cad: courierEarnings(toDropoff),
+        p_estimated_earnings_cad: courierEarnings(toDropoff, 0, minutes),
       })
     );
     if (!offerId) return false;
@@ -168,10 +173,28 @@ export class DispatchService {
       courierId: candidate.id,
       vendorId: order.vendorId,
       distanceToPickupKm: Number(candidate.distance_to_pickup_km),
-      earningsCad: courierEarnings(toDropoff),
+      earningsCad: courierEarnings(toDropoff, 0, minutes),
     });
 
     return true;
+  }
+
+  /**
+   * The road kilometres and driving minutes recorded on the order
+   * (`OrdersService.recordRoute`); nulls before that existed. Never throws: an
+   * order without its route — or a database without the columns yet, between
+   * a deploy and migration 0073 — is offered on the straight line rather than
+   * not offered at all.
+   */
+  private async orderRoute(orderId: string): Promise<{ km: number | null; min: number | null }> {
+    const { data, error } = await this.db
+      .from('orders')
+      .select('km:delivery_distance_km, min:delivery_duration_min')
+      .eq('id', orderId)
+      .maybeSingle();
+    if (error || !data) return { km: null, min: null };
+    const row = data as { km: number | string | null; min: number | null };
+    return { km: row.km == null ? null : Number(row.km), min: row.min ?? null };
   }
 
   /** A courier's own live offer, if they have one. */
@@ -257,7 +280,9 @@ export class DispatchService {
     );
 
     const toPickup = Number(offer.distanceToPickupKm);
+    // The offer's: the order's road kilometres since routes were recorded.
     const toDropoff = Number(offer.distanceToDropoffKm);
+    const minutes = dropoffMinutes(toDropoff, courier.vehicle as VehicleType, (await this.orderRoute(offer.orderId)).min);
 
     // The claim is the insert: `order_deliveries.order_id` is unique, so the
     // second courier to tap Accepter inserts nothing and is told, rather than
@@ -270,13 +295,13 @@ export class DispatchService {
         p_order_id: offer.orderId,
         p_courier_id: courierId,
         p_pickup_eta_min: legDurationMin(toPickup, courier.vehicle as VehicleType),
-        p_dropoff_eta_min: legDurationMin(toDropoff, courier.vehicle as VehicleType),
+        p_dropoff_eta_min: minutes,
         p_distance_km: round2(toDropoff),
         // A real secret, generated once and stored — never derived from the
         // order id, which travels in URLs and push payloads.
         p_pin: generateDeliveryPin(),
         // Provisional: frozen for real at completion, once the tip is known.
-        p_earnings_cad: courierEarnings(toDropoff),
+        p_earnings_cad: courierEarnings(toDropoff, 0, minutes),
       }),
       (error) => {
         if (error.code === ALREADY_TAKEN) throw new ConflictException(error.message);

@@ -1,7 +1,8 @@
-import { BadGatewayException, Injectable, ServiceUnavailableException } from '@nestjs/common';
+import { BadGatewayException, Injectable, Logger, ServiceUnavailableException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 
 import type { Env } from '../config/env.js';
+import { estimatedRoute, RouteCache, type DeliveryRoute } from './route.js';
 
 export interface LatLng {
   lat: number;
@@ -11,6 +12,14 @@ export interface LatLng {
 interface MapboxForwardResponse {
   features: { geometry: { coordinates: [number, number] } }[];
 }
+
+interface MapboxDirectionsResponse {
+  code: string;
+  routes?: { distance: number; duration: number }[];
+}
+
+/** Past this, the checkout is not kept waiting on Mapbox: the fallback answers. */
+const ROUTE_TIMEOUT_MS = 4000;
 
 /**
  * Real geocoding, replacing `lib/postalGeo.ts`'s offline FSA-centroid
@@ -22,7 +31,55 @@ interface MapboxForwardResponse {
  */
 @Injectable()
 export class GeoService {
+  private readonly logger = new Logger(GeoService.name);
+  private readonly routes = new RouteCache();
+
   constructor(private readonly config: ConfigService<Env, true>) {}
+
+  /**
+   * The road route from the shop to the shopper — kilometres and minutes —
+   * from Mapbox's driving directions, with traffic.
+   *
+   * It replaces the straight line the fee and the courier's pay were worked out
+   * on, which on the island of Montréal is a third shorter than the road and
+   * says nothing of the time. Never throws: without a token, or when Mapbox
+   * fails or is slow, the straight line lengthened to a typical road
+   * (`estimatedRoute`) answers instead, so an order is never refused for it.
+   */
+  async routeBetween(from: LatLng, to: LatLng): Promise<DeliveryRoute> {
+    const key = RouteCache.key(from, to);
+    const cached = this.routes.fresh(key);
+    if (cached) return cached;
+
+    const token = this.config.get('MAPBOX_SECRET_TOKEN', { infer: true });
+    if (!token) {
+      this.logger.warn('Delivery route estimated: MAPBOX_SECRET_TOKEN is unset.');
+      return estimatedRoute(from, to);
+    }
+
+    // `{lng},{lat};{lng},{lat}` — Mapbox's order, the opposite of ours.
+    const coordinates = `${from.lng},${from.lat};${to.lng},${to.lat}`;
+    const url = new URL(`https://api.mapbox.com/directions/v5/mapbox/driving-traffic/${coordinates}`);
+    url.searchParams.set('overview', 'false');
+    url.searchParams.set('alternatives', 'false');
+    url.searchParams.set('access_token', token);
+
+    try {
+      const response = await fetch(url, { signal: AbortSignal.timeout(ROUTE_TIMEOUT_MS) });
+      if (!response.ok) throw new Error(`HTTP ${response.status}`);
+      const data = (await response.json()) as MapboxDirectionsResponse;
+      const route = data.routes?.[0];
+      if (data.code !== 'Ok' || !route) throw new Error(`no route (${data.code})`);
+      return this.routes.store(key, {
+        distanceKm: Math.round(route.distance / 10) / 100,
+        durationMin: Math.max(1, Math.round(route.duration / 60)),
+      });
+    } catch (error) {
+      // Never the token: the URL carries it, so only the reason is logged.
+      this.logger.warn(`Delivery route estimated, Mapbox did not answer: ${error instanceof Error ? error.message : String(error)}`);
+      return estimatedRoute(from, to);
+    }
+  }
 
   async coordinatesFor(postalCode: string, city: string): Promise<LatLng> {
     const token = this.config.get('MAPBOX_SECRET_TOKEN', { infer: true });

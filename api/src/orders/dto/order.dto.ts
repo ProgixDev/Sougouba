@@ -46,6 +46,13 @@ export const cartSchema = z.object({
 
 export type CartInput = z.infer<typeof cartSchema>;
 
+/** The delivery alone: which shop, to which of the shopper's own addresses. */
+export const deliveryQuoteSchema = z.object({
+  vendorId: z.uuid(),
+  addressId: z.uuid(),
+});
+export type DeliveryQuoteInput = z.infer<typeof deliveryQuoteSchema>;
+
 /**
  * Placing the order. Same cart, plus the intent that paid for it — re-priced
  * from scratch and re-verified against Stripe before anything is written.

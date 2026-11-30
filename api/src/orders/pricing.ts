@@ -60,10 +60,9 @@ const EARTH_RADIUS_KM = 6371;
  * Great-circle distance in kilometres — as the crow flies, not as the courier
  * drives; on the island of Montréal the two differ by roughly a third.
  *
- * Still the crow's distance here, deliberately: it is what the *fee bands* were
- * drawn against, and swapping in a road distance would silently reprice every
- * delivery. Phase 5's Mapbox Directions call answers the different question of
- * how long the courier will actually take.
+ * No longer what a delivery is priced on: since 2026-11-30 the fee is drawn on
+ * the road route (`priceOrder`'s `deliveryRoute`, from `GeoService.routeBetween`).
+ * Kept for the tests, the seed, and as the fallback's base.
  */
 export function distanceKm(from: LatLng, to: LatLng): number {
   const dLat = toRadians(to.lat - from.lat);
@@ -175,7 +174,10 @@ export interface PricedOrder {
   gstCad: number;
   qstCad: number;
   deliveryFeeCad: number;
+  /** The delivery's road kilometres — the straight line only when no route was handed in. */
   distanceKm: number;
+  /** Minutes of driving with traffic, when the road route was asked for; null otherwise. */
+  durationMin: number | null;
   pointsRedeemed: number;
   pointsDiscountCad: number;
   /** Null when no coupon was applied. The code is echoed back so the receipt can name it. */
@@ -233,6 +235,12 @@ export function priceOrder(input: {
   items: PricedLine[];
   vendorLocation: LatLng;
   deliveryLocation: LatLng;
+  /**
+   * The road route from the shop to the shopper (`GeoService.routeBetween`):
+   * the fee is drawn on its kilometres. Without it the straight line is used —
+   * kept for the tests and the old seed, never what an order is priced on.
+   */
+  deliveryRoute?: { distanceKm: number; durationMin: number };
   requestedPoints: number;
   availablePoints: number;
   coupon?: ApplicableCoupon | null;
@@ -241,7 +249,7 @@ export function priceOrder(input: {
   const subtotalCad = roundCad(input.items.reduce((sum, item) => sum + item.unitPriceCad * item.qty, 0));
   const taxes = taxesOn(subtotalCad);
 
-  const km = distanceKm(input.vendorLocation, input.deliveryLocation);
+  const km = input.deliveryRoute?.distanceKm ?? distanceKm(input.vendorLocation, input.deliveryLocation);
   const deliveryFeeCad = deliveryFeeFor(km);
 
   const rates = input.rates ?? { pointsPerCadRedeemed: POINTS_PER_CAD_REDEEMED, maxRedemptionShare: MAX_REDEMPTION_SHARE };
@@ -278,6 +286,7 @@ export function priceOrder(input: {
     qstCad: taxes.qstCad,
     deliveryFeeCad,
     distanceKm: roundCad(km),
+    durationMin: input.deliveryRoute?.durationMin ?? null,
     pointsRedeemed,
     pointsDiscountCad,
     couponCode: coupon?.code ?? null,

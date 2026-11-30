@@ -13,6 +13,7 @@ import { ReceiptsService } from './receipts/receipts.service.js';
 import { SettlementsService } from './settlements.service.js';
 import { StalledOrdersScheduler, StalledOrdersService } from './stalled-orders.service.js';
 import { VendorOrdersController } from './vendor-orders.controller.js';
+import { GeoModule } from '../geo/geo.module.js';
 
 /**
  * Checkout, orders, order status and disputes.
@@ -31,7 +32,7 @@ import { VendorOrdersController } from './vendor-orders.controller.js';
   // Checkout needs all three of what `LoyaltyModule` exports: the balance to
   // clamp a redemption against, the debit to write once the order exists, and
   // the coupon to price and then mark used.
-  imports: [LoyaltyModule, CourierModule],
+  imports: [LoyaltyModule, CourierModule, GeoModule],
   controllers: [
     OrdersController,
     VendorOrdersController,

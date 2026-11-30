@@ -37,7 +37,7 @@ import {
 import { hydrateOrders } from './order-view.js';
 import { ordersPulse, type OrdersPulse, type PulseRow } from './orders-pulse.js';
 import { assertTransition, isActiveStatus, type OrderStatus, type StatusActor } from './order-status.js';
-import { priceOrder, roundCad, toStripeAmount, type PricedLine, type PricedOrder } from './pricing.js';
+import { deliveryFeeFor, priceOrder, roundCad, toStripeAmount, type PricedLine, type PricedOrder } from './pricing.js';
 import { PaymentsService } from './payments.service.js';
 import { ReceiptsService } from './receipts/receipts.service.js';
 import { SettlementsService } from './settlements.service.js';
@@ -49,6 +49,8 @@ import { NotifyService } from '../notifications/notify.service.js';
 import { isBanned } from '../auth/banned.js';
 import { containsPattern } from '../common/sql/like.js';
 import { orIlike } from '../common/sql/postgrest.js';
+import { GeoService } from '../geo/geo.service.js';
+import type { DeliveryRoute } from '../geo/route.js';
 
 /**
  * A cart line the shop cannot sell as asked — withdrawn (`available` 0), or
@@ -78,7 +80,8 @@ export class OrdersService {
     private readonly notify: NotifyService,
     private readonly receipts: ReceiptsService,
     private readonly cancellation: OrderCancellationService,
-    private readonly settlements: SettlementsService
+    private readonly settlements: SettlementsService,
+    private readonly geo: GeoService
   ) {}
 
   // ── pricing ───────────────────────────────────────────────────────────────
@@ -101,7 +104,7 @@ export class OrdersService {
    * shopper who paid at 20:59 for a shop closing at 21:00 gets their order
    * rather than a charge and a refund over a few seconds.
    */
-  private async quote(customerId: string, cart: CartInput, opts: { requireOpen: boolean }) {
+  private async quote(customerId: string, cart: CartInput, opts: { requireOpen: boolean; route?: DeliveryRoute }) {
     const vendor = await unwrap<VendorRow | null>(
       this.db
         .from('vendors')
@@ -205,17 +208,54 @@ export class OrdersService {
       this.coupons.tryResolve(cart.couponCode, { vendorId: cart.vendorId }),
     ]);
 
+    const vendorLocation = { lat: Number(vendor.lat), lng: Number(vendor.lng) };
+    const deliveryLocation = { lat: Number(address.lat), lng: Number(address.lng) };
+    // The road route, not the straight line: the fee is drawn on real
+    // kilometres. Handed in when the order is written — the route its payment
+    // was priced on (`write`).
+    const route = opts.route ?? (await this.geo.routeBetween(vendorLocation, deliveryLocation));
     const priced = priceOrder({
       items: lines,
-      vendorLocation: { lat: vendor.lat, lng: vendor.lng },
-      deliveryLocation: { lat: address.lat, lng: address.lng },
+      vendorLocation,
+      deliveryLocation,
+      deliveryRoute: route,
       requestedPoints: cart.redeemPoints,
       availablePoints,
       coupon,
       rates,
     });
 
-    return { priced, vendor, address };
+    return { priced, vendor, address, route };
+  }
+
+  /**
+   * The delivery alone, as `quote` prices it: the road route from the shop to
+   * one of the shopper's own addresses, and its fee. No items and no opening
+   * hours — the cart shows the fee before anything is checked, and an item
+   * gone from the shelf must not hide what delivery costs.
+   */
+  async deliveryQuoteFor(customerId: string, input: { vendorId: string; addressId: string }) {
+    const [vendor, address] = await Promise.all([
+      unwrap<{ lat: number | string; lng: number | string } | null>(
+        this.db.from('vendors').select('lat:address_lat, lng:address_lng').eq('id', input.vendorId).maybeSingle()
+      ),
+      unwrap<{ lat: number | string; lng: number | string } | null>(
+        this.db.from('addresses').select('lat, lng').eq('id', input.addressId).eq('profile_id', customerId).maybeSingle()
+      ),
+    ]);
+    if (!vendor) throw new NotFoundException('Vendor not found');
+    // As in `quote`: an address that is not yours is not confirmed to exist.
+    if (!address) throw new NotFoundException('Address not found');
+    const route = await this.geo.routeBetween(
+      { lat: Number(vendor.lat), lng: Number(vendor.lng) },
+      { lat: Number(address.lat), lng: Number(address.lng) }
+    );
+    return {
+      deliveryFeeCad: deliveryFeeFor(route.distanceKm),
+      distanceKm: route.distanceKm,
+      durationMin: route.durationMin,
+      estimated: route.source === 'estimate',
+    };
   }
 
   /** What the checkout screen shows before the payment sheet opens. */
@@ -240,7 +280,7 @@ export class OrdersService {
     }
 
     // The last check before money moves: a closed shop is refused here.
-    const { priced } = await this.quote(customerId, cart, { requireOpen: true });
+    const { priced, route } = await this.quote(customerId, cart, { requireOpen: true });
 
     // The whole payment comes to Sougouba. It used to be split with the shop
     // here, at the moment of payment, whenever the shop had a Stripe account —
@@ -254,6 +294,7 @@ export class OrdersService {
       amountCents: toStripeAmount(priced.totalCad),
       customerId,
       vendorId: cart.vendorId,
+      route,
     });
 
     return { ...intent, quote: priced };
@@ -295,8 +336,10 @@ export class OrdersService {
   }
 
   private async write(customerId: string, input: PlaceOrderInput) {
-    // Already paid: opening hours are not re-checked — see `quote`.
-    const { priced, address } = await this.quote(customerId, input, { requireOpen: false });
+    // Already paid: opening hours are not re-checked — see `quote`. Priced on
+    // the route the payment was priced on, so the two cannot differ.
+    const paidRoute = await this.payments.deliveryRouteOf(input.paymentIntentId);
+    const { priced, address } = await this.quote(customerId, input, { requireOpen: false, route: paidRoute ?? undefined });
 
     const payment = await this.payments.assertPaidBy(input.paymentIntentId, {
       amountCents: toStripeAmount(priced.totalCad),
@@ -393,8 +436,24 @@ export class OrdersService {
       this.rememberDelivery(customerId, input),
       this.receipts.orderPlaced(orderId),
       this.recordCommission(orderId, input.vendorId, priced, payment),
+      this.recordRoute(orderId, priced),
     ]);
     return order;
+  }
+
+  /**
+   * The road kilometres and minutes the order was priced on, kept on it: the
+   * courier is offered and paid on them (`DispatchService`), and the receipt
+   * and the back office can say how far it went. A failure is logged, not
+   * thrown — the order is placed and paid; dispatch then falls back to the
+   * straight line.
+   */
+  private async recordRoute(orderId: string, priced: PricedOrder): Promise<void> {
+    const { error } = await this.db
+      .from('orders')
+      .update({ delivery_distance_km: priced.distanceKm, delivery_duration_min: priced.durationMin })
+      .eq('id', orderId);
+    if (error) this.logger.warn(`Route of order ${orderId} not recorded: ${error.message}`);
   }
 
   /**

@@ -3,6 +3,7 @@ import { ConfigService } from '@nestjs/config';
 import Stripe from 'stripe';
 
 import type { Env } from '../config/env.js';
+import type { DeliveryRoute } from '../geo/route.js';
 
 /**
  * Stripe, and the one rule that matters: **the client never tells this API that
@@ -72,6 +73,12 @@ export class PaymentsService {
      * mean an approved shop could not sell until its banking was finished.
      */
     split?: { connectAccountId: string; applicationFeeCents: number };
+    /**
+     * The road route the order was priced on. Carried by the intent so the
+     * order is written against the same kilometres it was paid for — see
+     * `deliveryRouteOf`.
+     */
+    route?: DeliveryRoute;
   }): Promise<{ paymentIntentId: string; clientSecret: string; amountCents: number }> {
     const intent = await this.client().paymentIntents.create({
       amount: input.amountCents,
@@ -79,7 +86,17 @@ export class PaymentsService {
       // Apple Pay and Google Pay ride on the card rail and need no separate
       // method here — the devis lists all three, and this covers all three.
       automatic_payment_methods: { enabled: true },
-      metadata: { customerId: input.customerId, vendorId: input.vendorId },
+      metadata: {
+        customerId: input.customerId,
+        vendorId: input.vendorId,
+        ...(input.route
+          ? {
+              deliveryKm: String(input.route.distanceKm),
+              deliveryMin: String(input.route.durationMin),
+              deliveryRouteSource: input.route.source,
+            }
+          : {}),
+      },
       ...(input.split
         ? {
             application_fee_amount: input.split.applicationFeeCents,
@@ -114,6 +131,30 @@ export class PaymentsService {
    * - **owner** — an intent id is not a secret between users; without this,
    *   one shopper's paid intent could be replayed by another.
    */
+  /**
+   * The road route a PaymentIntent was priced on, from its metadata — null on
+   * an intent created before routes were recorded.
+   *
+   * The order is re-priced when it is written, and a route asked for again
+   * could come back a few hundred metres different (another street, a restart
+   * that emptied the cache) and cross a fee band: the payment would then not
+   * match, and the order would be refused and refunded. Re-pricing on the route
+   * that was paid for cannot drift. It is the server's own record, written when
+   * the server created the intent — nothing the client sent.
+   */
+  async deliveryRouteOf(paymentIntentId: string): Promise<DeliveryRoute | null> {
+    try {
+      const intent = await this.client().paymentIntents.retrieve(paymentIntentId);
+      const km = Number(intent.metadata?.deliveryKm);
+      const min = Number(intent.metadata?.deliveryMin);
+      if (!Number.isFinite(km) || km < 0 || !Number.isFinite(min)) return null;
+      return { distanceKm: km, durationMin: min, source: intent.metadata?.deliveryRouteSource === 'estimate' ? 'estimate' : 'mapbox' };
+    } catch {
+      // `assertPaidBy` asks again right after and reports the failure properly.
+      return null;
+    }
+  }
+
   async assertPaidBy(
     paymentIntentId: string,
     expected: { amountCents: number; customerId: string }

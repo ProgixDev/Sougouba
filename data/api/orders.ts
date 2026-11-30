@@ -169,9 +169,27 @@ export async function quoteCart(cart: Cart): Promise<{
   couponCode: string | null;
   couponDiscountCad: number;
   totalCad: number;
+  /** The road kilometres the delivery is priced on (Mapbox), and the minutes of driving. */
+  distanceKm: number;
+  durationMin: number | null;
   items: { productId: ID; name: string; qty: number; unitPriceCad: number }[];
 }> {
   return api('/orders/quote', { method: 'POST', body: cart });
+}
+
+/**
+ * What the delivery costs from a shop to one of the shopper's addresses, on the
+ * road route the server prices it on — the cart and the checkout show it. Asks
+ * nothing of the items, so an item gone from the shelf does not hide the fee.
+ */
+export async function deliveryQuote(vendorId: ID, addressId: ID): Promise<{
+  deliveryFeeCad: number;
+  distanceKm: number;
+  durationMin: number;
+  /** True when Mapbox did not answer and the server estimated the road. */
+  estimated: boolean;
+}> {
+  return api('/orders/delivery-quote', { method: 'POST', body: { vendorId, addressId } });
 }
 
 /** Step 2: a PaymentIntent for the same cart, priced again server-side. No order row is written yet. */

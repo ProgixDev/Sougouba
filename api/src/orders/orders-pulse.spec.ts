@@ -73,7 +73,7 @@ describe('the pulse, read for a merchant', () => {
     const from = vi.fn((_table: string) => q);
     // Only the database is touched: the eight other collaborators are never reached.
     const unused = {} as never;
-    const orders = new OrdersService({ from } as unknown as Db, unused, unused, unused, unused, unused, unused, unused, unused);
+    const orders = new OrdersService({ from } as unknown as Db, unused, unused, unused, unused, unused, unused, unused, unused, unused);
     return { orders, from, asked };
   }
 

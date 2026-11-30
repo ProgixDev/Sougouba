@@ -1,10 +1,9 @@
 import { useEffect, useMemo, useState } from 'react';
 
-import { productsApi, vendorsApi } from '@/data/api';
-import { deliveryFeeBetween } from '@/data/deliveryPricing';
+import { ordersApi, productsApi, vendorsApi } from '@/data/api';
+import { deliveryFeeFor, estimatedRoadKm } from '@/data/deliveryPricing';
 import { orderTotal, roundCad, taxesOn } from '@/data/taxes';
 import type { CartItem, Product, Vendor } from '@/data/types';
-import { distanceKm } from '@/data/utils/geo';
 import { deliveryAddressFor } from '@/lib/deliveryAddress';
 import { useCartStore } from '@/store/useCartStore';
 import { useSessionStore } from '@/store/useSessionStore';
@@ -21,7 +20,11 @@ export interface CartDetails {
   gstCad: number;
   qstCad: number;
   deliveryFeeCad: number;
-  /** Shop to shopper, straight-line. `undefined` while the vendor is loading. */
+  /**
+   * Shop to shopper by road — the server's route (Mapbox) once it has answered,
+   * the straight line lengthened to a typical road until then. `undefined`
+   * while the vendor is loading.
+   */
   deliveryDistanceKm?: number;
   totalCad: number;
   loading: boolean;
@@ -123,9 +126,33 @@ export function useCartDetails(): CartDetails {
   // Measured against the same address `checkout` will write onto the order, so
   // the figure quoted in the cart is the figure charged.
   const destination = useMemo(() => deliveryAddressFor(user), [user]);
-  const deliveryDistanceKm = vendor ? distanceKm(vendor.address, destination) : undefined;
+
+  // The delivery as the server prices it: on the road route, which the app
+  // cannot work out itself. Asked when the shop or the address changes, never
+  // the items — the fee does not depend on them. Until it answers, or if it
+  // cannot, the straight line lengthened to a typical road stands in.
+  const routeKey = vendorId && destination.id !== 'unset' ? `${vendorId}>${destination.id}` : '';
+  const [route, setRoute] = useState<{ key: string; feeCad: number; distanceKm: number } | null>(null);
+  useEffect(() => {
+    if (!routeKey || !vendorId) return;
+    let active = true;
+    ordersApi
+      .deliveryQuote(vendorId, destination.id)
+      .then((q) => {
+        if (active) setRoute({ key: routeKey, feeCad: q.deliveryFeeCad, distanceKm: q.distanceKm });
+      })
+      .catch(() => undefined);
+    return () => {
+      active = false;
+    };
+    // Keyed on the shop and the address alone.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [routeKey]);
+  const serverRoute = route && route.key === routeKey ? route : null;
+
+  const deliveryDistanceKm = vendor ? (serverRoute?.distanceKm ?? estimatedRoadKm(vendor.address, destination)) : undefined;
   const deliveryFeeCad =
-    items.length > 0 && vendor ? deliveryFeeBetween(vendor.address, destination) : 0;
+    items.length > 0 && vendor ? (serverRoute?.feeCad ?? deliveryFeeFor(estimatedRoadKm(vendor.address, destination))) : 0;
 
   return {
     lines,

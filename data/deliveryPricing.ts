@@ -54,3 +54,15 @@ export function deliveryFeeFor(km: number): number {
 export function deliveryFeeBetween(from: LatLng, to: LatLng): number {
   return deliveryFeeFor(distanceKm(from, to));
 }
+
+/**
+ * How much longer the road is than the straight line on the island of
+ * Montréal, roughly — the server's own fallback (`api/src/geo/route.ts`).
+ * The app only uses it for the moment before the server's road route answers.
+ */
+export const ROAD_FACTOR = 1.35;
+
+/** The road distance guessed from the straight line, while the server's route is on its way. */
+export function estimatedRoadKm(from: LatLng, to: LatLng): number {
+  return distanceKm(from, to) * ROAD_FACTOR;
+}
