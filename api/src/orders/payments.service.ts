@@ -370,6 +370,18 @@ export class PaymentsService {
    * without one pays twice, and this is the one call in the codebase where that
    * is real money leaving.
    */
+  /**
+   * The platform's Stripe balance in dollars: what can be transferred right
+   * now (`available`) and what is still on its way from card payments
+   * (`pending`). Transfers to couriers and shops draw on `available` alone.
+   */
+  async balanceCad(): Promise<{ availableCad: number; pendingCad: number }> {
+    const balance = await this.client().balance.retrieve();
+    const cad = (entries: { amount: number; currency: string }[]) =>
+      entries.filter((e) => e.currency === 'cad').reduce((sum, e) => sum + e.amount, 0) / 100;
+    return { availableCad: cad(balance.available), pendingCad: cad(balance.pending) };
+  }
+
   async transfer(input: {
     accountId: string;
     amountCents: number;
@@ -691,4 +703,16 @@ export function toBillingSubscription(subscription: Stripe.Subscription): Billin
     cancelAt: iso(subscription.cancel_at ?? (subscription.cancel_at_period_end ? periodEnd : null)),
     priceCad: item?.price?.unit_amount === null || item?.price?.unit_amount === undefined ? null : item.price.unit_amount / 100,
   };
+}
+
+/**
+ * A transfer refused because the platform's available balance is too low —
+ * the one refusal that fixes itself as soon as money arrives, so it is retried
+ * rather than left for the next weekly run (`PayoutRetryService`).
+ */
+export function isInsufficientFunds(error: unknown): boolean {
+  const code = (error as { code?: unknown; raw?: { code?: unknown } } | null)?.code ?? (error as { raw?: { code?: unknown } } | null)?.raw?.code;
+  if (code === 'balance_insufficient') return true;
+  // Stripe's own sentence, for an error that reached here without its code.
+  return error instanceof Error && /insufficient available funds/i.test(error.message);
 }

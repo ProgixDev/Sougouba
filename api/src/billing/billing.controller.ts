@@ -14,6 +14,7 @@ import { AnalyticsService } from './analytics.service.js';
 import { ConnectService } from './connect.service.js';
 import { MerchantPayoutsService } from './merchant-payouts.service.js';
 import { SubscriptionsService } from './subscriptions.service.js';
+import { PayoutRetryService } from './payout-retry.service.js';
 import {
   payoutAttemptQuerySchema,
   payoutOwedQuerySchema,
@@ -165,8 +166,19 @@ export class AdminPayoutsController {
     private readonly payouts: PayoutsService,
     private readonly merchantPayouts: MerchantPayoutsService,
     private readonly payments: PaymentsService,
-    private readonly connect: ConnectService
+    private readonly connect: ConnectService,
+    private readonly retry: PayoutRetryService
   ) {}
+
+  /**
+   * The Stripe balance beside what the next runs will draw on it, and the
+   * payouts already refused for want of it — they go again on their own.
+   */
+  @RequirePermission('payouts.view')
+  @Get('balance')
+  balance() {
+    return this.retry.balanceReport();
+  }
 
   /** Owed, paid over 30 days, failures, the last run. */
   @RequirePermission('payouts.view')

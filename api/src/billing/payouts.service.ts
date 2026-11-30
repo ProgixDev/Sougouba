@@ -6,7 +6,7 @@ import { containsPattern } from '../common/sql/like.js';
 import type { Db } from '../db/client.js';
 import { DB } from '../db/db.module.js';
 import { unwrap, unwrapRpc } from '../db/unwrap.js';
-import { PaymentsService } from '../orders/payments.service.js';
+import { isInsufficientFunds, PaymentsService } from '../orders/payments.service.js';
 import { roundCad, toStripeAmount } from '../orders/pricing.js';
 
 /** Friday, matching `PAYOUT_WEEKDAY` in the mobile app's `lib/courierAnalytics.ts`. */
@@ -80,7 +80,12 @@ export class PayoutsService {
    * settled has no way to notice.
    */
   async runBatch(
-    opts: { trigger: 'schedule' | 'admin'; actorId?: string },
+    opts: {
+      trigger: 'schedule' | 'admin';
+      actorId?: string;
+      /** These couriers alone — a retry of transfers refused for want of balance (`PayoutRetryService`). */
+      onlyCourierIds?: string[];
+    },
     now: Date = new Date()
   ): Promise<PayoutRunResult> {
     const batchKey = now.toISOString().slice(0, 10);
@@ -97,11 +102,16 @@ export class PayoutsService {
     let skipped = 0;
     let failed = 0;
     let totalCad = 0;
+    // Refused because the balance was short: retried as soon as it is not.
+    let refusedForFunds = 0;
+    let refusedCad = 0;
 
     try {
-      const rows = await unwrap<{ courier_id: string; pending_cad: string; run_count: number; account_id: string | null }[]>(
+      const owedRows = await unwrap<{ courier_id: string; pending_cad: string; run_count: number; account_id: string | null }[]>(
         this.db.rpc('payouts_owed')
       );
+      const only = opts.onlyCourierIds ? new Set(opts.onlyCourierIds) : null;
+      const rows = only ? owedRows.filter((r) => only.has(r.courier_id)) : owedRows;
       const blocked = await this.unsettledTransfers(rows.map((r) => r.courier_id));
 
       for (const row of rows) {
@@ -133,16 +143,33 @@ export class PayoutsService {
 
         let transferId: string;
         try {
+          const key = `payout:${row.courier_id}:${batchKey}:${toStripeAmount(amountCad)}`;
+          // Stripe keeps an idempotency key's first answer — a refusal too. A
+          // transfer refused today for want of balance would be refused again
+          // under the same key, money or not; each such refusal moves the key
+          // on. A transfer that went through but was not recorded keeps its key,
+          // so asking again returns it rather than paying twice.
+          const refusals = await this.refusalsForFunds(row.courier_id, batchKey, amountCad);
           transferId = await this.payments.transfer({
             accountId: row.account_id,
             amountCents: toStripeAmount(amountCad),
-            idempotencyKey: `payout:${row.courier_id}:${batchKey}:${toStripeAmount(amountCad)}`,
+            idempotencyKey: refusals > 0 ? `${key}:r${refusals}` : key,
             description: `Sougouba — courses jusqu'au ${batchKey}`,
           });
         } catch (error) {
-          this.logger.error(`Payout to courier ${row.courier_id} failed: ${String(error)}`);
-          await this.record({ ...attempt, status: 'failed', reason: 'stripe_error', error: errorMessage(error) });
+          const forFunds = isInsufficientFunds(error);
+          this.logger.error(`Payout to courier ${row.courier_id} failed${forFunds ? ' (balance too low)' : ''}: ${String(error)}`);
+          await this.record({
+            ...attempt,
+            status: 'failed',
+            reason: forFunds ? 'insufficient_funds' : 'stripe_error',
+            error: errorMessage(error),
+          });
           failed++;
+          if (forFunds) {
+            refusedForFunds++;
+            refusedCad += amountCad;
+          }
           continue;
         }
 
@@ -181,7 +208,47 @@ export class PayoutsService {
 
     await this.finish(runId, { paid, skipped, failed, totalCad }, now);
     this.logger.log(`Payout batch ${batchKey}: ${paid} paid (${totalCad} CAD), ${skipped} skipped, ${failed} failed`);
-    return { runId, paid, skipped, failed, totalCad: roundCad(totalCad) };
+    return { runId, paid, skipped, failed, totalCad: roundCad(totalCad), refusedForFunds, refusedCad: roundCad(refusedCad) };
+  }
+
+  /** What the couriers who can be paid are owed right now — what the next run draws on the balance. */
+  async payableCad(): Promise<number> {
+    const rows = await unwrap<{ pending_cad: string; account_id: string | null }[]>(this.db.rpc('payouts_owed'));
+    return roundCad(rows.filter((r) => r.account_id && Number(r.pending_cad) > 0).reduce((sum, r) => sum + Number(r.pending_cad), 0));
+  }
+
+  /** Today's transfers to this courier, for this amount, refused for want of balance. */
+  private async refusalsForFunds(courierId: string, batchKey: string, amountCad: number): Promise<number> {
+    const { count } = await this.db
+      .from('payout_attempts')
+      .select('id', { count: 'exact', head: true })
+      .eq('courier_id', courierId)
+      .eq('reason', 'insufficient_funds')
+      .eq('amount_cad', amountCad)
+      .gte('created_at', `${batchKey}T00:00:00Z`);
+    return count ?? 0;
+  }
+
+  /**
+   * Couriers whose latest attempt was refused for want of balance and who are
+   * still owed — what `PayoutRetryService` retries, and the back office counts.
+   */
+  async refusedForFunds(): Promise<{ courierId: string; amountCad: number }[]> {
+    const owed = await unwrap<{ courier_id: string; pending_cad: string }[]>(this.db.rpc('payouts_owed'));
+    const owedIds = owed.filter((r) => Number(r.pending_cad) > 0).map((r) => r.courier_id);
+    if (owedIds.length === 0) return [];
+    const attempts = await unwrap<{ courier_id: string; status: string; reason: string | null }[]>(
+      this.db
+        .from('payout_attempts')
+        .select('courier_id, status, reason')
+        .in('courier_id', owedIds)
+        .order('created_at', { ascending: false })
+    );
+    const latest = new Map<string, (typeof attempts)[number]>();
+    for (const a of attempts) if (!latest.has(a.courier_id)) latest.set(a.courier_id, a);
+    return owed
+      .filter((r) => latest.get(r.courier_id)?.reason === 'insufficient_funds' && Number(r.pending_cad) > 0)
+      .map((r) => ({ courierId: r.courier_id, amountCad: Number(r.pending_cad) }));
   }
 
   /**
@@ -213,11 +280,18 @@ export class PayoutsService {
     amount_cad: number;
     run_count: number;
     status: 'paid' | 'skipped' | 'failed';
-    reason?: 'no_account' | 'stripe_error' | 'record_error';
+    reason?: 'no_account' | 'stripe_error' | 'record_error' | 'insufficient_funds';
     error?: string;
     stripe_transfer_id?: string;
   }): Promise<void> {
-    await unwrap(this.db.from('payout_attempts').insert(row));
+    const { error } = await this.db.from('payout_attempts').insert(row);
+    // A database that migration 0074 has not reached refuses the new reason:
+    // the refusal is recorded as a plain Stripe error rather than not at all.
+    if (error?.code === CHECK_VIOLATION && row.reason === 'insufficient_funds') {
+      await unwrap(this.db.from('payout_attempts').insert({ ...row, reason: 'stripe_error' }));
+      return;
+    }
+    if (error) await unwrap(Promise.resolve({ data: null, error }));
   }
 
   private async finish(
@@ -283,7 +357,19 @@ export class PayoutsService {
   }
 }
 
-export type PayoutRunResult = { runId: string; paid: number; skipped: number; failed: number; totalCad: number };
+/** Postgres's own: a row refused by a `check` constraint. */
+const CHECK_VIOLATION = '23514';
+
+export type PayoutRunResult = {
+  runId: string;
+  paid: number;
+  skipped: number;
+  failed: number;
+  totalCad: number;
+  /** Refused for want of balance — retried automatically, and the administrators warned. */
+  refusedForFunds: number;
+  refusedCad: number;
+};
 
 export const payoutOwedQuerySchema = paginationSchema.extend({
   filter: z.enum(['all', 'no_account', 'failed']).default('all'),

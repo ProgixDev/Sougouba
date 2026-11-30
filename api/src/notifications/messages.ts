@@ -658,3 +658,67 @@ export function freePeriodEndingMail(input: {
     text: [...part('fr'), '', '———', '', ...part('en')].join('\n'),
   };
 }
+
+/**
+ * To the administrators who can pay: transfers Stripe refused because the
+ * available balance was short. They go again on their own as soon as money
+ * arrives (`PayoutRetryService`); the email says what is missing, so someone
+ * can add it, or look, before a courier or a shop asks where their money is.
+ */
+export function payoutsRefusedMail(input: {
+  shops: { name: string; amountCad: number }[];
+  couriers: { count: number; amountCad: number };
+  availableCad: number | null;
+}): { subject: string; text: string } {
+  const { shops, couriers, availableCad } = input;
+  const refusedCad = Math.round((shops.reduce((s, x) => s + x.amountCad, 0) + couriers.amountCad) * 100) / 100;
+  const missingCad = availableCad === null ? null : Math.max(0, Math.round((refusedCad - availableCad) * 100) / 100);
+  const part = (l: Locale): string[] => {
+    const lines = [
+      ...shops.map((s) => `  • ${s.name || (l === 'fr' ? 'Commerce' : 'Shop')} : ${money(s.amountCad, l)}`),
+      ...(couriers.count > 0
+        ? [
+            l === 'fr'
+              ? `  • ${couriers.count} livreur${couriers.count > 1 ? 's' : ''} : ${money(couriers.amountCad, l)}`
+              : `  • ${couriers.count} courier${couriers.count > 1 ? 's' : ''}: ${money(couriers.amountCad, l)}`,
+          ]
+        : []),
+    ];
+    return l === 'fr'
+      ? [
+          'Bonjour,',
+          '',
+          'Stripe a refusé ces virements, faute de solde disponible suffisant :',
+          ...lines,
+          '',
+          availableCad === null
+            ? `Total refusé : ${money(refusedCad, l)}.`
+            : `Solde disponible dans Stripe : ${money(availableCad, l)} — il manque ${money(missingCad ?? 0, l)}.`,
+          '',
+          'Ils repartiront tout seuls dès que le solde le permettra : à chaque arrivée d’argent, et toutes les heures. Vous pouvez aussi les lancer depuis le back-office, page Virements.',
+          '',
+          'L’équipe Sougouba',
+        ]
+      : [
+          'Hello,',
+          '',
+          'Stripe refused these transfers: the available balance was too low.',
+          ...lines,
+          '',
+          availableCad === null
+            ? `Total refused: ${money(refusedCad, l)}.`
+            : `Available in Stripe: ${money(availableCad, l)} — ${money(missingCad ?? 0, l)} short.`,
+          '',
+          'They will go out on their own as soon as the balance allows: whenever money arrives, and every hour. You can also send them from the back office, Payouts page.',
+          '',
+          'The Sougouba team',
+        ];
+  };
+  return {
+    subject:
+      missingCad !== null && missingCad > 0
+        ? `Virements refusés : il manque ${money(missingCad, 'fr')} dans Stripe`
+        : `Virements refusés par Stripe : ${money(refusedCad, 'fr')}`,
+    text: [...part('fr'), '', '———', '', ...part('en')].join('\n'),
+  };
+}

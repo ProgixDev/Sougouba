@@ -11,6 +11,7 @@ import { ConfirmDialog } from '@/components/ConfirmDialog';
 import { useToast } from '@/components/Toast';
 import { Avatar, KpiCard, PageHeader, SectionCard } from '@/components/insights/Insights';
 import { PayoutsSwitch } from '@/components/payouts/PayoutsSwitch';
+import { StripeBalanceCard } from '@/components/payouts/StripeBalanceCard';
 import {
   FAILURE_REASON_LABELS,
   getMerchantsOwed,
@@ -69,6 +70,9 @@ export default function MerchantPayoutsPage() {
   const inDebt = shops.filter((s) => s.pendingCad < 0);
   const sum = (rows: OwedMerchant[]) => rows.reduce((total, s) => total + s.pendingCad, 0);
 
+  // Bumped after a run, so the balance card reads Stripe again.
+  const [balanceKey, setBalanceKey] = useState(0);
+
   async function run() {
     setRunning(true);
     try {
@@ -96,6 +100,7 @@ export default function MerchantPayoutsPage() {
     }
     setRunning(false);
     setConfirming(false);
+    setBalanceKey((k) => k + 1);
     loadOwed();
     history.reload();
   }
@@ -197,12 +202,19 @@ export default function MerchantPayoutsPage() {
         <div className="flex flex-col items-start gap-1">
           <StatusBadge
             label={p.status === 'failed' && p.reason ? FAILURE_REASON_LABELS[p.reason] : PAYOUT_STATUS[p.status].label}
-            tone={PAYOUT_STATUS[p.status].tone}
+            tone={p.reason === 'insufficient_funds' ? 'warning' : PAYOUT_STATUS[p.status].tone}
           />
-          {p.error && (
-            <Text variant="caption" tone="muted" className="max-w-xs [overflow-wrap:anywhere]">
-              {p.error}
+          {/* Refused for want of balance: what happens next, not Stripe's sentence about test cards. */}
+          {p.reason === 'insufficient_funds' ? (
+            <Text variant="caption" tone="muted" className="max-w-xs">
+              {t('payouts.merchants.retryNote')}
             </Text>
+          ) : (
+            p.error && (
+              <Text variant="caption" tone="muted" className="max-w-xs [overflow-wrap:anywhere]">
+                {p.error}
+              </Text>
+            )
           )}
         </div>
       ),
@@ -237,6 +249,8 @@ export default function MerchantPayoutsPage() {
       />
 
       <PayoutsSwitch current="merchants" merchantsOwed={owed} />
+
+      <StripeBalanceCard refreshKey={balanceKey} />
 
       {failed && (
         <Text variant="body" tone="destructive">

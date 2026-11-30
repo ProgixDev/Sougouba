@@ -9,6 +9,7 @@ import { DB } from '../db/db.module.js';
 import { unwrap } from '../db/unwrap.js';
 import { PaymentsService } from '../orders/payments.service.js';
 import { SubscriptionsService } from './subscriptions.service.js';
+import { PayoutRetryService } from './payout-retry.service.js';
 
 /**
  * Stripe's callback. **Unauthenticated by design** — Stripe has no bearer token
@@ -44,7 +45,8 @@ export class StripeWebhookController {
   constructor(
     private readonly payments: PaymentsService,
     private readonly subscriptions: SubscriptionsService,
-    @Inject(DB) private readonly db: Db
+    @Inject(DB) private readonly db: Db,
+    private readonly payoutRetry: PayoutRetryService
   ) {}
 
   @Post()
@@ -98,6 +100,12 @@ export class StripeWebhookController {
         this.logger.error(
           `DISPUTE ${event.data.object.id} opened on charge ${String(event.data.object.charge)} (${event.data.object.amount} ${event.data.object.currency}, reason ${event.data.object.reason}) — answer it in the Stripe dashboard.`
         );
+        break;
+      case 'balance.available':
+        // Money became available: transfers refused for want of it go again.
+        // Started, not awaited — the retry can take a while, and Stripe only
+        // needs to hear that the event arrived.
+        this.payoutRetry.onBalanceAvailable();
         break;
       case 'radar.early_fraud_warning.created':
         this.logger.error(

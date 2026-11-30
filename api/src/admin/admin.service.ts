@@ -32,6 +32,7 @@ import { formatReceiptNumber } from '../orders/receipts/receipt.js';
 import { deltaPct, overviewWindow, round2, type OverviewRange } from './stats-window.js';
 import { NotifyService } from '../notifications/notify.service.js';
 import { completeThread, DISPUTE_CLOSED, DISPUTE_FULL, loadDisputeThreads } from '../orders/dispute-thread.js';
+import { PayoutRetryService } from '../billing/payout-retry.service.js';
 
 /**
  * True for a query made only of hex digits and dashes — someone pasting back a
@@ -77,7 +78,8 @@ export class AdminService {
   constructor(
     @Inject(DB) private readonly db: Db,
     private readonly refunds: RefundsService,
-    private readonly notify: NotifyService
+    private readonly notify: NotifyService,
+    private readonly payoutRetry?: PayoutRetryService
   ) {}
 
   // ── disputes ──────────────────────────────────────────────────────────────
@@ -614,7 +616,7 @@ export class AdminService {
     // Plus the support inbox's count, read here rather than added to the SQL
     // function: one cheap indexed count beside it, no migration to the
     // function's body. Escalated means a customer handed the thread to the team.
-    const [stats, supportWaiting, shopIssuesOpen] = await Promise.all([
+    const [stats, supportWaiting, shopIssuesOpen, payoutsRefused] = await Promise.all([
       unwrap<Record<string, number>>(this.db.rpc('admin_stats')),
       this.db
         .from('support_conversations')
@@ -632,8 +634,11 @@ export class AdminService {
         .select('order_id', { count: 'exact', head: true })
         .eq('status', 'open')
         .then(({ count, error }) => (error ? 0 : (count ?? 0))),
+      // Couriers and shops whose payout Stripe refused for want of balance.
+      // They go again on their own; the badge is there until they have.
+      this.payoutRetry ? this.payoutRetry.refusedCount() : Promise.resolve(0),
     ]);
-    return { ...stats, supportWaiting, shopIssuesOpen };
+    return { ...stats, supportWaiting, shopIssuesOpen, payoutsRefused };
   }
 
   /**

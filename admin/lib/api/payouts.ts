@@ -3,7 +3,7 @@ import type { ID } from '../types';
 import { t, lazy } from '../i18n';
 
 export type PayoutAttemptStatus = 'paid' | 'skipped' | 'failed';
-export type PayoutFailureReason = 'no_account' | 'stripe_error' | 'record_error';
+export type PayoutFailureReason = 'no_account' | 'stripe_error' | 'record_error' | 'insufficient_funds';
 export type PayoutOwedFilter = 'all' | 'no_account' | 'failed';
 
 export interface PayoutRunSummary {
@@ -107,6 +107,7 @@ export const FAILURE_REASON_LABELS: Record<PayoutFailureReason, string> = lazy((
   no_account: t('payouts.failureReason.no_account'),
   stripe_error: t('payouts.failureReason.stripe_error'),
   record_error: t('payouts.failureReason.record_error'),
+  insufficient_funds: t('payouts.failureReason.insufficient_funds'),
 }));
 
 // ── the shops ───────────────────────────────────────────────────────────────
@@ -144,7 +145,7 @@ export interface MerchantPayout {
   adjustmentsCad: number;
   status: MerchantPayoutStatus;
   trigger: 'schedule' | 'admin';
-  reason: 'stripe_error' | 'record_error' | null;
+  reason: 'stripe_error' | 'record_error' | 'insufficient_funds' | null;
   error: string | null;
   stripeTransferId: string | null;
   createdAt: string;
@@ -158,6 +159,29 @@ export interface MerchantPayoutRunResult {
   skipped: number;
   failed: number;
   totalCad: number;
+}
+
+/**
+ * The Stripe balance beside what the next runs will draw on it, and the payouts
+ * already refused for want of it — `GET /admin/payouts/balance`.
+ */
+export interface PayoutBalance {
+  /** False when Stripe is not configured on the server: no balance to show. */
+  configured: boolean;
+  availableCad: number | null;
+  /** Card payments not yet available: they become so over the next days. */
+  pendingCad: number | null;
+  couriersDueCad: number;
+  shopsDueCad: number;
+  dueCad: number;
+  /** What the available balance lacks to pay everyone due; 0 when it covers them. */
+  shortCad: number | null;
+  /** Refused for want of balance, waiting for it — retried automatically. */
+  refused: { couriers: number; couriersCad: number; shops: { name: string; amountCad: number }[] };
+}
+
+export function getPayoutBalance(): Promise<PayoutBalance> {
+  return apiGet<PayoutBalance>('/admin/payouts/balance');
 }
 
 export function getMerchantsOwed(): Promise<MerchantsOwed> {

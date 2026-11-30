@@ -63,6 +63,8 @@ interface ApiOverview {
     supportWaiting: number;
     /** What shops reported and nobody has closed. Absent from an API that does not know about it yet. */
     shopIssuesOpen?: number;
+    /** Couriers and shops whose payout waits on the Stripe balance. Absent from an older API. */
+    payoutsRefused?: number;
     customers: number;
   };
 }
@@ -111,6 +113,7 @@ export interface QueueCounts {
   openCourierIssues: number;
   openShopIssues: number;
   supportWaiting: number;
+  refusedPayouts: number;
 }
 
 /**
@@ -129,6 +132,7 @@ export async function getQueueCounts(): Promise<QueueCounts> {
     openCourierIssues: s.courierIssuesOpen,
     openShopIssues: s.shopIssuesOpen ?? 0,
     supportWaiting: s.supportWaiting ?? 0,
+    refusedPayouts: s.payoutsRefused ?? 0,
   };
 }
 

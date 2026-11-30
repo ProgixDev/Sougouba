@@ -12,6 +12,7 @@ import { ConfirmDialog } from '@/components/ConfirmDialog';
 import { useToast } from '@/components/Toast';
 import { Avatar, KpiCard, PageHeader, SectionCard } from '@/components/insights/Insights';
 import { PayoutsSwitch } from '@/components/payouts/PayoutsSwitch';
+import { StripeBalanceCard } from '@/components/payouts/StripeBalanceCard';
 import {
   FAILURE_REASON_LABELS,
   getPayoutInsights,
@@ -177,6 +178,9 @@ function Payouts() {
   const payableCad = insights ? insights.owedCad - insights.noAccountCad : 0;
   const payableCouriers = insights ? insights.owedCouriers - insights.noAccountCouriers : 0;
 
+  // Bumped after a run, so the balance card reads Stripe again.
+  const [balanceKey, setBalanceKey] = useState(0);
+
   async function run() {
     setRunning(true);
     try {
@@ -200,6 +204,7 @@ function Payouts() {
     }
     setRunning(false);
     setConfirming(false);
+    setBalanceKey((k) => k + 1);
     loadInsights();
     owed.reload();
     failures.reload();
@@ -457,6 +462,8 @@ function Payouts() {
       />
 
       <PayoutsSwitch current="couriers" couriersOwedCad={insights ? insights.owedCad : null} />
+
+      <StripeBalanceCard refreshKey={balanceKey} />
 
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <KpiCard

@@ -7,6 +7,7 @@ import { isServerless } from '../config/runtime.js';
 import { PaymentsService } from '../orders/payments.service.js';
 import { MerchantPayoutsService } from './merchant-payouts.service.js';
 import { PayoutsService } from './payouts.service.js';
+import { PayoutRetryService } from './payout-retry.service.js';
 
 /**
  * Friday at 03:00 Montreal time, matching `PAYOUT_WEEKDAY` in the mobile app's
@@ -32,7 +33,8 @@ export class PayoutsScheduler {
     private readonly payouts: PayoutsService,
     private readonly merchantPayouts: MerchantPayoutsService,
     private readonly payments: PaymentsService,
-    private readonly config: ConfigService<Env, true>
+    private readonly config: ConfigService<Env, true>,
+    private readonly retry: PayoutRetryService
   ) {}
 
   /** Just the two vars `isServerless` reads, so the check stays a pure function. */
@@ -76,9 +78,13 @@ export class PayoutsScheduler {
     }
     this.running = true;
 
+    // Refused for want of balance, couriers and shops alike: one warning for the run.
+    const refused = { shops: [] as { name: string; amountCad: number }[], couriers: { count: 0, amountCad: 0 } };
+
     try {
       const result = await this.payouts.runBatch({ trigger: 'schedule' });
       this.logger.log(`Weekly payout complete: ${JSON.stringify(result)}`);
+      refused.couriers = { count: result.refusedForFunds, amountCad: result.refusedCad };
     } catch (error) {
       // Never let this kill the cron — a thrown error here would stop every
       // future payout for the life of the process.
@@ -90,10 +96,15 @@ export class PayoutsScheduler {
     try {
       const result = await this.merchantPayouts.runBatch({ trigger: 'schedule' });
       this.logger.log(`Weekly shop payout complete: ${JSON.stringify(result)}`);
+      refused.shops = result.refusedShops;
     } catch (error) {
       this.logger.error(`Weekly shop payout failed: ${String(error)}`);
     } finally {
       this.running = false;
     }
+
+    // They go again on their own as the balance allows; the administrators
+    // hear of it now, rather than from a courier asking where their money is.
+    await this.retry.warnRefused(refused);
   }
 }

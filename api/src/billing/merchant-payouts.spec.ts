@@ -108,6 +108,9 @@ describe('paying the shops — the weekly run', () => {
       skipped: 0,
       failed: 0,
       totalCad: 0,
+      refusedForFunds: 0,
+      refusedCad: 0,
+      refusedShops: [],
     });
     // Not even a look: on go-live day the database is full of test orders.
     expect(rpc).not.toHaveBeenCalled();
@@ -119,7 +122,16 @@ describe('paying the shops — the weekly run', () => {
 
     const result = await service.runBatch({ trigger: 'schedule' }, FRIDAY);
 
-    expect(result).toEqual({ enabled: true, paid: 1, skipped: 0, failed: 0, totalCad: 48.47 });
+    expect(result).toEqual({
+      enabled: true,
+      paid: 1,
+      skipped: 0,
+      failed: 0,
+      totalCad: 48.47,
+      refusedForFunds: 0,
+      refusedCad: 0,
+      refusedShops: [],
+    });
     // Every paid order has its share before anyone is asked what is owed.
     expect(reconcile).toHaveBeenCalled();
     expect(rpcCalls('merchant_payout_claim')).toEqual([

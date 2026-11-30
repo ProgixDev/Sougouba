@@ -28,6 +28,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
     openCourierIssues: 0,
     openShopIssues: 0,
     supportWaiting: 0,
+    refusedPayouts: 0,
   });
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
 

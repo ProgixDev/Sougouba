@@ -5,7 +5,7 @@ import type { Env } from '../config/env.js';
 import type { Db } from '../db/client.js';
 import { DB } from '../db/db.module.js';
 import { unwrap, unwrapRpc } from '../db/unwrap.js';
-import { PaymentsService } from '../orders/payments.service.js';
+import { isInsufficientFunds, PaymentsService } from '../orders/payments.service.js';
 import { roundCad, toStripeAmount } from '../orders/pricing.js';
 import { SettlementsService } from '../orders/settlements.service.js';
 import { payoutsStart } from './payouts-start.js';
@@ -22,6 +22,11 @@ export interface MerchantPayoutRunResult {
   skipped: number;
   failed: number;
   totalCad: number;
+  /** Refused for want of balance — retried automatically, and the administrators warned. */
+  refusedForFunds: number;
+  refusedCad: number;
+  /** The shops among them, by name, for the warning. */
+  refusedShops: { vendorId: string; name: string; amountCad: number }[];
 }
 
 export interface MerchantOwed {
@@ -193,17 +198,35 @@ export class MerchantPayoutsService {
    * one Stripe has not finished checking, is not an error — it keeps accruing
    * and is paid by the first run after that changes.
    */
-  async runBatch(opts: { trigger: 'schedule' | 'admin'; actorId?: string }, now: Date = new Date()): Promise<MerchantPayoutRunResult> {
+  async runBatch(
+    opts: {
+      trigger: 'schedule' | 'admin';
+      actorId?: string;
+      /** These shops alone — a retry of transfers refused for want of balance (`PayoutRetryService`). */
+      onlyVendorIds?: string[];
+    },
+    now: Date = new Date()
+  ): Promise<MerchantPayoutRunResult> {
     const from = this.from;
     if (!from) {
       if (!this.warnedDisabled) {
         this.warnedDisabled = true;
         this.logger.warn('Shops are not being paid: MERCHANT_PAYOUTS_FROM is unset. Set it to the day paying should start.');
       }
-      return { enabled: false, paid: 0, skipped: 0, failed: 0, totalCad: 0 };
+      return { enabled: false, paid: 0, skipped: 0, failed: 0, totalCad: 0, refusedForFunds: 0, refusedCad: 0, refusedShops: [] };
     }
 
-    const result: MerchantPayoutRunResult = { enabled: true, paid: 0, skipped: 0, failed: 0, totalCad: 0 };
+    const result: MerchantPayoutRunResult = {
+      enabled: true,
+      paid: 0,
+      skipped: 0,
+      failed: 0,
+      totalCad: 0,
+      refusedForFunds: 0,
+      refusedCad: 0,
+      refusedShops: [],
+    };
+    const only = opts.onlyVendorIds ? new Set(opts.onlyVendorIds) : null;
     const batchKey = now.toISOString().slice(0, 10);
 
     // 1. Finish what an earlier run left open, before claiming anything new.
@@ -232,6 +255,7 @@ export class MerchantPayoutsService {
     const owed = await unwrap<OwedRow[]>(this.db.rpc('merchant_payouts_owed', { p_from: from.toISOString() }));
 
     for (const row of owed) {
+      if (only && !only.has(row.vendor_id)) continue;
       // Owes more in refunds than it has earned since: it waits for next week.
       if (Number(row.pending_cad) <= 0 || resumed.has(row.vendor_id)) continue;
 
@@ -263,7 +287,14 @@ export class MerchantPayoutsService {
       if (!claim) continue;
 
       await this.pay(
-        { payoutId: claim.payout_id, vendorId: row.vendor_id, accountId: row.account_id, amountCad: Number(claim.amount_cad), batchKey },
+        {
+          payoutId: claim.payout_id,
+          vendorId: row.vendor_id,
+          vendorName: row.vendor_name,
+          accountId: row.account_id,
+          amountCad: Number(claim.amount_cad),
+          batchKey,
+        },
         result
       );
     }
@@ -283,7 +314,7 @@ export class MerchantPayoutsService {
    * is only the record that is missing, and sending again would pay twice.
    */
   private async pay(
-    payout: { payoutId: string; vendorId: string; accountId: string; amountCad: number; batchKey: string },
+    payout: { payoutId: string; vendorId: string; vendorName?: string; accountId: string; amountCad: number; batchKey: string },
     result: MerchantPayoutRunResult
   ): Promise<void> {
     const group = `merchant-payout:${payout.payoutId}`;
@@ -299,9 +330,18 @@ export class MerchantPayoutsService {
           description: `Sougouba — ventes livrées jusqu'au ${payout.batchKey}`,
         }));
     } catch (error) {
-      this.logger.error(`Payout ${payout.payoutId} to shop ${payout.vendorId} was refused: ${String(error)}`);
+      const forFunds = isInsufficientFunds(error);
+      this.logger.error(`Payout ${payout.payoutId} to shop ${payout.vendorId} was refused${forFunds ? ' (balance too low)' : ''}: ${String(error)}`);
       await this.release(payout.payoutId, errorMessage(error));
       result.failed++;
+      if (forFunds) {
+        // Its own reason, so it is retried as soon as money arrives. A database
+        // that migration 0074 has not reached refuses it: it stays a Stripe error.
+        await this.db.from('merchant_payouts').update({ reason: 'insufficient_funds' }).eq('id', payout.payoutId);
+        result.refusedForFunds++;
+        result.refusedCad = roundCad(result.refusedCad + payout.amountCad);
+        result.refusedShops.push({ vendorId: payout.vendorId, name: payout.vendorName ?? '', amountCad: payout.amountCad });
+      }
       return;
     }
 
@@ -326,6 +366,34 @@ export class MerchantPayoutsService {
 
     result.paid++;
     result.totalCad += payout.amountCad;
+  }
+
+  /**
+   * Shops whose latest payout was refused for want of balance and that are
+   * still owed — what `PayoutRetryService` retries, and the back office counts.
+   */
+  async refusedForFunds(): Promise<{ vendorId: string; name: string; amountCad: number }[]> {
+    const from = this.from;
+    if (!from) return [];
+    const owed = (await unwrap<OwedRow[]>(this.db.rpc('merchant_payouts_owed', { p_from: from.toISOString() }))).filter(
+      (r) => Number(r.pending_cad) > 0
+    );
+    if (owed.length === 0) return [];
+    const payouts = await unwrap<{ vendor_id: string; status: string; reason: string | null }[]>(
+      this.db
+        .from('merchant_payouts')
+        .select('vendor_id, status, reason')
+        .in(
+          'vendor_id',
+          owed.map((r) => r.vendor_id)
+        )
+        .order('created_at', { ascending: false })
+    );
+    const latest = new Map<string, (typeof payouts)[number]>();
+    for (const p of payouts) if (!latest.has(p.vendor_id)) latest.set(p.vendor_id, p);
+    return owed
+      .filter((r) => latest.get(r.vendor_id)?.reason === 'insufficient_funds')
+      .map((r) => ({ vendorId: r.vendor_id, name: r.vendor_name, amountCad: Number(r.pending_cad) }));
   }
 
   /** Whether Stripe will accept a transfer to this account today. A question Stripe cannot answer counts as no. */

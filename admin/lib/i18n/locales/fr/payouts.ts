@@ -13,6 +13,7 @@ export const payouts = {
     no_account: 'Pas de compte Stripe',
     stripe_error: 'Refusé par Stripe',
     record_error: 'Envoyé, non enregistré',
+    insufficient_funds: 'Solde Stripe insuffisant',
   },
   merchantAccount: {
     not_started: 'Compte bancaire non relié — le commerçant le fait depuis son espace',
@@ -26,6 +27,19 @@ export const payouts = {
   title: 'Virements',
   description: 'Ce que la plateforme doit aux livreurs, et l’historique des virements.',
   /** The two sides of « Virements », at the top of both pages — `components/payouts/PayoutsSwitch.tsx`. */
+  /** The Stripe balance beside what is due — `components/payouts/StripeBalanceCard.tsx`. */
+  balance: {
+    title: 'Solde Stripe',
+    available: 'Disponible',
+    pending: 'En route : {amount} de paiements récents, disponibles dans les prochains jours',
+    due: 'À verser au prochain virement',
+    dueSplit: 'Livreurs {couriers} · commerces {shops}',
+    enough: 'Le solde couvre les prochains virements.',
+    short: 'Il manque {amount} : les virements non couverts seront refusés, puis repartiront tout seuls dès que le solde le permettra.',
+    waiting: 'En attente du solde',
+    waitingCouriers: { one: '{count} livreur', other: '{count} livreurs' },
+    waitingNote: 'Nouvel essai automatique à chaque arrivée d’argent dans Stripe, et toutes les heures.',
+  },
   switch: {
     label: 'Livreurs ou commerces',
     couriers: 'Livreurs',
@@ -186,6 +200,8 @@ export const payouts = {
     description: 'Ce que la plateforme doit aux commerces pour les commandes livrées, et les versements effectués.',
     runButton: 'Payer les commerces',
     loadFailed: 'Impossible de charger les soldes des commerces. Rechargez la page.',
+    /** Under a payout refused for want of balance, in place of Stripe's sentence. */
+    retryNote: 'Repartira tout seul dès que le solde Stripe le permettra.',
     status: {
       paid: 'Payé',
       pending: 'En cours',

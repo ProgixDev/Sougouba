@@ -32,6 +32,8 @@ export interface SidebarCounts {
   openCourierIssues: number;
   openShopIssues: number;
   supportWaiting: number;
+  /** Payouts Stripe refused for want of balance, waiting for it. */
+  refusedPayouts: number;
 }
 
 /**
@@ -53,7 +55,7 @@ export const NAV_GROUPS = (counts: SidebarCounts): NavGroup[] => [
       { href: '/merchants', label: t('nav.admin.merchants'), icon: Store, count: counts.pendingMerchants },
       { href: '/couriers', label: t('nav.admin.couriers'), icon: Bike, count: counts.pendingCouriers },
       { href: '/users', label: t('nav.admin.users'), icon: Users, count: 0 },
-      { href: '/payouts', label: t('nav.admin.payouts'), icon: Banknote, count: 0 },
+      { href: '/payouts', label: t('nav.admin.payouts'), icon: Banknote, count: counts.refusedPayouts },
     ],
   },
   {

@@ -26,6 +26,7 @@ import {
 } from './statements/statements.controller.js';
 import { StatementsScheduler } from './statements/statements.scheduler.js';
 import { StatementsService } from './statements/statements.service.js';
+import { PayoutRetryService } from './payout-retry.service.js';
 
 /**
  * Phase 7 — the money that moves *after* an order: the platform's 12 % cut, the
@@ -57,6 +58,7 @@ import { StatementsService } from './statements/statements.service.js';
     PayoutsService,
     MerchantPayoutsService,
     PayoutsScheduler,
+    PayoutRetryService,
     SubscriptionsService,
     SubscriptionEnforcementService,
     SubscriptionEnforcementScheduler,
@@ -69,6 +71,8 @@ import { StatementsService } from './statements/statements.service.js';
     ConnectService,
     PayoutsService,
     PayoutsScheduler,
+    // The badge on Virements: payouts waiting on the Stripe balance.
+    PayoutRetryService,
     SubscriptionsService,
     // The back office moves shops too — an approval, a change of the rule.
     SubscriptionEnforcementService,
