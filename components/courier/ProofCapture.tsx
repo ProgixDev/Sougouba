@@ -75,15 +75,21 @@ export function ProofCapture({ onSubmit, busy = false, initialMethod = 'pin' }: 
       runOnJS(endStroke)();
     });
 
+  // Each update carries the stroke as it is now, not the ref: React may run the
+  // updater after the finger is lifted, when `endStroke` has emptied the ref —
+  // on Android it does, and the last stroke was replaced by an empty one.
   function startStroke(x: number, y: number) {
     setSubmitError(null);
-    current.current = `M${x.toFixed(1)} ${y.toFixed(1)}`;
-    setStrokes((s) => [...s, current.current]);
+    const stroke = `M${x.toFixed(1)} ${y.toFixed(1)}`;
+    current.current = stroke;
+    setStrokes((s) => [...s, stroke]);
   }
 
   function extendStroke(x: number, y: number) {
-    current.current += ` L${x.toFixed(1)} ${y.toFixed(1)}`;
-    setStrokes((s) => [...s.slice(0, -1), current.current]);
+    if (!current.current) return;
+    const stroke = `${current.current} L${x.toFixed(1)} ${y.toFixed(1)}`;
+    current.current = stroke;
+    setStrokes((s) => [...s.slice(0, -1), stroke]);
   }
 
   function endStroke() {
