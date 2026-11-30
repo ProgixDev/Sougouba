@@ -79,7 +79,7 @@ export class CronController {
     return { ok: true };
   }
 
-  /** The Friday 03:00 courier payout batch. */
+  /** The weekly payouts, couriers then shops — run only once due. */
   @Get('payouts')
   weeklyPayoutsViaGet(): Promise<{ ok: true }> {
     return this.weeklyPayouts();
@@ -91,7 +91,9 @@ export class CronController {
   }
 
   private async weeklyPayouts(): Promise<{ ok: true }> {
-    await this.payouts.weekly();
+    // Only when due, by the day and hour the back office sets, and not already
+    // run by another server: the platform's timer is a daily check, not the day.
+    await this.payouts.runIfDue();
     return { ok: true };
   }
 

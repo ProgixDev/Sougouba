@@ -14,6 +14,7 @@ import {
 import { ConnectService } from './connect.service.js';
 import { MerchantPayoutsService } from './merchant-payouts.service.js';
 import { PayoutsScheduler } from './payouts.scheduler.js';
+import { PayoutScheduleService } from './payout-schedule.service.js';
 import { PayoutsService } from './payouts.service.js';
 import { StripeWebhookController } from './stripe-webhook.controller.js';
 import { SubscriptionEnforcementScheduler } from './subscription-enforcement.scheduler.js';
@@ -58,6 +59,7 @@ import { PayoutRetryService } from './payout-retry.service.js';
     PayoutsService,
     MerchantPayoutsService,
     PayoutsScheduler,
+    PayoutScheduleService,
     PayoutRetryService,
     SubscriptionsService,
     SubscriptionEnforcementService,

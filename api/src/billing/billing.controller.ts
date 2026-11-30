@@ -15,6 +15,7 @@ import { ConnectService } from './connect.service.js';
 import { MerchantPayoutsService } from './merchant-payouts.service.js';
 import { SubscriptionsService } from './subscriptions.service.js';
 import { PayoutRetryService } from './payout-retry.service.js';
+import { PayoutScheduleService } from './payout-schedule.service.js';
 import {
   payoutAttemptQuerySchema,
   payoutOwedQuerySchema,
@@ -129,7 +130,8 @@ export class CourierBillingController {
   constructor(
     private readonly connect: ConnectService,
     private readonly payouts: PayoutsService,
-    private readonly couriers: CouriersService
+    private readonly couriers: CouriersService,
+    private readonly schedule: PayoutScheduleService
   ) {}
 
   /**
@@ -149,11 +151,15 @@ export class CourierBillingController {
     return this.connect.courierStatus(userId);
   }
 
-  /** What is owed but not yet paid — the real version of `pendingPayoutCad`, which never moved a cent. */
+  /**
+   * What is owed but not yet paid — the real version of `pendingPayoutCad`,
+   * which never moved a cent — and when it goes: the day the back office sets.
+   */
   @Get('payouts/pending')
   async pending(@CurrentUser() userId: string) {
     const courierId = await this.couriers.courierIdFor(userId);
-    return this.payouts.pendingFor(courierId);
+    const [pending, schedule] = await Promise.all([this.payouts.pendingFor(courierId), this.schedule.view()]);
+    return { ...pending, nextPayoutOn: schedule.nextPayoutOn };
   }
 }
 
@@ -167,7 +173,8 @@ export class AdminPayoutsController {
     private readonly merchantPayouts: MerchantPayoutsService,
     private readonly payments: PaymentsService,
     private readonly connect: ConnectService,
-    private readonly retry: PayoutRetryService
+    private readonly retry: PayoutRetryService,
+    private readonly schedule: PayoutScheduleService
   ) {}
 
   /**
@@ -180,11 +187,12 @@ export class AdminPayoutsController {
     return this.retry.balanceReport();
   }
 
-  /** Owed, paid over 30 days, failures, the last run. */
+  /** Owed, paid over 30 days, failures, the last run — and the day and hour of the next. */
   @RequirePermission('payouts.view')
   @Get('insights')
-  insights() {
-    return this.payouts.insights();
+  async insights() {
+    const [insights, schedule] = await Promise.all([this.payouts.insights(), this.schedule.view()]);
+    return { ...insights, schedule };
   }
 
   /** Who is owed, one row per courier. */
