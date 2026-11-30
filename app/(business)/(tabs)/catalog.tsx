@@ -1,5 +1,5 @@
 import { useFocusEffect, router } from 'expo-router';
-import { PackagePlus, Plus } from 'lucide-react-native';
+import { LayoutList, PackagePlus, Plus } from 'lucide-react-native';
 import { useQuery } from '@tanstack/react-query';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Pressable, RefreshControl, SectionList, View } from 'react-native';
@@ -177,18 +177,30 @@ export default function BusinessCatalogScreen() {
             : vendor?.name
         }
         right={
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={t('business.catalog.addProduct')}
-            onPress={() => router.push(routes.businessProductNew)}
-            className="flex-row items-center gap-1.5 rounded-full px-4 h-10 active:opacity-80"
-            style={{ backgroundColor: onSlab.fill }}
-          >
-            <Plus size={16} color={onSlab.text} strokeWidth={2.5} />
-            <Text variant="caption" weight="bold" style={{ color: onSlab.text }}>
-              {t('business.catalog.add')}
-            </Text>
-          </Pressable>
+          <View className="flex-row items-center gap-2">
+            {/* The shop's own shelves: named and renamed here, not only on the web portal. */}
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={t(vendor?.vendorType === 'restaurant' ? 'business.sections.menu.manageA11y' : 'business.sections.shelves.manageA11y')}
+              onPress={() => router.push(routes.businessSections)}
+              className="h-10 w-10 items-center justify-center rounded-full active:opacity-80"
+              style={{ backgroundColor: onSlab.fill }}
+            >
+              <LayoutList size={17} color={onSlab.text} strokeWidth={2.2} />
+            </Pressable>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={t('business.catalog.addProduct')}
+              onPress={() => router.push(routes.businessProductNew)}
+              className="flex-row items-center gap-1.5 rounded-full px-4 h-10 active:opacity-80"
+              style={{ backgroundColor: onSlab.fill }}
+            >
+              <Plus size={16} color={onSlab.text} strokeWidth={2.5} />
+              <Text variant="caption" weight="bold" style={{ color: onSlab.text }}>
+                {t('business.catalog.add')}
+              </Text>
+            </Pressable>
+          </View>
         }
       >
         <SearchField

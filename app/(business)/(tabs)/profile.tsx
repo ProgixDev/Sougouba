@@ -4,6 +4,7 @@ import {
   Clock,
   Clock3,
   FileText,
+  LayoutList,
   LogOut,
   MapPin,
   Moon,
@@ -204,6 +205,13 @@ export default function BusinessProfileScreen() {
               title={t('business.shopEdit.title')}
               hint={t('business.shopEdit.rowHint')}
               onPress={() => router.push(routes.businessShopEdit)}
+            />
+            <View className="h-px bg-border ml-16" />
+            <MenuRow
+              icon={LayoutList}
+              title={t(vendor.vendorType === 'restaurant' ? 'business.sections.menu.title' : 'business.sections.shelves.title')}
+              hint={t(vendor.vendorType === 'restaurant' ? 'business.sections.menu.rowHint' : 'business.sections.shelves.rowHint')}
+              onPress={() => router.push(routes.businessSections)}
             />
             {/* Promo codes are for a shop that is selling; the server refuses one otherwise. */}
             {approved ? (

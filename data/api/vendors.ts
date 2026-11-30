@@ -6,7 +6,7 @@ import type { PlatformPlan } from '../../lib/monetization';
 import type { PickedDocument } from '../../lib/validation/merchant';
 
 import { ApiError, api, type Page, apiUrl } from '../http';
-import type { Address, ID, Vendor, VendorHours, VendorStatus, VendorType } from '../types';
+import type { Address, ID, Vendor, VendorHours, VendorSection, VendorStatus, VendorType } from '../types';
 import { toVendor } from './mappers';
 import { uploadMediaImage, type MediaImageType } from './media';
 
@@ -297,6 +297,32 @@ export async function updateMyShop(patch: ShopPatch): Promise<Vendor> {
 /** The whole week, all seven days — the API replaces it in one transaction. */
 export async function setMyHours(week: VendorHours[]): Promise<Vendor> {
   return toVendor(await api<any>('/vendors/me/hours', { method: 'PUT', body: week }));
+}
+
+// ── the shop's own shelves ──────────────────────────────────────────────────
+
+type SectionRow = { id: ID; nameFr: string; position: number };
+
+/** Shaped as `toVendor` shapes the sections of a shop, so a write's answer drops into the list it came from. */
+function toSection(row: SectionRow): VendorSection {
+  return { id: row.id, name: { fr: row.nameFr } };
+}
+
+/** A new shelf (« rayon ») or menu section, added after the last one. */
+export async function addSection(name: string): Promise<VendorSection> {
+  return toSection(await api<SectionRow>('/vendors/me/sections', { method: 'POST', body: { nameFr: name } }));
+}
+
+export async function renameSection(id: ID, name: string): Promise<VendorSection> {
+  return toSection(await api<SectionRow>(`/vendors/me/sections/${id}`, { method: 'PATCH', body: { nameFr: name } }));
+}
+
+/**
+ * Deletes an **empty** shelf. The API answers 403 while products still sit on
+ * it — a product has to be on a shelf, so they have nowhere else to go.
+ */
+export async function removeSection(id: ID): Promise<void> {
+  await api<void>(`/vendors/me/sections/${id}`, { method: 'DELETE' });
 }
 
 /** The commission rate and monthly subscription an administrator has set — the same for every merchant. */

@@ -1,7 +1,8 @@
 import { MotiView } from 'moti';
 import { useEffect, useState } from 'react';
 import { Controller, useForm, useWatch } from 'react-hook-form';
-import { KeyboardAvoidingView, Platform, ScrollView, Switch, View } from 'react-native';
+import { router } from 'expo-router';
+import { KeyboardAvoidingView, Platform, Pressable, ScrollView, Switch, View } from 'react-native';
 
 import { Button, Chip, Input, Text } from '@/components/ui';
 import { categoriesApi, productsApi } from '@/data/api';
@@ -18,6 +19,7 @@ import { darkColors, lightColors } from '@/theme/colors';
 import { i18nResolver } from '@/lib/validation/resolver';
 import { useLocalized } from '@/lib/localized';
 import { useT } from '@/lib/i18n/useT';
+import { routes } from '@/lib/routes';
 
 import { PhotoField, type PhotoValue } from './PhotoField';
 
@@ -159,9 +161,22 @@ export function ProductForm({ vendor, product, submitLabel, onSubmit, onDelete }
           {/* Where the product sits on this shop's own page. Asked before the
               platform category because it is the one the merchant thinks in:
               they are adding a dish to a course, or a bag of rice to a shelf. */}
-          <Text variant="label" tone="muted">
-            {vendor.vendorType === 'restaurant' ? t('business.queue.menuSection') : 'Rayon'}
-          </Text>
+          <View className="flex-row items-center justify-between gap-3">
+            <Text variant="label" tone="muted">
+              {vendor.vendorType === 'restaurant' ? t('business.queue.menuSection') : t('business.sections.shelf')}
+            </Text>
+            {/* A shelf that does not exist yet is one tap away; the form waits, as typed. */}
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={t(vendor.vendorType === 'restaurant' ? 'business.sections.menu.manageA11y' : 'business.sections.shelves.manageA11y')}
+              hitSlop={10}
+              onPress={() => router.push(routes.businessSections)}
+            >
+              <Text variant="caption" weight="semibold" tone="primary">
+                {t('business.sections.manage')}
+              </Text>
+            </Pressable>
+          </View>
           <Controller
             control={control}
             name="sectionId"
@@ -177,6 +192,11 @@ export function ProductForm({ vendor, product, submitLabel, onSubmit, onDelete }
                     />
                   ))}
                 </View>
+                {vendor.sections.length === 0 ? (
+                  <Text variant="caption" tone="muted">
+                    {t(vendor.vendorType === 'restaurant' ? 'business.sections.menu.none' : 'business.sections.shelves.none')}
+                  </Text>
+                ) : null}
                 {errors.sectionId ? (
                   <Text variant="caption" tone="destructive">
                     {errors.sectionId.message}
