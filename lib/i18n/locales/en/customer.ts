@@ -409,8 +409,7 @@ export const customer: Widen<typeof reference> = {
     paymentFailedTitle: 'Payment didn’t go through',
     refunded: 'Your payment has been refunded.',
     unavailable: {
-      title: 'Not everything is in stock at %{vendor}',
-      titleNoShop: 'Some items are out of stock',
+      title: 'A quick fix before you order',
       body: plural({
         one: 'One item in your cart has to be removed or reduced. Everything else is available.',
         other: '%{count} items in your cart have to be removed or reduced. Everything else is available.',

@@ -421,8 +421,7 @@ export const customer = {
     refunded: 'Votre paiement a été remboursé.',
     /** Lines the shop cannot sell as asked — the sheet, the tags on the lines, the button. */
     unavailable: {
-      title: '%{vendor} n’a plus tout en stock',
-      titleNoShop: 'Certains articles ne sont plus en stock',
+      title: 'Un petit ajustement avant de commander',
       body: plural({
         one: 'Un article de votre panier doit être retiré ou ajusté. Tout le reste est disponible.',
         other: '%{count} articles de votre panier doivent être retirés ou ajustés. Tout le reste est disponible.',

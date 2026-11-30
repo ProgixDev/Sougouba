@@ -27,7 +27,6 @@ const THUMB = 56;
  */
 export function UnavailableItemsSheet({
   visible,
-  vendorName,
   items,
   subtotalCad,
   refunded = false,
@@ -35,7 +34,6 @@ export function UnavailableItemsSheet({
   onClose,
 }: {
   visible: boolean;
-  vendorName?: string;
   items: UnavailableItem[];
   /** The cart's subtotal as it stands — the sheet shows it and what it becomes. */
   subtotalCad: number;
@@ -59,7 +57,7 @@ export function UnavailableItemsSheet({
           </View>
           <View className="gap-1.5">
             <Text variant="title" weight="bold" className="text-[21px] leading-[27px]">
-              {vendorName ? t('customer.checkout.unavailable.title', { vendor: vendorName }) : t('customer.checkout.unavailable.titleNoShop')}
+              {t('customer.checkout.unavailable.title')}
             </Text>
             <Text variant="body" tone="muted" className="text-[14px] leading-[20px]">
               {t('customer.checkout.unavailable.body', { count: items.length })}

@@ -544,7 +544,6 @@ export default function CheckoutScreen() {
 
       <UnavailableItemsSheet
         visible={refusedOpen}
-        vendorName={vendor?.name}
         items={refusedItems}
         subtotalCad={subtotalCad}
         refunded={refusedAfterPaying}
