@@ -1,5 +1,6 @@
 'use client';
 import { Suspense, useCallback, useEffect, useState } from 'react';
+import Link from 'next/link';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { Banknote, CalendarClock, CircleAlert, Search, Send, UserX } from 'lucide-react';
 import { Card } from '@/components/ui/Card';
@@ -26,7 +27,7 @@ import {
   type PayoutOwedFilter,
   type PayoutRun,
 } from '@/lib/api/payouts';
-import { formatCad, formatDate, formatDateTime, timeAgo } from '@/lib/format';
+import { formatCad, formatClock, formatDate, formatDateTime, formatWeekdayDate, timeAgo, weekdayName } from '@/lib/format';
 // `translate`, not `t`: the tab loops below already call their item `t`.
 import { t as translate, tx, lazy, useLocale } from '@/lib/i18n';
 import { useAdmin } from '@/lib/permissions';
@@ -366,7 +367,7 @@ function Payouts() {
       header: translate('payouts.columns.startedBy'),
       render: (r) => (
         <Text variant="body" className="font-semibold">
-          {r.trigger === 'admin' ? (r.actorName ?? translate('payouts.trigger.admin')) : translate('payouts.trigger.automaticFriday')}
+          {r.trigger === 'admin' ? (r.actorName ?? translate('payouts.trigger.admin')) : translate('payouts.trigger.automatic')}
         </Text>
       ),
     },
@@ -499,8 +500,25 @@ function Payouts() {
       </div>
 
       {insights && (
-        <SectionCard title={translate('payouts.schedule.title')} subtitle={translate('payouts.schedule.subtitle')}>
+        <SectionCard
+          title={translate('payouts.schedule.title')}
+          subtitle={
+            insights.schedule
+              ? translate('payouts.schedule.subtitleAt', {
+                  day: weekdayName(insights.schedule.payoutWeekday),
+                  time: formatClock(insights.schedule.payoutTime),
+                })
+              : translate('payouts.schedule.subtitle')
+          }
+        >
           <div className="flex flex-wrap items-center gap-x-8 gap-y-3">
+            {insights.schedule && (
+              <Text variant="body">
+                {tx('payouts.schedule.next', {
+                  date: <span className="font-semibold">{formatWeekdayDate(insights.schedule.nextPayoutOn)}</span>,
+                })}
+              </Text>
+            )}
             <div className="flex items-center gap-3">
               <CalendarClock size={18} className="text-muted-foreground" />
               <Text variant="body">
@@ -517,6 +535,14 @@ function Payouts() {
               <Text variant="body" tone="muted">
                 {translate('payouts.schedule.oldestUnpaid', { date: formatDate(insights.oldestUnpaidAt) })}
               </Text>
+            )}
+            {insights.schedule && can('settings.manage') && (
+              <Link
+                href="/settings#selling"
+                className="font-sans text-[0.875rem] font-semibold text-forest-700 hover:underline dark:text-forest-300"
+              >
+                {translate('payouts.schedule.change')}
+              </Link>
             )}
           </div>
         </SectionCard>

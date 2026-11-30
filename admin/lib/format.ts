@@ -42,6 +42,29 @@ export function lastFreeDay(freeUntil: string): string {
   return formatDate(new Date(new Date(freeUntil).getTime() - 1).toISOString());
 }
 
+/** The name of a weekday — 0 Sunday … 6 Saturday — as the language writes it mid-sentence: « vendredi », "Friday". */
+export function weekdayName(day: number): string {
+  // 4 January 2026 was a Sunday.
+  return formatter('weekday', (l) => new Intl.DateTimeFormat(l, { weekday: 'long', timeZone: 'UTC' })).format(
+    new Date(Date.UTC(2026, 0, 4 + day))
+  );
+}
+
+/** A wall-clock `HH:MM` as the language writes it: « 03:00 », "3:00 a.m.". */
+export function formatClock(time: string): string {
+  const [h, m] = time.split(':').map(Number);
+  return formatter('clock', (l) => new Intl.DateTimeFormat(l, { hour: 'numeric', minute: '2-digit', timeZone: 'UTC' })).format(
+    new Date(Date.UTC(2026, 0, 4, h, m))
+  );
+}
+
+/** A `yyyy-mm-dd` day with its weekday: « vendredi 4 décembre ». */
+export function formatWeekdayDate(day: string): string {
+  return formatter('weekdayDate', (l) => new Intl.DateTimeFormat(l, { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' })).format(
+    new Date(`${day}T12:00:00Z`)
+  );
+}
+
 export function formatDateTime(iso: string): string {
   return formatter(
     'dateTime',

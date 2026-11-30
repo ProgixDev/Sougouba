@@ -159,18 +159,18 @@ export const portalShop = {
   },
   /** `PayoutsCard`. */
   payouts: {
-    intro: 'Chaque vendredi, pour les commandes livrées : vos produits et leurs taxes, moins la commission et vos codes promo.',
+    intro: 'Chaque semaine, pour les commandes livrées : vos produits et leurs taxes, moins la commission et vos codes promo.',
     nextTitle: 'Prochain versement',
     nextOn: '{date}',
     nextOnWithOrders: { one: '{date} · {count} commande livrée', other: '{date} · {count} commandes livrées' },
     summaryFailed: 'Le montant à verser n’a pas pu être lu. Rechargez la page.',
-    none: 'Aucun versement pour l’instant. Le premier part le vendredi qui suit votre première commande livrée.',
+    none: 'Aucun versement pour l’instant. Le premier part avec le versement de la semaine qui suit votre première commande livrée.',
     onItsWay: 'En cours',
     orders: { one: '{count} commande', other: '{count} commandes' },
     state: {
       active: {
         label: 'Versements actifs',
-        body: 'Stripe dépose votre part des ventes sur votre compte bancaire, chaque vendredi.',
+        body: 'Stripe dépose votre part des ventes sur votre compte bancaire, chaque semaine.',
       },
       review: {
         label: 'Vérification en cours',

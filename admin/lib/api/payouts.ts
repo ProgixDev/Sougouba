@@ -30,6 +30,18 @@ export interface PayoutInsights {
   failed30: number;
   paidAllTimeCad: number;
   lastRun: PayoutRunSummary | null;
+  /** The day and hour set in Réglages, and the next run. Absent from an API older than migration 0075. */
+  schedule?: PayoutScheduleView;
+}
+
+export interface PayoutScheduleView {
+  /** 0 Sunday … 6 Saturday. */
+  payoutWeekday: number;
+  /** `HH:MM`, Montréal time. */
+  payoutTime: string;
+  nextPayoutAt: string;
+  /** `yyyy-mm-dd`, in Montréal. */
+  nextPayoutOn: string;
 }
 
 /** One courier with delivered, unpaid runs. */

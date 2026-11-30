@@ -13,7 +13,7 @@ export const payouts: Shape<typeof fr> = {
     not_started: 'Bank account not linked — the merchant does this from their portal',
     onboarding: 'Stripe form started, not finished',
     review: 'Information being verified by Stripe',
-    active: 'Stripe account active — paid every Friday',
+    active: 'Stripe account active — paid every week',
     unavailable: 'Stripe status unavailable right now',
   },
 
@@ -50,7 +50,6 @@ export const payouts: Shape<typeof fr> = {
     admin: 'Administrator',
     schedule: 'Schedule',
     automatic: 'Automatic',
-    automaticFriday: 'Automatic (Friday)',
   },
   tabs: {
     owed: 'To pay',
@@ -78,7 +77,10 @@ export const payouts: Shape<typeof fr> = {
   },
   schedule: {
     title: 'Schedule',
-    subtitle: 'Payouts go out automatically every Friday at 3 a.m. (Montreal time)',
+    subtitle: 'Payouts go out automatically once a week.',
+    subtitleAt: 'Payouts go out automatically every {day} at {time}, Montréal time.',
+    next: 'Next run: {date}',
+    change: 'Change the day',
     lastRun: {
       one: 'Last run: {date} · {amount} paid to {count} courier',
       other: 'Last run: {date} · {amount} paid to {count} couriers',
@@ -213,7 +215,7 @@ export const payouts: Shape<typeof fr> = {
     },
     owed: {
       title: 'To pay out',
-      subtitleSince: 'Orders delivered since {date}, not yet paid out. Automatic payout every Friday.',
+      subtitleSince: 'Orders delivered since {date}, not yet paid out. Automatic payout every week.',
       subtitle: 'Orders delivered and not yet paid out.',
       emptyTitle: 'Nothing to pay out',
       emptyNotOpen: 'Balances will appear here once payouts are open.',

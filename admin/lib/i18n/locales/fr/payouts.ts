@@ -19,7 +19,7 @@ export const payouts = {
     not_started: 'Compte bancaire non relié — le commerçant le fait depuis son espace',
     onboarding: 'Formulaire Stripe commencé, non terminé',
     review: 'Informations en cours de vérification par Stripe',
-    active: 'Compte Stripe actif — payé chaque vendredi',
+    active: 'Compte Stripe actif — payé chaque semaine',
     unavailable: 'État Stripe indisponible pour le moment',
   },
 
@@ -58,7 +58,6 @@ export const payouts = {
     admin: 'Administrateur',
     schedule: 'Planification',
     automatic: 'Automatique',
-    automaticFriday: 'Automatique (vendredi)',
   },
   tabs: {
     owed: 'À payer',
@@ -86,7 +85,10 @@ export const payouts = {
   },
   schedule: {
     title: 'Calendrier',
-    subtitle: 'Les virements partent automatiquement chaque vendredi à 3 h (heure de Montréal)',
+    subtitle: 'Les virements partent automatiquement une fois par semaine.',
+    subtitleAt: 'Les virements partent automatiquement chaque {day} à {time}, heure de Montréal.',
+    next: 'Prochain lancement : {date}',
+    change: 'Changer le jour',
     lastRun: {
       one: 'Dernier lancement : {date} · {amount} versés à {count} livreurs',
       other: 'Dernier lancement : {date} · {amount} versés à {count} livreurs',
@@ -221,7 +223,7 @@ export const payouts = {
     },
     owed: {
       title: 'À verser',
-      subtitleSince: 'Commandes livrées depuis le {date}, non encore versées. Versement automatique chaque vendredi.',
+      subtitleSince: 'Commandes livrées depuis le {date}, non encore versées. Versement automatique chaque semaine.',
       subtitle: 'Commandes livrées et non encore versées.',
       emptyTitle: 'Rien à verser',
       emptyNotOpen: 'Les soldes s’afficheront ici une fois les versements ouverts.',

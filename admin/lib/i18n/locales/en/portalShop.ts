@@ -147,18 +147,18 @@ export const portalShop: Shape<typeof fr> = {
     firstCharge: 'If you subscribe today, your card is not charged until {date}.',
   },
   payouts: {
-    intro: 'Every Friday, for delivered orders: your products and their taxes, minus the commission and your promo codes.',
+    intro: 'Every week, for delivered orders: your products and their taxes, minus the commission and your promo codes.',
     nextTitle: 'Next payout',
     nextOn: '{date}',
     nextOnWithOrders: { one: '{date} · {count} delivered order', other: '{date} · {count} delivered orders' },
     summaryFailed: 'The amount to be paid could not be read. Reload the page.',
-    none: 'No payouts yet. The first goes out on the Friday after your first delivered order.',
+    none: 'No payouts yet. The first goes out with the weekly payout after your first delivered order.',
     onItsWay: 'In progress',
     orders: { one: '{count} order', other: '{count} orders' },
     state: {
       active: {
         label: 'Payouts active',
-        body: 'Stripe deposits your share of sales into your bank account every Friday.',
+        body: 'Stripe deposits your share of sales into your bank account every week.',
       },
       review: {
         label: 'Verification in progress',
