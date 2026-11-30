@@ -112,6 +112,13 @@ export const business: Widen<typeof reference> = {
     onSale: 'Listed',
   },
   analyticsScreen: {
+    coupons: 'Your promo codes · %{range}',
+    couponUse: plural({ one: '%{count} order · %{amount} in sales', other: '%{count} orders · %{amount} in sales' }),
+    couponsNote: 'Discounts are yours to fund, and the commission is taken on the full price.',
+    cancelled: plural({
+      one: '%{count} cancelled order · %{amount} in lost sales',
+      other: '%{count} cancelled orders · %{amount} in lost sales',
+    }),
     revenueByDay: 'Takings by day',
     noSales: 'No sales in this period.',
     topSellers: 'Best sellers',
@@ -149,6 +156,15 @@ export const business: Widen<typeof reference> = {
     commissionLine: 'Plus a %{rate} commission on every order',
     account: 'Account',
     hoursToday: '%{day} · today',
+  },
+  /** What the shop gets from one order — `components/business/ShopShareCard.tsx`. */
+  share: {
+    title: 'Your share',
+    goods: 'Items',
+    couponNamed: 'Your promo code %{code}',
+    commission: 'Sougouba commission',
+    cancelled: 'Cancelled order: nothing is paid to you for it.',
+    pointsNote: 'The customer used %{amount} of Sougouba points: Sougouba pays for them, your share is not reduced.',
   },
   orderDetail: {
     notFoundTitle: 'Order not found',
@@ -207,6 +223,7 @@ export const business: Widen<typeof reference> = {
     commission: 'Sougouba commission (%{rate})',
     taxes: 'GST and QST collected',
     share: 'Your share',
+    refunds: 'Refunds (your part)',
     taxesNote: 'GST and QST are paid to you with your sales: it is up to you to remit them to the government.',
     subscriptionNote: 'The %{amount} monthly subscription is billed separately.',
   },
@@ -518,6 +535,12 @@ export const business: Widen<typeof reference> = {
     amountOff: '%{amount} off',
     used: plural({ zero: 'Never used', one: 'Used %{count} time', other: 'Used %{count} times' }),
     usedOf: 'Used %{count} of %{limit} times',
+    /** What a code has done — under each code in the list. */
+    stats: {
+      orders: 'Orders',
+      sales: 'Sales',
+      discount: 'Discounts given',
+    },
     until: 'Until %{date}',
     endedOn: 'Ended on %{date}',
     deactivate: 'Deactivate',

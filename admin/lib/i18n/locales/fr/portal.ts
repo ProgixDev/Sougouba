@@ -62,7 +62,22 @@ export const portal = {
         gst: 'TPS',
         qst: 'TVQ',
         delivery: 'Livraison',
-        total: 'Total',
+        points: 'Points Sougouba',
+        coupon: 'Code promo {code}',
+        total: 'Total payé par le client',
+      },
+      /** Ce que la boutique touche sur la commande — la règle des versements, ligne par ligne. */
+      share: {
+        title: 'Votre part',
+        goods: 'Articles',
+        coupon: 'Votre code promo {code}',
+        commission: 'Commission Sougouba ({rate})',
+        taxes: 'TPS et TVQ perçues',
+        refunds: 'Remboursements (votre part)',
+        total: 'Votre part',
+        cancelled: 'Commande annulée : rien ne vous est versé pour celle-ci.',
+        pointsNote: 'Le client a utilisé {amount} de points Sougouba : c’est Sougouba qui les paie, votre part n’en est pas réduite.',
+        taxesNote: 'Les TPS et TVQ vous sont versées avec la commande : c’est à vous de les remettre au gouvernement.',
       },
       deliveryTitle: 'Livraison',
       historyTitle: 'Historique du statut',
@@ -192,6 +207,12 @@ export const portal = {
     createFailed: 'Création impossible. Veuillez réessayer.',
     ended: 'Code {code} terminé',
     endFailed: 'Modification impossible. Veuillez réessayer.',
+    /** Ce qu’un code a fait — sous chaque code. */
+    stats: {
+      orders: 'Commandes',
+      sales: 'Ventes',
+      discount: 'Remises accordées',
+    },
     kpi: {
       active: 'Codes actifs',
       activeHint: { one: '{count} terminé', other: '{count} terminés' },
@@ -200,6 +221,8 @@ export const portal = {
       best: 'Le plus utilisé',
       bestHint: { one: 'Utilisé {count} fois', other: 'Utilisé {count} fois' },
       bestNone: 'Aucun code utilisé pour l’instant',
+      discount: 'Remises accordées',
+      discountHint: 'Sur {amount} de ventes avec vos codes',
     },
     listTitle: 'Vos codes',
     filters: {

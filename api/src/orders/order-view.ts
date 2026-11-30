@@ -2,6 +2,8 @@ import type { Db } from '../db/client.js';
 import { completeThread, loadDisputeThreads, type DisputeMessageView } from './dispute-thread.js';
 import { camelize } from '../db/case.js';
 import { unwrap } from '../db/unwrap.js';
+import { roundCad } from './pricing.js';
+import { refundShareOf, splitOrder } from './split.js';
 
 /**
  * The one shape an order leaves this API in — the app's `Order` type
@@ -29,6 +31,55 @@ import { unwrap } from '../db/unwrap.js';
  * card asked `/couriers/me`, got a 404, and never appeared.
  */
 export type OrderView = Record<string, unknown> & { id: string };
+
+/**
+ * What the shop is owed for one order and how it is reached — the payouts' own
+ * rule (`split.ts`), with the commission fixed when the order was placed. The
+ * shop's apps show it as is rather than working it out again, so the figure on
+ * an order is the one its payout adds.
+ */
+export interface ShopShare {
+  /** The commission rate the order was placed at (0.12), when it was recorded. */
+  commissionRate: number | null;
+  commissionCad: number;
+  /** The shop's own promo code — it funds it. */
+  couponCad: number;
+  /** TPS and TVQ on the goods: paid to the shop, which remits them. */
+  taxesCad: number;
+  /** The shop's part of a refund given after delivery, taken back from its payouts. */
+  refundWithheldCad: number;
+  /** What the shop is owed: 0 on a cancelled order, which pays nothing. */
+  shareCad: number;
+}
+
+function shopShareOf(row: Record<string, unknown>): ShopShare | null {
+  const num = (v: unknown) => (v === null || v === undefined ? null : Number(v));
+  const recorded = num(row.commissionCad);
+  const rate = num(row.commissionRate);
+  // An order from before commissions were recorded: no figure rather than a guess.
+  if (recorded === null && rate === null) return null;
+  const money = {
+    subtotalCad: Number(row.subtotalCad),
+    gstCad: Number(row.gstCad),
+    qstCad: Number(row.qstCad),
+    deliveryFeeCad: Number(row.deliveryFeeCad),
+    totalCad: Number(row.totalCad),
+    couponDiscountCad: num(row.couponDiscountCad),
+  };
+  const split = splitOrder(money, recorded !== null ? { commissionCad: recorded } : { rate: rate! });
+  const refundWithheldCad =
+    row.status === 'delivered' && row.refundedAt
+      ? refundShareOf({ totalCad: money.totalCad, merchantShareCad: split.merchantShareCad }, num(row.refundAmountCad) ?? 0)
+      : 0;
+  return {
+    commissionRate: rate,
+    commissionCad: split.commissionCad,
+    couponCad: money.couponDiscountCad ?? 0,
+    taxesCad: roundCad(money.gstCad + money.qstCad),
+    refundWithheldCad,
+    shareCad: row.status === 'cancelled' ? 0 : roundCad(split.merchantShareCad - refundWithheldCad),
+  };
+}
 
 /**
  * Whose eyes a review is being shown to. The shopper wrote it and sees all of
@@ -153,6 +204,8 @@ export async function hydrateOrders(
      * courier reading the same order.
      */
     shopIssue?: boolean;
+    /** What the shop is owed for each order (`ShopShare`). For the shop alone. */
+    shopShare?: boolean;
   }
 ): Promise<OrderView[]> {
   if (rawRows.length === 0) return [];
@@ -318,6 +371,7 @@ export async function hydrateOrders(
       courierIssue: p.courierIssue,
       // Present only on the shop's reads; absent — not null — on everyone else's.
       ...(opts.shopIssue ? { shopIssue: p.shopIssue } : {}),
+      ...(opts.shopShare ? { shopShare: shopShareOf(row) } : {}),
       review: p.review,
       // Who ended the order and why, for whoever is looking at it — shopper,
       // shop or courier. The reason staff wrote stays in the back office: it is

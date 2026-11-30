@@ -290,6 +290,25 @@ export default function BusinessCouponsScreen() {
                         })}`
                       : ''}
                   </Text>
+                  {/* What the code has done: orders, goods sold, and what it cost the shop. */}
+                  {coupon.stats && coupon.stats.orders > 0 ? (
+                    <View className="flex-row rounded-xl bg-muted/60 px-3 py-2.5 mt-1">
+                      {[
+                        { label: t('business.coupons.stats.orders'), value: String(coupon.stats.orders) },
+                        { label: t('business.coupons.stats.sales'), value: formatCad(coupon.stats.salesCad) },
+                        { label: t('business.coupons.stats.discount'), value: `− ${formatCad(coupon.stats.discountCad)}` },
+                      ].map((stat) => (
+                        <View key={stat.label} className="flex-1 gap-0.5">
+                          <Text variant="caption" weight="bold" style={{ fontVariant: ['tabular-nums'] }}>
+                            {stat.value}
+                          </Text>
+                          <Text variant="caption" tone="muted" className="text-[11px]">
+                            {stat.label}
+                          </Text>
+                        </View>
+                      ))}
+                    </View>
+                  ) : null}
                   {coupon.active ? (
                     <View className="items-start pt-1">
                       <Button

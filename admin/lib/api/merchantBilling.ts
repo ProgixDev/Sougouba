@@ -21,6 +21,8 @@ export interface Coupon {
   createdAt: string;
   /** Started, not ended, not used up — decided by the API, so the list and the checkout agree. */
   active: boolean;
+  /** What the code has done for the shop: orders (cancelled left out), goods sold, discount given. */
+  stats?: { orders: number; salesCad: number; discountCad: number };
 }
 
 export interface CouponInput {

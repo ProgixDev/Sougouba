@@ -111,6 +111,13 @@ export const business = {
     onSale: 'En vente',
   },
   analyticsScreen: {
+    coupons: 'Vos codes promo · %{range}',
+    couponUse: plural({ one: '%{count} commande · %{amount} de ventes', other: '%{count} commandes · %{amount} de ventes' }),
+    couponsNote: 'Les remises sont à votre charge, et la commission est calculée sur le prix plein.',
+    cancelled: plural({
+      one: '%{count} commande annulée · %{amount} de ventes perdues',
+      other: '%{count} commandes annulées · %{amount} de ventes perdues',
+    }),
     revenueByDay: 'Recettes par jour',
     noSales: 'Aucune vente sur cette période.',
     topSellers: 'Meilleures ventes',
@@ -150,6 +157,15 @@ export const business = {
     commissionLine: 'Plus %{rate} de commission sur chaque commande',
     account: 'Compte',
     hoursToday: '%{day} · aujourd’hui',
+  },
+  /** Ce que la boutique touche sur une commande — `components/business/ShopShareCard.tsx`. */
+  share: {
+    title: 'Votre part',
+    goods: 'Articles',
+    couponNamed: 'Votre code promo %{code}',
+    commission: 'Commission Sougouba',
+    cancelled: 'Commande annulée : rien ne vous est versé pour celle-ci.',
+    pointsNote: 'Le client a utilisé %{amount} de points Sougouba : c’est Sougouba qui les paie, votre part n’en est pas réduite.',
   },
   orderDetail: {
     notFoundTitle: 'Commande introuvable',
@@ -210,6 +226,7 @@ export const business = {
     commission: 'Commission Sougouba (%{rate})',
     taxes: 'TPS et TVQ perçues',
     share: 'Votre part',
+    refunds: 'Remboursements (votre part)',
     taxesNote: 'Les TPS et TVQ vous sont versées avec vos ventes : c’est à vous de les remettre au gouvernement.',
     subscriptionNote: 'Abonnement de %{amount} par mois facturé séparément.',
   },
@@ -542,6 +559,12 @@ export const business = {
     amountOff: '%{amount} de réduction',
     used: plural({ zero: 'Jamais utilisé', one: 'Utilisé %{count} fois', other: 'Utilisé %{count} fois' }),
     usedOf: 'Utilisé %{count} fois sur %{limit}',
+    /** Ce qu’un code a rapporté et coûté — sous chaque code de la liste. */
+    stats: {
+      orders: 'Commandes',
+      sales: 'Ventes',
+      discount: 'Remises accordées',
+    },
     until: 'Jusqu’au %{date}',
     endedOn: 'Terminé le %{date}',
     deactivate: 'Désactiver',

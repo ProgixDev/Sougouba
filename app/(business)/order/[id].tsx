@@ -4,7 +4,7 @@ import { useCallback, useState } from 'react';
 import { Pressable, ScrollView, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { DisputeCard, ShopIssueCard } from '@/components/business';
+import { DisputeCard, ShopIssueCard, ShopShareCard } from '@/components/business';
 import { OrderStatusTimeline } from '@/components/customer';
 import { useThemeColors } from '@/hooks/useColorScheme';
 import { Badge, BackHeader, Button, EmptyState, PriceSummary, Skeleton, StarRating, Text } from '@/components/ui';
@@ -232,15 +232,25 @@ export default function BusinessOrderDetailScreen() {
                   </View>
                 ))}
                 <View className="h-px bg-border my-1" />
+                {/* What the shopper paid — the discounts included, or the lines did not add up to the total. */}
                 <PriceSummary
                   subtotalCad={order.subtotalCad}
                   gstCad={order.gstCad}
                   qstCad={order.qstCad}
                   deliveryFeeCad={order.deliveryFeeCad}
+                  pointsDiscountCad={order.pointsDiscountCad ?? undefined}
+                  couponDiscountCad={order.couponDiscountCad ?? undefined}
+                  couponCode={order.couponCode}
                   totalCad={order.totalCad}
                 />
               </View>
             </Section>
+
+            {order.shopShare ? (
+              <Section title={t('business.share.title')}>
+                <ShopShareCard order={order} />
+              </Section>
+            ) : null}
 
             {order.delivery && courier ? (
               <Section title={t('business.orderDetail.courier')}>

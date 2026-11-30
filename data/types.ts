@@ -434,6 +434,27 @@ export interface Order {
   cancellation?: OrderCancellation | null;
   /** Set once money has actually gone back to the shopper — not before. */
   refund?: { amountCad: number | null; at: string } | null;
+  /**
+   * What the shop is owed for the order, worked out by the server with the
+   * payouts' own rule. On the shop's reads only; null on an order from before
+   * commissions were recorded.
+   */
+  shopShare?: ShopShare | null;
+}
+
+/** The shop's part of one order — `api/src/orders/order-view.ts`. */
+export interface ShopShare {
+  /** The rate the order was placed at (0.12), when recorded. */
+  commissionRate: number | null;
+  commissionCad: number;
+  /** The shop's own promo code: it funds it. */
+  couponCad: number;
+  /** TPS and TVQ on the goods: paid to the shop, which remits them. */
+  taxesCad: number;
+  /** The shop's part of a refund given after delivery, taken back from its payouts. */
+  refundWithheldCad: number;
+  /** What the shop is owed; 0 on a cancelled order. */
+  shareCad: number;
 }
 
 /** Everyone who can cancel an order. `system` is the timer that gives up on finding a courier. */
@@ -674,4 +695,13 @@ export interface Coupon {
   endsAt: string | null;
   createdAt: string;
   active: boolean;
+  /** What the code has done for the shop. Absent against an API from before it was sent. */
+  stats?: {
+    /** Orders placed with it, cancelled ones left out. */
+    orders: number;
+    /** The goods those orders sold, at full price. */
+    salesCad: number;
+    /** What the discount cost the shop. */
+    discountCad: number;
+  };
 }

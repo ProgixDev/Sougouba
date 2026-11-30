@@ -13,7 +13,9 @@ export interface PayoutSummaryProps {
   commissionCad: number;
   /** TPS and TVQ on the goods, paid to the shop for it to remit. */
   taxesCad: number;
-  /** What the shop is paid: the four lines above, added up as the payouts add them. */
+  /** The shop's part of refunds given after delivery. */
+  refundsCad: number;
+  /** What the shop is paid: the lines above, added up as the payouts add them. */
   payoutCad: number;
   /** "7 jours", "30 jours" — the window these figures cover. */
   rangeLabel: string;
@@ -37,7 +39,7 @@ export interface PayoutSummaryProps {
  * it is a flat monthly charge, so pro-rating it across a 7-day window would
  * invent a number that appears on no invoice.
  */
-export function PayoutSummary({ goodsCad, couponsCad, commissionCad, taxesCad, payoutCad, rangeLabel }: PayoutSummaryProps) {
+export function PayoutSummary({ goodsCad, couponsCad, commissionCad, taxesCad, refundsCad, payoutCad, rangeLabel }: PayoutSummaryProps) {
   const t = useT();
   const plan = usePlatformPlan();
   return (
@@ -55,6 +57,7 @@ export function PayoutSummary({ goodsCad, couponsCad, commissionCad, taxesCad, p
           minor
         />
         <Row label={t('business.payout.taxes')} value={`+ ${formatCad(taxesCad)}`} minor />
+        {refundsCad > 0 ? <Row label={t('business.payout.refunds')} value={`− ${formatCad(refundsCad)}`} minor /> : null}
         <View className="h-px bg-border mt-0.5" />
         <Row label={t('business.payout.share')} value={formatCad(payoutCad)} emphasis />
       </View>
@@ -69,6 +72,11 @@ export function PayoutSummary({ goodsCad, couponsCad, commissionCad, taxesCad, p
       </View>
     </View>
   );
+}
+
+/** One line of a money breakdown — shared with `ShopShareCard`, so an order reads like the period. */
+export function PayoutRow(props: { label: string; value: string; minor?: boolean; emphasis?: boolean }) {
+  return <Row {...props} />;
 }
 
 function Row({

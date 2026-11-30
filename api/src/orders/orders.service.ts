@@ -490,6 +490,7 @@ export class OrdersService {
       courierCard: true,
       review: scope,
       shopIssue: scope === 'merchant',
+      shopShare: scope === 'merchant',
       // The dispute's thread and its photos: read when one order is opened,
       // by either side of it — never on a list, where nothing shows it.
       disputeThread: true,
@@ -639,6 +640,8 @@ export class OrdersService {
         revealPin: ownership.column === 'customer_id',
         courierCard: true,
         review: ownership.column === 'customer_id' ? 'customer' : 'merchant',
+        // The shop's figures add these up — Analytique's payout card among them.
+        shopShare: ownership.column === 'vendor_id',
         // No `shopIssue` here: the queue does not show it, and it is read when
         // the shop opens one order (`byId`) — one query less on every list read.
       }),

@@ -3,6 +3,7 @@ import { ConflictException, ForbiddenException, Inject, Injectable, InternalServ
 import type { Db, Tables } from '../db/client.js';
 import { DB } from '../db/db.module.js';
 import { unwrap } from '../db/unwrap.js';
+import { roundCad } from '../orders/pricing.js';
 import type { CreateCouponInput } from './dto/coupon.dto.js';
 
 /** Postgres's own "unique violation" — here, `coupons_code_unique`. */
@@ -22,6 +23,17 @@ export type CouponResponse = {
   createdAt: string;
   /** Whether a shopper typing it right now would get the discount. */
   active: boolean;
+  /** What the code has done for the shop — see `withStats`. */
+  stats: CouponStats;
+};
+
+export type CouponStats = {
+  /** Orders placed with it, cancelled ones left out. */
+  orders: number;
+  /** The goods those orders sold, at full price. */
+  salesCad: number;
+  /** What the discount cost the shop: it funds its own codes. */
+  discountCad: number;
 };
 
 /**
@@ -55,7 +67,7 @@ export class MerchantCouponsService {
         .limit(MAX_COUPONS_PER_SHOP)
     );
     const now = Date.now();
-    return rows.map((row) => toResponse(row, now));
+    return this.withStats(vendor.id, rows.map((row) => toResponse(row, now)));
   }
 
   /** One page, newest first, with the total — what the app's list scrolls through. */
@@ -70,7 +82,47 @@ export class MerchantCouponsService {
       .range(offset, offset + limit - 1);
     if (error) throw new InternalServerErrorException('Database request failed');
     const now = Date.now();
-    return { items: (data ?? []).map((row) => toResponse(row as Tables<'coupons'>, now)), total: count ?? 0, limit, offset };
+    const items = await this.withStats(vendor.id, (data ?? []).map((row) => toResponse(row as Tables<'coupons'>, now)));
+    return { items, total: count ?? 0, limit, offset };
+  }
+
+  /**
+   * Each code's orders, the goods they sold and what the discount cost, from
+   * the orders placed with it — cancelled ones left out, their discount never
+   * given. Added up here from the rows; a shop past PostgREST's row cap
+   * (1 000 orders with codes) would need the sum done in the database.
+   */
+  private async withStats(vendorId: string, coupons: Omit<CouponResponse, 'stats'>[]): Promise<CouponResponse[]> {
+    if (coupons.length === 0) return [];
+    const rows = await unwrap<{ coupon_code: string | null; subtotal_cad: number | string; coupon_discount_cad: number | string | null }[]>(
+      this.db
+        .from('orders')
+        .select('coupon_code, subtotal_cad, coupon_discount_cad')
+        .eq('vendor_id', vendorId)
+        .in(
+          'coupon_code',
+          coupons.map((c) => c.code)
+        )
+        .neq('status', 'cancelled')
+    );
+    const byCode = new Map<string, CouponStats>();
+    for (const row of rows) {
+      const key = (row.coupon_code ?? '').toUpperCase();
+      const stats = byCode.get(key) ?? { orders: 0, salesCad: 0, discountCad: 0 };
+      stats.orders += 1;
+      stats.salesCad += Number(row.subtotal_cad);
+      stats.discountCad += Number(row.coupon_discount_cad ?? 0);
+      byCode.set(key, stats);
+    }
+    return coupons.map((coupon) => {
+      const stats = byCode.get(coupon.code.toUpperCase());
+      return {
+        ...coupon,
+        stats: stats
+          ? { orders: stats.orders, salesCad: roundCad(stats.salesCad), discountCad: roundCad(stats.discountCad) }
+          : { orders: 0, salesCad: 0, discountCad: 0 },
+      };
+    });
   }
 
   async create(userId: string, input: CreateCouponInput): Promise<CouponResponse> {
@@ -110,7 +162,8 @@ export class MerchantCouponsService {
       if (error.code === UNIQUE_VIOLATION) throw new ConflictException(CODE_TAKEN);
       await unwrap(Promise.resolve({ data: null, error }));
     }
-    return toResponse(data as Tables<'coupons'>, now.getTime());
+    // A new code: no order has used it yet.
+    return { ...toResponse(data as Tables<'coupons'>, now.getTime()), stats: { orders: 0, salesCad: 0, discountCad: 0 } };
   }
 
   /**
@@ -126,7 +179,7 @@ export class MerchantCouponsService {
 
     const now = new Date();
     if (existing.ends_at && Date.parse(existing.ends_at) <= now.getTime()) {
-      return toResponse(existing, now.getTime());
+      return (await this.withStats(vendor.id, [toResponse(existing, now.getTime())]))[0];
     }
 
     const updated = await unwrap<Tables<'coupons'>>(
@@ -140,7 +193,7 @@ export class MerchantCouponsService {
     );
     // `ends_at` is exclusive, and it was just set to "now" — a millisecond on,
     // so the answer says inactive rather than depending on the clock's grain.
-    return toResponse(updated, now.getTime() + 1);
+    return (await this.withStats(vendor.id, [toResponse(updated, now.getTime() + 1)]))[0];
   }
 
   private async ownedVendor(userId: string): Promise<{ id: string; status: string }> {
@@ -166,7 +219,7 @@ export function isCouponActive(
   return true;
 }
 
-function toResponse(row: Tables<'coupons'>, nowMs: number): CouponResponse {
+function toResponse(row: Tables<'coupons'>, nowMs: number): Omit<CouponResponse, 'stats'> {
   const coupon = {
     id: row.id,
     code: row.code,

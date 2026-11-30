@@ -27,6 +27,13 @@ export interface RangeSummary {
    * and the commission. Before the monthly subscription.
    */
   payoutCad: number;
+  /** The shop's part of refunds given after delivery, taken back from its payouts. */
+  refundsCad: number;
+  /** Each promo code used in the window: orders, the goods they sold, what it cost. Costliest first. */
+  coupons: { code: string; orders: number; salesCad: number; discountCad: number }[];
+  /** Orders cancelled in the window, and the goods they would have sold. */
+  cancelledCount: number;
+  cancelledGoodsCad: number;
   orderCount: number;
   avgBasketCad: number;
   buckets: DayBucket[];
@@ -86,6 +93,10 @@ export function summariseOrders(orders: Order[], days: number, commissionRate: n
   let commissionCad = 0;
   let taxesCad = 0;
   let payoutCad = 0;
+  let refundsCad = 0;
+  let cancelledCount = 0;
+  let cancelledGoodsCad = 0;
+  const couponTotals = new Map<string, { orders: number; salesCad: number; discountCad: number }>();
   let orderCount = 0;
 
   for (const order of orders) {
@@ -93,20 +104,35 @@ export function summariseOrders(orders: Order[], days: number, commissionRate: n
     if (placed < start || placed >= end) continue;
 
     statusCounts[order.status] = (statusCounts[order.status] ?? 0) + 1;
-    if (order.status === 'cancelled') continue;
+    if (order.status === 'cancelled') {
+      cancelledCount += 1;
+      cancelledGoodsCad += order.subtotalCad;
+      continue;
+    }
 
-    // Order by order, rounded as the server rounds each one, so the sums land
-    // on the cent of what the shop is paid.
-    const coupon = order.couponDiscountCad ?? 0;
-    const commission = commissionOn(order.subtotalCad, commissionRate);
-    const taxes = order.gstCad + order.qstCad;
+    // Order by order, as the server works out each one: its own figures when
+    // it sent them (`shopShare`, the commission the order was placed at), the
+    // same rule otherwise — so the sums land on the cent of what is paid.
+    const share = order.shopShare;
+    const coupon = share?.couponCad ?? order.couponDiscountCad ?? 0;
+    const commission = share?.commissionCad ?? commissionOn(order.subtotalCad, commissionRate);
+    const taxes = share?.taxesCad ?? order.gstCad + order.qstCad;
+    const refund = share?.refundWithheldCad ?? 0;
     revenueCad += order.subtotalCad - coupon;
     goodsCad += order.subtotalCad;
     couponsCad += coupon;
     commissionCad += commission;
     taxesCad += taxes;
-    payoutCad += round2(order.subtotalCad + taxes - coupon - commission);
+    refundsCad += refund;
+    payoutCad += share?.shareCad ?? round2(order.subtotalCad + taxes - coupon - commission);
     orderCount += 1;
+    if (order.couponCode && coupon > 0) {
+      const used = couponTotals.get(order.couponCode) ?? { orders: 0, salesCad: 0, discountCad: 0 };
+      used.orders += 1;
+      used.salesCad += order.subtotalCad;
+      used.discountCad += coupon;
+      couponTotals.set(order.couponCode, used);
+    }
 
     const bucket = byDate.get(toKey(placed));
     if (bucket) {
@@ -138,6 +164,12 @@ export function summariseOrders(orders: Order[], days: number, commissionRate: n
     commissionCad: round2(commissionCad),
     taxesCad: round2(taxesCad),
     payoutCad: round2(payoutCad),
+    refundsCad: round2(refundsCad),
+    coupons: [...couponTotals.entries()]
+      .map(([code, c]) => ({ code, orders: c.orders, salesCad: round2(c.salesCad), discountCad: round2(c.discountCad) }))
+      .sort((a, b) => b.discountCad - a.discountCad),
+    cancelledCount,
+    cancelledGoodsCad: round2(cancelledGoodsCad),
     orderCount,
     avgBasketCad: orderCount > 0 ? round2(revenueCad / orderCount) : 0,
     buckets: buckets.map((b) => ({ ...b, revenueCad: round2(b.revenueCad) })),

@@ -21,7 +21,7 @@ import {
   COURIER_ISSUE_REASON_LABELS,
   SHOP_ISSUE_REASON_LABELS,
 } from '@/lib/statusMeta';
-import { formatCad, formatDateTime } from '@/lib/format';
+import { formatCad, formatDateTime, formatPercent } from '@/lib/format';
 import { t, useLocale } from '@/lib/i18n';
 import type { Order, ShopIssue, ShopIssueReason } from '@/lib/types';
 
@@ -111,11 +111,17 @@ export default function MerchantOrderDetailPage() {
             <Row label={t('portal.orders.detail.totals.gst')} value={formatCad(order.gstCad)} />
             <Row label={t('portal.orders.detail.totals.qst')} value={formatCad(order.qstCad)} />
             <Row label={t('portal.orders.detail.totals.delivery')} value={formatCad(order.deliveryFeeCad)} />
+            {/* The discounts the total already has off — without them the lines did not add up. */}
+            {order.pointsDiscountCad ? <Row label={t('portal.orders.detail.totals.points')} value={formatCad(-order.pointsDiscountCad)} /> : null}
+            {order.couponDiscountCad ? (
+              <Row label={t('portal.orders.detail.totals.coupon', { code: order.couponCode ?? '' })} value={formatCad(-order.couponDiscountCad)} />
+            ) : null}
             <Row label={t('portal.orders.detail.totals.total')} value={formatCad(order.totalCad)} strong />
           </div>
         </Card>
 
         <div className="flex flex-col gap-4">
+          <ShopShareCard order={order} />
           <Card className="p-5">
             <Text variant="subtitle" className="mb-3">
               {t('portal.orders.detail.deliveryTitle')}
@@ -267,6 +273,66 @@ function cancellationLine(who: string, reason: string | null, note: string | nul
   if (reason) return t('portal.orders.detail.cancelled.reason', { who, reason });
   if (note) return t('portal.orders.detail.cancelled.note', { who, note });
   return who;
+}
+
+/**
+ * What the shop gets from this order, line by line: the server's own figures
+ * (`order.shopShare`, worked out with the payouts' rule), so the order and the
+ * payout that includes it agree to the cent. The shopper's total above is not
+ * the shop's — its promo code comes off, Sougouba's points do not, the
+ * commission is on the full price and the taxes come to the shop to remit.
+ */
+function ShopShareCard({ order }: { order: Order }) {
+  useLocale();
+  const share = order.shopShare;
+  if (!share) return null;
+  return (
+    <Card className="p-5">
+      <Text variant="subtitle" className="mb-3">
+        {t('portal.orders.detail.share.title')}
+      </Text>
+      {order.status === 'cancelled' ? (
+        <Text variant="body" tone="muted">
+          {t('portal.orders.detail.share.cancelled')}
+        </Text>
+      ) : (
+        <>
+          <div className="flex flex-col gap-1.5">
+            <Row label={t('portal.orders.detail.share.goods')} value={formatCad(order.subtotalCad)} />
+            {share.couponCad > 0 && (
+              <Row label={t('portal.orders.detail.share.coupon', { code: order.couponCode ?? '' })} value={formatCad(-share.couponCad)} />
+            )}
+            <Row
+              label={t('portal.orders.detail.share.commission', {
+                rate: share.commissionRate !== null ? formatPercent(share.commissionRate) : '—',
+              })}
+              value={formatCad(-share.commissionCad)}
+            />
+            <Row label={t('portal.orders.detail.share.taxes')} value={`+${formatCad(share.taxesCad)}`} />
+            {share.refundWithheldCad > 0 && (
+              <Row label={t('portal.orders.detail.share.refunds')} value={formatCad(-share.refundWithheldCad)} />
+            )}
+          </div>
+          <div className="mt-3 flex items-baseline justify-between gap-3 border-t border-border pt-3">
+            <Text variant="body" className="font-semibold">
+              {t('portal.orders.detail.share.total')}
+            </Text>
+            <Text variant="title" className="tabular text-forest-700 dark:text-forest-300">
+              {formatCad(share.shareCad)}
+            </Text>
+          </div>
+          <Text variant="caption" tone="muted" className="mt-3">
+            {t('portal.orders.detail.share.taxesNote')}
+          </Text>
+          {order.pointsDiscountCad ? (
+            <Text variant="caption" tone="muted" className="mt-1">
+              {t('portal.orders.detail.share.pointsNote', { amount: formatCad(order.pointsDiscountCad) })}
+            </Text>
+          ) : null}
+        </>
+      )}
+    </Card>
+  );
 }
 
 function Row({ label, value, strong }: { label: string; value: string; strong?: boolean }) {

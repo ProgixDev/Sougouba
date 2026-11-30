@@ -24,3 +24,4 @@ export { StatColumns } from './StatColumns';
 export { SubscriptionHoldBanner } from './SubscriptionHoldBanner';
 export { ShopHoldLoading, SubscriptionPaywall } from './SubscriptionPaywall';
 export type { StatColumn } from './StatColumns';
+export { ShopShareCard } from './ShopShareCard';

@@ -1,6 +1,6 @@
 'use client';
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { CalendarClock, Copy, DollarSign, Percent, Sparkles, TicketPercent, TrendingUp, Users } from 'lucide-react';
+import { CalendarClock, Copy, DollarSign, Percent, Receipt, Sparkles, TicketPercent, TrendingUp, Users } from 'lucide-react';
 import { Card } from '@/components/ui/Card';
 import { PageHeader, KpiCard } from '@/components/insights/Insights';
 import { Text } from '@/components/ui/Text';
@@ -72,12 +72,15 @@ export default function MerchantCouponsPage() {
   const shown = filter === 'active' ? active : filter === 'ended' ? ended : coupons ?? [];
   const uses = coupons?.reduce((sum, c) => sum + c.usedCount, 0) ?? 0;
   const best = coupons?.reduce<Coupon | null>((top, c) => (c.usedCount > (top?.usedCount ?? 0) ? c : top), null) ?? null;
+  // What the codes cost the shop, and the sales they came with — it funds its own discounts.
+  const discountCad = coupons?.reduce((sum, c) => sum + (c.stats?.discountCad ?? 0), 0) ?? 0;
+  const salesCad = coupons?.reduce((sum, c) => sum + (c.stats?.salesCad ?? 0), 0) ?? 0;
 
   return (
     <div className="flex flex-col gap-6">
       <PageHeader icon={TicketPercent} title={t('nav.merchant.coupons')} description={t('portal.coupons.description')} />
 
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-3 sm:gap-4">
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-4 2xl:grid-cols-4">
         <KpiCard
           icon={TicketPercent}
           label={t('portal.coupons.kpi.active')}
@@ -99,6 +102,14 @@ export default function MerchantCouponsPage() {
           label={t('portal.coupons.kpi.best')}
           value={best ? best.code : '—'}
           hint={best ? t('portal.coupons.kpi.bestHint', { count: best.usedCount }) : t('portal.coupons.kpi.bestNone')}
+          loading={coupons === null && !failed}
+        />
+        <KpiCard
+          icon={Receipt}
+          tone="terracotta"
+          label={t('portal.coupons.kpi.discount')}
+          value={formatCad(discountCad)}
+          hint={t('portal.coupons.kpi.discountHint', { amount: formatCad(salesCad) })}
           loading={coupons === null && !failed}
         />
       </div>
@@ -267,6 +278,20 @@ function CouponTicket({ coupon, onEnd }: { coupon: Coupon; onEnd: () => void }) 
             </div>
           )}
         </div>
+        {coupon.stats && coupon.stats.orders > 0 && (
+          <dl className="grid grid-cols-3 gap-2 rounded-xl bg-muted/60 px-3 py-2.5">
+            {[
+              { label: t('portal.coupons.stats.orders'), value: formatNumber(coupon.stats.orders) },
+              { label: t('portal.coupons.stats.sales'), value: formatCad(coupon.stats.salesCad) },
+              { label: t('portal.coupons.stats.discount'), value: `−${formatCad(coupon.stats.discountCad)}` },
+            ].map((stat) => (
+              <div key={stat.label} className="min-w-0">
+                <dd className="truncate font-sans text-[0.875rem] font-bold tabular text-foreground">{stat.value}</dd>
+                <dt className="truncate font-sans text-[0.6875rem] text-muted-foreground">{stat.label}</dt>
+              </div>
+            ))}
+          </dl>
+        )}
         <span className="flex items-center gap-1.5 font-sans text-[0.75rem] text-muted-foreground">
           <CalendarClock size={13} /> {validity}
         </span>

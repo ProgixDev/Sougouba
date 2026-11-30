@@ -191,6 +191,7 @@ export default function BusinessAnalyticsScreen() {
                   couponsCad={summary.couponsCad}
                   commissionCad={summary.commissionCad}
                   taxesCad={summary.taxesCad}
+                  refundsCad={summary.refundsCad}
                   payoutCad={summary.payoutCad}
                   rangeLabel={rangeLabel}
                 />
@@ -237,6 +238,34 @@ export default function BusinessAnalyticsScreen() {
                 />
               )}
             </Reveal>
+
+            {/* What each promo code cost over the period: the shop funds its own,
+                and a code that sells little for a large discount shows here. */}
+            {summary.coupons.length > 0 ? (
+              <Reveal delay={100} className="mx-5 mt-4 rounded-[20px] bg-card p-4 gap-3">
+                <Text variant="label" tone="muted" className="text-[10px]">
+                  {t('business.analyticsScreen.coupons', { range: rangeLabel })}
+                </Text>
+                {summary.coupons.map((coupon) => (
+                  <View key={coupon.code} className="flex-row items-center justify-between gap-3">
+                    <View className="flex-1 gap-0.5">
+                      <Text variant="caption" weight="bold" numberOfLines={1}>
+                        {coupon.code}
+                      </Text>
+                      <Text variant="caption" tone="muted" className="text-[12px]">
+                        {t('business.analyticsScreen.couponUse', { count: coupon.orders, amount: formatCad(coupon.salesCad) })}
+                      </Text>
+                    </View>
+                    <Text variant="caption" weight="semibold" style={{ fontVariant: ['tabular-nums'] }}>
+                      − {formatCad(coupon.discountCad)}
+                    </Text>
+                  </View>
+                ))}
+                <Text variant="caption" tone="muted" className="text-[12px] leading-[18px]">
+                  {t('business.analyticsScreen.couponsNote')}
+                </Text>
+              </Reveal>
+            ) : null}
 
             <Reveal delay={120} className="mx-5 mt-4 rounded-[20px] bg-card p-4 gap-4">
               <Text variant="label" tone="muted" className="text-[10px]">
@@ -302,6 +331,14 @@ export default function BusinessAnalyticsScreen() {
                     ))}
                 </View>
               )}
+              {summary.cancelledCount > 0 ? (
+                <Text variant="caption" tone="muted" className="text-[12px]">
+                  {t('business.analyticsScreen.cancelled', {
+                    count: summary.cancelledCount,
+                    amount: formatCad(summary.cancelledGoodsCad),
+                  })}
+                </Text>
+              ) : null}
             </Reveal>
           </>
         )}
