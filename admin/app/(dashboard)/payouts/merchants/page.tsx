@@ -1,8 +1,7 @@
 'use client';
 import { useCallback, useEffect, useState } from 'react';
-import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { Banknote, CircleAlert, Send, Store, UserX } from 'lucide-react';
+import { Banknote, CircleAlert, Send, UserX } from 'lucide-react';
 import { Card } from '@/components/ui/Card';
 import { Text } from '@/components/ui/Text';
 import { Button } from '@/components/ui/Button';
@@ -11,6 +10,7 @@ import { DataTable, type Column } from '@/components/data/DataTable';
 import { ConfirmDialog } from '@/components/ConfirmDialog';
 import { useToast } from '@/components/Toast';
 import { Avatar, KpiCard, PageHeader, SectionCard } from '@/components/insights/Insights';
+import { PayoutsSwitch } from '@/components/payouts/PayoutsSwitch';
 import {
   FAILURE_REASON_LABELS,
   getMerchantsOwed,
@@ -221,14 +221,11 @@ export default function MerchantPayoutsPage() {
   return (
     <div className="mx-auto flex max-w-content flex-col gap-6">
       <PageHeader
-        icon={Store}
-        title={t('payouts.merchants.title')}
+        icon={Banknote}
+        title={t('payouts.title')}
         description={t('payouts.merchants.description')}
         actions={
           <>
-            <Link href="/payouts" className="font-sans text-[0.8125rem] font-semibold text-muted-foreground hover:text-foreground">
-              {t('payouts.merchants.couriersLink')}
-            </Link>
             {can('payouts.run') && (
               <Button onClick={() => setConfirming(true)} disabled={!owed?.enabled || payable.length === 0 || running}>
                 <Send size={15} />
@@ -238,6 +235,8 @@ export default function MerchantPayoutsPage() {
           </>
         }
       />
+
+      <PayoutsSwitch current="merchants" merchantsOwed={owed} />
 
       {failed && (
         <Text variant="body" tone="destructive">

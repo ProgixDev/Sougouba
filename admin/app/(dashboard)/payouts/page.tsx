@@ -1,6 +1,5 @@
 'use client';
 import { Suspense, useCallback, useEffect, useState } from 'react';
-import Link from 'next/link';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { Banknote, CalendarClock, CircleAlert, Search, Send, UserX } from 'lucide-react';
 import { Card } from '@/components/ui/Card';
@@ -12,6 +11,7 @@ import { DataTable, type Column } from '@/components/data/DataTable';
 import { ConfirmDialog } from '@/components/ConfirmDialog';
 import { useToast } from '@/components/Toast';
 import { Avatar, KpiCard, PageHeader, SectionCard } from '@/components/insights/Insights';
+import { PayoutsSwitch } from '@/components/payouts/PayoutsSwitch';
 import {
   FAILURE_REASON_LABELS,
   getPayoutInsights,
@@ -430,9 +430,6 @@ function Payouts() {
         description={translate('payouts.description')}
         actions={
           <>
-            <Link href="/payouts/merchants" className="font-sans text-[0.8125rem] font-semibold text-muted-foreground hover:text-foreground">
-              {translate('payouts.merchantsLink')}
-            </Link>
             {tab === 'owed' ? (
               <ExportButton
                 name="virements-a-payer"
@@ -458,6 +455,8 @@ function Payouts() {
           </>
         }
       />
+
+      <PayoutsSwitch current="couriers" couriersOwedCad={insights ? insights.owedCad : null} />
 
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <KpiCard

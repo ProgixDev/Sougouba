@@ -19,7 +19,13 @@ export const payouts: Shape<typeof fr> = {
   // ── /payouts: the couriers ────────────────────────────────────────────────
   title: 'Payouts',
   description: 'What the platform owes couriers, and the payout history.',
-  merchantsLink: 'Shop payouts',
+  switch: {
+    label: 'Couriers or shops',
+    couriers: 'Couriers',
+    merchants: 'Shops',
+    owed: '{amount} to pay out',
+    notOpen: 'Not open yet',
+  },
   runButton: 'Run payouts',
   searchPlaceholder: 'Search for a courier…',
   attemptStatus: {
@@ -170,9 +176,7 @@ export const payouts: Shape<typeof fr> = {
 
   // ── /payouts/merchants: the shops ─────────────────────────────────────────
   merchants: {
-    title: 'Shop payouts',
     description: 'What the platform owes shops for delivered orders, and the payouts made.',
-    couriersLink: 'Courier payouts',
     runButton: 'Pay shops',
     loadFailed: 'Could not load the shops’ balances. Reload the page.',
     status: {

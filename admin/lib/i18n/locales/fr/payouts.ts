@@ -25,7 +25,14 @@ export const payouts = {
   // ── /payouts: the couriers ────────────────────────────────────────────────
   title: 'Virements',
   description: 'Ce que la plateforme doit aux livreurs, et l’historique des virements.',
-  merchantsLink: 'Versements aux commerces',
+  /** The two sides of « Virements », at the top of both pages — `components/payouts/PayoutsSwitch.tsx`. */
+  switch: {
+    label: 'Livreurs ou commerces',
+    couriers: 'Livreurs',
+    merchants: 'Commerces',
+    owed: '{amount} à verser',
+    notOpen: 'Pas encore ouverts',
+  },
   runButton: 'Lancer les virements',
   searchPlaceholder: 'Rechercher un livreur…',
   attemptStatus: {
@@ -176,9 +183,7 @@ export const payouts = {
 
   // ── /payouts/merchants: the shops ─────────────────────────────────────────
   merchants: {
-    title: 'Versements aux commerces',
     description: 'Ce que la plateforme doit aux commerces pour les commandes livrées, et les versements effectués.',
-    couriersLink: 'Virements des livreurs',
     runButton: 'Payer les commerces',
     loadFailed: 'Impossible de charger les soldes des commerces. Rechargez la page.',
     status: {
