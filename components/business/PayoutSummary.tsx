@@ -6,10 +6,15 @@ import { formatCad, formatPercent } from '@/lib/format';
 import { usePlatformPlan } from '@/data/queries';
 
 export interface PayoutSummaryProps {
-  /** Goods sold over the selected range. */
-  salesCad: number;
+  /** Goods sold over the selected range, at full price. */
+  goodsCad: number;
+  /** The shop's own promo codes — it funds them. */
+  couponsCad: number;
   commissionCad: number;
-  netCad: number;
+  /** TPS and TVQ on the goods, paid to the shop for it to remit. */
+  taxesCad: number;
+  /** What the shop is paid: the four lines above, added up as the payouts add them. */
+  payoutCad: number;
   /** "7 jours", "30 jours" — the window these figures cover. */
   rangeLabel: string;
 }
@@ -23,11 +28,16 @@ export interface PayoutSummaryProps {
  * it as arithmetic, and three unrelated figures would leave them doing the
  * subtraction themselves.
  *
+ * It adds up the way the payouts do (`api/src/orders/split.ts`), so the total
+ * is the money that arrives: the promo codes the shop offered come off, and the
+ * TPS and TVQ are added — they are paid to the shop, which remits them. Left
+ * out, the card announced 71 $ less than a week's payout.
+ *
  * The monthly subscription is named but deliberately not folded into the total:
  * it is a flat monthly charge, so pro-rating it across a 7-day window would
  * invent a number that appears on no invoice.
  */
-export function PayoutSummary({ salesCad, commissionCad, netCad, rangeLabel }: PayoutSummaryProps) {
+export function PayoutSummary({ goodsCad, couponsCad, commissionCad, taxesCad, payoutCad, rangeLabel }: PayoutSummaryProps) {
   const t = useT();
   const plan = usePlatformPlan();
   return (
@@ -37,19 +47,26 @@ export function PayoutSummary({ salesCad, commissionCad, netCad, rangeLabel }: P
       </Text>
 
       <View className="gap-2.5">
-        <Row label={t('business.payout.sales')} value={formatCad(salesCad)} />
+        <Row label={t('business.payout.sales')} value={formatCad(goodsCad)} />
+        {couponsCad > 0 ? <Row label={t('business.payout.coupons')} value={`− ${formatCad(couponsCad)}`} minor /> : null}
         <Row
           label={t('business.payout.commission', { rate: formatPercent(plan.commissionRate) })}
           value={`− ${formatCad(commissionCad)}`}
           minor
         />
+        <Row label={t('business.payout.taxes')} value={`+ ${formatCad(taxesCad)}`} minor />
         <View className="h-px bg-border mt-0.5" />
-        <Row label={t('business.payout.netSales')} value={formatCad(netCad)} emphasis />
+        <Row label={t('business.payout.share')} value={formatCad(payoutCad)} emphasis />
       </View>
 
-      <Text variant="caption" tone="muted" className="text-[12px] leading-[18px]">
-        {t('business.payout.subscriptionNote', { amount: formatCad(plan.monthlySubscriptionCad) })}
-      </Text>
+      <View className="gap-1">
+        <Text variant="caption" tone="muted" className="text-[12px] leading-[18px]">
+          {t('business.payout.taxesNote')}
+        </Text>
+        <Text variant="caption" tone="muted" className="text-[12px] leading-[18px]">
+          {t('business.payout.subscriptionNote', { amount: formatCad(plan.monthlySubscriptionCad) })}
+        </Text>
+      </View>
     </View>
   );
 }

@@ -169,14 +169,15 @@ export default function BusinessDashboardScreen() {
     return orders.filter((o) => new Date(o.createdAt).toDateString() === today);
   }, [orders]);
 
-  // Subtotals, matching `summariseOrders` — the same word must not mean the
-  // order total here and the goods sold on Analytique. Neither the TPS/TVQ the
-  // shop remits nor the delivery fee it never sees is a receipt.
+  // Subtotals less the shop's promo codes, matching `summariseOrders` — the
+  // same word must not mean the order total here and the goods sold on
+  // Analytique. Neither the TPS/TVQ the shop remits nor the delivery fee it
+  // never sees is a receipt.
   const todayRevenue = useMemo(
     () =>
       todayOrders
         .filter((o) => o.status !== 'cancelled')
-        .reduce((sum, o) => sum + o.subtotalCad, 0),
+        .reduce((sum, o) => sum + o.subtotalCad - (o.couponDiscountCad ?? 0), 0),
     [todayOrders]
   );
 

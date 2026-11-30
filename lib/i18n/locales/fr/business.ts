@@ -204,10 +204,13 @@ export const business = {
     body: 'Fixés par Sougouba selon la distance jusqu’au client, et payés par lui en plus du total. Vous n’avez rien à saisir.',
   },
   payout: {
-    netSales: 'Net des ventes',
     title: 'Reversement · %{range}',
     sales: 'Ventes',
+    coupons: 'Vos codes promo',
     commission: 'Commission Sougouba (%{rate})',
+    taxes: 'TPS et TVQ perçues',
+    share: 'Votre part',
+    taxesNote: 'Les TPS et TVQ vous sont versées avec vos ventes : c’est à vous de les remettre au gouvernement.',
     subscriptionNote: 'Abonnement de %{amount} par mois facturé séparément.',
   },
   /** The weekly payment and the Stripe account it lands in — `components/business/MerchantPayoutCard.tsx`. */

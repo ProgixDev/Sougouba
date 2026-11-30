@@ -187,9 +187,11 @@ export default function BusinessAnalyticsScreen() {
             <View className="px-5 pt-4">
               <Reveal delay={40}>
                 <PayoutSummary
-                  salesCad={summary.revenueCad}
+                  goodsCad={summary.goodsCad}
+                  couponsCad={summary.couponsCad}
                   commissionCad={summary.commissionCad}
-                  netCad={summary.netCad}
+                  taxesCad={summary.taxesCad}
+                  payoutCad={summary.payoutCad}
                   rangeLabel={rangeLabel}
                 />
               </Reveal>

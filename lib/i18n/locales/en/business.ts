@@ -201,10 +201,13 @@ export const business: Widen<typeof reference> = {
     body: 'Set by Sougouba by distance to the customer, and paid by them on top of the total. There is nothing for you to enter.',
   },
   payout: {
-    netSales: 'Net of sales',
     title: 'Payout · %{range}',
     sales: 'Sales',
+    coupons: 'Your promo codes',
     commission: 'Sougouba commission (%{rate})',
+    taxes: 'GST and QST collected',
+    share: 'Your share',
+    taxesNote: 'GST and QST are paid to you with your sales: it is up to you to remit them to the government.',
     subscriptionNote: 'The %{amount} monthly subscription is billed separately.',
   },
   payouts: {

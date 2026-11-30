@@ -11,12 +11,22 @@ export interface DayBucket {
 }
 
 export interface RangeSummary {
-  /** Goods sold — see the note on `summariseOrders`. */
+  /** Goods sold, less the shop's own promo codes — see the note on `summariseOrders`. */
   revenueCad: number;
-  /** Sougouba's 12 % cut of `revenueCad`. */
+  /** The goods at full price, promo codes not taken off: what the commission is charged on. */
+  goodsCad: number;
+  /** The promo codes the shop offered. It funds them itself. */
+  couponsCad: number;
+  /** Sougouba's commission, on the goods at full price. */
   commissionCad: number;
-  /** What reaches the merchant from these sales, before the monthly subscription. */
-  netCad: number;
+  /** TPS and TVQ on the goods: paid to the shop, which remits them. */
+  taxesCad: number;
+  /**
+   * What the shop is paid for these sales, by the payouts' own rule
+   * (`api/src/orders/split.ts`): goods and their taxes, less its promo codes
+   * and the commission. Before the monthly subscription.
+   */
+  payoutCad: number;
   orderCount: number;
   avgBasketCad: number;
   buckets: DayBucket[];
@@ -32,7 +42,8 @@ export interface RangeSummary {
  * `statusCounts` — a shop needs to see its cancellation rate, but cancelled
  * money was never earned.
  *
- * **Revenue is the product subtotal, not the order total.** It used to be
+ * **Revenue is the product subtotal, not the order total**, less the promo codes
+ * the shop offered — it funds them, so they are money it did not take. It used to be
  * `order.totalCad`, which was already generous — the delivery fee in it pays the
  * delivery, not the shop — and became plainly wrong once orders started carrying
  * TPS and TVQ, money the merchant collects on the government's behalf and does
@@ -45,6 +56,11 @@ export interface RangeSummary {
 export function summariseOrders(orders: Order[], days: number, commissionRate: number, now = new Date()): RangeSummary {
   const start = startOfDay(now);
   start.setDate(start.getDate() - (days - 1));
+  // The window's end too. The previous period is this same summary taken
+  // `days` earlier, and without an end it took in this period's orders as well:
+  // a first week compared with itself read "+0 %" instead of "—".
+  const end = startOfDay(now);
+  end.setDate(end.getDate() + 1);
 
   const buckets: DayBucket[] = [];
   const byDate = new Map<string, DayBucket>();
@@ -65,21 +81,36 @@ export function summariseOrders(orders: Order[], days: number, commissionRate: n
   const productTotals = new Map<ID, { name: string; qty: number; revenueCad: number }>();
 
   let revenueCad = 0;
+  let goodsCad = 0;
+  let couponsCad = 0;
+  let commissionCad = 0;
+  let taxesCad = 0;
+  let payoutCad = 0;
   let orderCount = 0;
 
   for (const order of orders) {
     const placed = new Date(order.createdAt);
-    if (placed < start) continue;
+    if (placed < start || placed >= end) continue;
 
     statusCounts[order.status] = (statusCounts[order.status] ?? 0) + 1;
     if (order.status === 'cancelled') continue;
 
-    revenueCad += order.subtotalCad;
+    // Order by order, rounded as the server rounds each one, so the sums land
+    // on the cent of what the shop is paid.
+    const coupon = order.couponDiscountCad ?? 0;
+    const commission = commissionOn(order.subtotalCad, commissionRate);
+    const taxes = order.gstCad + order.qstCad;
+    revenueCad += order.subtotalCad - coupon;
+    goodsCad += order.subtotalCad;
+    couponsCad += coupon;
+    commissionCad += commission;
+    taxesCad += taxes;
+    payoutCad += round2(order.subtotalCad + taxes - coupon - commission);
     orderCount += 1;
 
     const bucket = byDate.get(toKey(placed));
     if (bucket) {
-      bucket.revenueCad += order.subtotalCad;
+      bucket.revenueCad += order.subtotalCad - coupon;
       bucket.orderCount += 1;
     }
 
@@ -100,13 +131,13 @@ export function summariseOrders(orders: Order[], days: number, commissionRate: n
     .sort((a, b) => b.qty - a.qty)
     .slice(0, 5);
 
-  const sales = round2(revenueCad);
-  const commissionCad = commissionOn(sales, commissionRate);
-
   return {
-    revenueCad: sales,
-    commissionCad,
-    netCad: round2(sales - commissionCad),
+    revenueCad: round2(revenueCad),
+    goodsCad: round2(goodsCad),
+    couponsCad: round2(couponsCad),
+    commissionCad: round2(commissionCad),
+    taxesCad: round2(taxesCad),
+    payoutCad: round2(payoutCad),
     orderCount,
     avgBasketCad: orderCount > 0 ? round2(revenueCad / orderCount) : 0,
     buckets: buckets.map((b) => ({ ...b, revenueCad: round2(b.revenueCad) })),

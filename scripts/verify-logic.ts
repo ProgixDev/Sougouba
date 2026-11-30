@@ -356,16 +356,12 @@ const tanit = seedOrders.filter((o) => o.vendorId === 'vnd_boulangerie_tanit');
 const s30 = summariseOrders(tanit, 30, 0.12, NOW);
 
 check('30 buckets for a 30-day range', s30.buckets.length === 30, String(s30.buckets.length));
-// Revenue is the goods sold: neither the taxes the shop remits nor the delivery
-// fee it never sees belong in a figure labelled "Recettes".
+// Revenue is the goods sold, less the shop's own promo codes: neither the taxes
+// the shop remits nor the delivery fee it never sees belong in "Recettes".
+const inRange30 = tanit.filter((o) => o.status !== 'cancelled' && new Date(o.createdAt) >= rangeStart && new Date(o.createdAt) <= NOW);
 check(
-  'revenue equals sum of non-cancelled subtotals in range',
-  Math.abs(
-    s30.revenueCad -
-      tanit
-        .filter((o) => o.status !== 'cancelled' && new Date(o.createdAt) >= rangeStart)
-        .reduce((sum, o) => sum + o.subtotalCad, 0)
-  ) < 0.01,
+  'revenue equals non-cancelled subtotals less promo codes, in range',
+  Math.abs(s30.revenueCad - inRange30.reduce((sum, o) => sum + o.subtotalCad - (o.couponDiscountCad ?? 0), 0)) < 0.01,
   String(s30.revenueCad)
 );
 check(
@@ -375,11 +371,29 @@ check(
       .filter((o) => o.status !== 'cancelled' && new Date(o.createdAt) >= rangeStart)
       .reduce((sum, o) => sum + o.totalCad, 0)
 );
+// The payout card adds up as `api/src/orders/split.ts` pays: the commission on
+// the goods at full price, the shop's promo codes off, its TPS/TVQ added. Each
+// order is rounded on its own, as the server rounds it, hence the tolerance.
+const cents = 0.005 * Math.max(s30.orderCount, 1) + 0.01;
 check(
-  'commission is 12% of sales and net is the remainder',
-  Math.abs(s30.commissionCad - s30.revenueCad * 0.12) < 0.01 &&
-    Math.abs(s30.netCad + s30.commissionCad - s30.revenueCad) < 0.01,
-  `${s30.commissionCad} / ${s30.netCad}`
+  'commission is 12% of the goods at full price',
+  Math.abs(s30.commissionCad - s30.goodsCad * 0.12) < cents,
+  `${s30.commissionCad} vs ${s30.goodsCad * 0.12}`
+);
+check(
+  "the shop's share is goods + taxes - promo codes - commission",
+  Math.abs(s30.payoutCad - (s30.goodsCad + s30.taxesCad - s30.couponsCad - s30.commissionCad)) < cents,
+  `${s30.payoutCad}`
+);
+check('revenue is the goods less promo codes', Math.abs(s30.revenueCad - (s30.goodsCad - s30.couponsCad)) < 0.01);
+// The previous period ends where this one starts: an order placed now is not in
+// a window ending a week ago — it was, and a first week compared with itself.
+const lastWeek = new Date(NOW);
+lastWeek.setDate(lastWeek.getDate() - 7);
+const justNow = { ...tanit[0], status: 'delivered' as const, createdAt: NOW.toISOString() };
+check(
+  'an order placed now is outside a window that ended a week ago',
+  summariseOrders([justNow], 7, 0.12, lastWeek).orderCount === 0 && summariseOrders([justNow], 7, 0.12, NOW).orderCount === 1
 );
 // The seed is dated relative to launch, so a shop always has recent trade. A
 // zero here means the generator stopped producing, not that the maths is wrong.
@@ -395,7 +409,7 @@ check(
 
 // Cancelled money must never appear in revenue, but must appear in the mix.
 const adjoa = seedOrders.filter((o) => o.vendorId === 'vnd_mama_adjoa');
-const sAdjoa = summariseOrders(adjoa, 60, NOW);
+const sAdjoa = summariseOrders(adjoa, 60, 0.12, NOW);
 const cancelledTotal = adjoa
   .filter((o) => o.status === 'cancelled')
   .reduce((sum, o) => sum + o.subtotalCad, 0);
@@ -404,7 +418,9 @@ check(
   'cancelled revenue excluded',
   Math.abs(
     sAdjoa.revenueCad -
-      adjoa.filter((o) => o.status !== 'cancelled').reduce((sum, o) => sum + o.subtotalCad, 0)
+      adjoa
+        .filter((o) => o.status !== 'cancelled')
+        .reduce((sum, o) => sum + o.subtotalCad - (o.couponDiscountCad ?? 0), 0)
   ) < 0.01
 );
 check('cancelled still counted in statusCounts', (sAdjoa.statusCounts.cancelled ?? 0) > 0);
@@ -412,7 +428,7 @@ check('orderCount excludes cancelled', sAdjoa.orderCount === adjoa.filter((o) =>
 check('top products sorted by qty desc', sAdjoa.topProducts.every((p, i, arr) => i === 0 || arr[i - 1].qty >= p.qty));
 
 // Empty range must not divide by zero.
-const empty = summariseOrders([], 7, NOW);
+const empty = summariseOrders([], 7, 0.12, NOW);
 check('empty range → zero avg basket, no NaN', empty.avgBasketCad === 0 && !Number.isNaN(empty.avgBasketCad));
 check('empty range still yields buckets', empty.buckets.length === 7);
 
