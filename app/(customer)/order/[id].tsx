@@ -1,5 +1,5 @@
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
-import { CircleX, MapPin, MessageSquareWarning, ReceiptText, Sparkles, Star, Store } from 'lucide-react-native';
+import { CircleX, Headset, MapPin, MessageSquareWarning, ReceiptText, Sparkles, Star, Store } from 'lucide-react-native';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Pressable, ScrollView, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -18,7 +18,7 @@ import { loyaltyApi, ordersApi, vendorsApi } from '@/data/api';
 import type { Courier, CustomerCancelReason, DisputeReason, Order, Vendor } from '@/data/types';
 import { canCustomerCancel, cancellationReasonKey, cancelledByKey } from '@/lib/cancellation';
 import { formatCad, formatDate, formatTime } from '@/lib/format';
-import { canOpenDispute, canReview, disputeReasonKey, disputeStatusKey, isDisputeSettled } from '@/lib/disputes';
+import { canAskSupportAbout, canOpenDispute, canReview, disputeReasonKey, disputeStatusKey, isDisputeSettled } from '@/lib/disputes';
 import { useT } from '@/lib/i18n/useT';
 import { isActiveStatus, orderStatusKey, orderStatusTone } from '@/lib/orderStatus';
 import { dynamicRoutes, routes } from '@/lib/routes';
@@ -499,6 +499,17 @@ export default function OrderDetailScreen() {
                 fullWidth
                 icon={<MessageSquareWarning size={17} color={colors.primary} strokeWidth={2.2} />}
                 onPress={() => setReporting(true)}
+              />
+            ) : null}
+            {/* A cancelled order has no dispute to open: questions about it — the refund, mostly — go to support. */}
+            {canAskSupportAbout(order) ? (
+              <Button
+                label={t('customer.orderDetail.contactSupport')}
+                variant="outline"
+                size="md"
+                fullWidth
+                icon={<Headset size={17} color={colors.primary} strokeWidth={2.2} />}
+                onPress={() => router.push(routes.accountSupport)}
               />
             ) : null}
           </View>

@@ -39,19 +39,36 @@ export function disputeReasonKey(reason: DisputeReason): MessageKey {
 /**
  * Whether an order can still be reported on.
  *
- * Only once it has finished: while an order is in flight the status timeline is
- * the answer to "where is it?", and a dispute raised against a shop still
- * packing the bag is a support ticket about nothing. A cancelled order stays
- * disputable — being charged for one is exactly the kind of thing to report.
+ * Only once it has been delivered: while an order is in flight the status
+ * timeline is the answer to "where is it?", and a dispute raised against a shop
+ * still packing the bag is a support ticket about nothing.
+ *
+ * ⚠️ This is the server's rule (`disputableOrder` in the API), and has to stay
+ * it. It used to be wider — a cancelled order kept the button — and the form it
+ * opened was refused on sending: the shopper wrote their complaint and got an
+ * error. A cancelled order is refunded without anyone asking; what is left to
+ * say about one goes to support (`canAskSupportAbout`).
  */
 export function canOpenDispute(order: Order): boolean {
   if (order.dispute) return false;
-  return order.status === 'delivered' || order.status === 'cancelled';
+  return order.status === 'delivered';
+}
+
+/**
+ * Whether the order's screen offers the way to support.
+ *
+ * A cancelled order has no dispute to open and nothing to rate, and it is the
+ * one where money is on the shopper's mind — a refund not yet seen on the card,
+ * a cancellation they did not ask for. The assistant knows the order and the
+ * refund rules, and hands over to a person when asked.
+ */
+export function canAskSupportAbout(order: Order): boolean {
+  return order.status === 'cancelled';
 }
 
 /**
  * Whether the shopper can still rate this order: delivered, and not rated yet.
- * A cancelled order has nothing to rate — what went wrong there is a dispute.
+ * A cancelled order has nothing to rate — what went wrong there is for support.
  */
 export function canReview(order: Order): boolean {
   return order.status === 'delivered' && !order.review;

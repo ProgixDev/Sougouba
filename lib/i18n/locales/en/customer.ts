@@ -202,6 +202,7 @@ export const customer: Widen<typeof reference> = {
     yourCourier: 'Your courier',
     issueReported: 'Problem reported',
     reportProblem: 'Report a problem',
+    contactSupport: 'A question? Write to support',
     delivered: 'Order delivered',
     shopReply: 'Reply from the shop',
     replyPending: 'The shop has been notified. You will see their reply here.',

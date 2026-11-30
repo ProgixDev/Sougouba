@@ -210,6 +210,8 @@ export const customer = {
     yourCourier: 'Votre livreur',
     issueReported: 'Problème signalé',
     reportProblem: 'Signaler un problème',
+    /** On a cancelled order, where there is no dispute to open. */
+    contactSupport: 'Une question ? Écrire au support',
     delivered: 'Commande livrée',
     shopReply: 'Réponse du commerce',
     replyPending: 'Le commerce a été informé. Vous verrez sa réponse ici.',
