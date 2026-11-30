@@ -18,8 +18,8 @@ const MEMORY_CATCH_UP_MS = 10 * 60 * 1000;
 
 /**
  * The weekly payouts — couriers, then shops — on the day and at the hour the
- * back office sets (`platform_settings.payout_weekday` / `payout_time`, Montréal
- * time; Friday 03:00 unless changed: after the week's last deliveries, before
+ * back office sets (`platform_settings.payout_weekday` / `payout_time` /
+ * `payout_time_zone`; Friday 03:00, Montréal, unless changed: after the week's last deliveries, before
  * anyone checks their earnings in the morning).
  *
  * No fixed timer: a tick every minute asks whether the run is due, and claims it

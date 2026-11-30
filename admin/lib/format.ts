@@ -58,6 +58,34 @@ export function formatClock(time: string): string {
   );
 }
 
+/** The Canadian zones, by the city a reader knows them by. */
+const ZONE_CITIES: Record<string, string> = {
+  'America/Montreal': 'Montréal',
+  'America/Toronto': 'Toronto',
+  'America/Halifax': 'Halifax',
+  'America/St_Johns': 'St. John’s',
+  'America/Winnipeg': 'Winnipeg',
+  'America/Regina': 'Regina',
+  'America/Edmonton': 'Edmonton',
+  'America/Vancouver': 'Vancouver',
+};
+
+/**
+ * A time zone as a reader names it, with its offset today: « Montréal (UTC−5) »,
+ * "Africa/Algiers (GMT+1)". The bare name for a zone this browser does not know.
+ */
+export function timeZoneLabel(timeZone: string): string {
+  const name = ZONE_CITIES[timeZone] ?? timeZone.replace(/_/g, ' ');
+  try {
+    const offset = new Intl.DateTimeFormat(intlLocale, { timeZone, timeZoneName: 'shortOffset' })
+      .formatToParts(new Date())
+      .find((part) => part.type === 'timeZoneName')?.value;
+    return offset ? `${name} (${offset})` : name;
+  } catch {
+    return name;
+  }
+}
+
 /** A `yyyy-mm-dd` day with its weekday: « vendredi 4 décembre ». */
 export function formatWeekdayDate(day: string): string {
   return formatter('weekdayDate', (l) => new Intl.DateTimeFormat(l, { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' })).format(

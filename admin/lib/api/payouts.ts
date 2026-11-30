@@ -37,10 +37,12 @@ export interface PayoutInsights {
 export interface PayoutScheduleView {
   /** 0 Sunday … 6 Saturday. */
   payoutWeekday: number;
-  /** `HH:MM`, Montréal time. */
+  /** `HH:MM`, on a clock in `payoutTimeZone`. */
   payoutTime: string;
+  /** The IANA zone the day and hour are read in. Absent from an API older than migration 0077: Montréal. */
+  payoutTimeZone?: string;
   nextPayoutAt: string;
-  /** `yyyy-mm-dd`, in Montréal. */
+  /** `yyyy-mm-dd`, in that zone. */
   nextPayoutOn: string;
 }
 

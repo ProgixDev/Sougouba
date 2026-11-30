@@ -556,6 +556,11 @@ export interface PlatformSettings {
   payoutWeekday?: number;
   payoutTime?: string;
   /**
+   * The IANA time zone that day and hour are read in — `America/Montreal`.
+   * Absent from an API or a database older than migration 0077.
+   */
+  payoutTimeZone?: string;
+  /**
    * The delivery fee bands, nearest first; the last has `maxKm: null`, no upper
    * limit. Absent from an API or a database older than migration 0076.
    */

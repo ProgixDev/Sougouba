@@ -1716,6 +1716,7 @@ export type Database = {
           courier_late_release_min: number
           delivery_fee_tiers: Json
           payout_time: string
+          payout_time_zone: string
           payout_weekday: number
           payouts_last_run_at: string | null
           courier_late_remind_min: number
@@ -1747,6 +1748,7 @@ export type Database = {
           courier_late_release_min?: number
           delivery_fee_tiers?: Json
           payout_time?: string
+          payout_time_zone?: string
           payout_weekday?: number
           payouts_last_run_at?: string | null
           courier_late_remind_min?: number
@@ -1778,6 +1780,7 @@ export type Database = {
           courier_late_release_min?: number
           delivery_fee_tiers?: Json
           payout_time?: string
+          payout_time_zone?: string
           payout_weekday?: number
           payouts_last_run_at?: string | null
           courier_late_remind_min?: number

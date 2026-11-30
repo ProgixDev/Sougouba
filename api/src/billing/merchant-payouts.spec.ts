@@ -298,7 +298,9 @@ describe('nextPayoutDate', () => {
     // Friday 02:00 in Montréal: today's is still ahead.
     expect(nextPayoutDate(new Date('2026-12-04T07:00:00Z'))).toBe('2026-12-04');
     // Another day set in the back office.
-    expect(nextPayoutDate(new Date('2026-11-30T12:00:00Z'), { weekday: 1, time: '19:40' })).toBe('2026-11-30');
+    expect(nextPayoutDate(new Date('2026-11-30T12:00:00Z'), { weekday: 1, time: '19:40', timeZone: 'America/Montreal' })).toBe('2026-11-30');
+    // The same setting on an Algiers clock: by 19:00 UTC Monday's 19:40 there has passed.
+    expect(nextPayoutDate(new Date('2026-11-30T19:00:00Z'), { weekday: 1, time: '19:40', timeZone: 'Africa/Algiers' })).toBe('2026-12-07');
     expect(nextPayoutDate(new Date('2026-12-05T00:10:00Z'))).toBe('2026-12-11'); // Saturday
   });
 });

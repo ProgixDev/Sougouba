@@ -3,8 +3,8 @@ import { Injectable } from '@nestjs/common';
 import { SettingsService } from '../loyalty/settings.service.js';
 import {
   DEFAULT_PAYOUT_SCHEDULE,
-  montrealDay,
   nextPayoutDue,
+  payoutDay,
   payoutScheduleOf,
   type PayoutSchedule,
 } from './payout-schedule.js';
@@ -13,10 +13,12 @@ import {
 export interface PayoutScheduleView {
   /** 0 Sunday … 6 Saturday. */
   payoutWeekday: number;
-  /** `HH:MM`, Montréal time. */
+  /** `HH:MM`, on a clock in `payoutTimeZone`. */
   payoutTime: string;
+  /** The IANA zone the day and hour are read in — `America/Montreal`. */
+  payoutTimeZone: string;
   nextPayoutAt: string;
-  /** `yyyy-mm-dd`, the Montréal day of `nextPayoutAt`. */
+  /** `yyyy-mm-dd`, the day of `nextPayoutAt` in `payoutTimeZone`. */
   nextPayoutOn: string;
 }
 
@@ -40,8 +42,9 @@ export class PayoutScheduleService {
     return {
       payoutWeekday: schedule.weekday,
       payoutTime: schedule.time,
+      payoutTimeZone: schedule.timeZone,
       nextPayoutAt: next.toISOString(),
-      nextPayoutOn: montrealDay(next),
+      nextPayoutOn: payoutDay(next, schedule.timeZone),
     };
   }
 }

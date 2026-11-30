@@ -27,7 +27,7 @@ import {
   type PayoutOwedFilter,
   type PayoutRun,
 } from '@/lib/api/payouts';
-import { formatCad, formatClock, formatDate, formatDateTime, formatWeekdayDate, timeAgo, weekdayName } from '@/lib/format';
+import { formatCad, formatClock, formatDate, formatDateTime, formatWeekdayDate, timeAgo, timeZoneLabel, weekdayName } from '@/lib/format';
 // `translate`, not `t`: the tab loops below already call their item `t`.
 import { t as translate, tx, lazy, useLocale } from '@/lib/i18n';
 import { useAdmin } from '@/lib/permissions';
@@ -507,6 +507,7 @@ function Payouts() {
               ? translate('payouts.schedule.subtitleAt', {
                   day: weekdayName(insights.schedule.payoutWeekday),
                   time: formatClock(insights.schedule.payoutTime),
+                  zone: timeZoneLabel(insights.schedule.payoutTimeZone ?? 'America/Montreal'),
                 })
               : translate('payouts.schedule.subtitle')
           }

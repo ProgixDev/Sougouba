@@ -1,5 +1,6 @@
 import { z } from 'zod';
 
+import { isTimeZone } from '../../billing/payout-schedule.js';
 import { paginationSchema } from '../../catalog/dto/query.dto.js';
 import { PERMISSIONS, type Permission } from '../permissions.js';
 
@@ -295,12 +296,17 @@ export const updateSettingsSchema = z
      */
     courierLateRemindMin: z.number().int().min(0).max(240).optional(),
     courierLateReleaseMin: z.number().int().min(0).max(1440).optional(),
-    /** The weekly payout's day, 0 Sunday … 6 Saturday, and hour, `HH:MM` Montréal time (migration 0075). */
+    /**
+     * The weekly payout's day, 0 Sunday … 6 Saturday, and hour, `HH:MM`
+     * (migration 0075), on a clock in `payoutTimeZone` (migration 0077).
+     */
     payoutWeekday: z.number().int().min(0).max(6).optional(),
     payoutTime: z
       .string()
       .regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'Heure au format HH:MM')
       .optional(),
+    /** An IANA zone name the server knows — `America/Montreal`, `Africa/Algiers`. */
+    payoutTimeZone: z.string().refine(isTimeZone, 'Fuseau horaire inconnu').optional(),
     /**
      * The delivery fee bands (migration 0076), nearest first: each up to `maxKm`
      * inclusive, the last open-ended (`maxKm: null`).

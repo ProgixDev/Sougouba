@@ -86,7 +86,7 @@ export const payouts = {
   schedule: {
     title: 'Calendrier',
     subtitle: 'Les virements partent automatiquement une fois par semaine.',
-    subtitleAt: 'Les virements partent automatiquement chaque {day} à {time}, heure de Montréal.',
+    subtitleAt: 'Les virements partent automatiquement chaque {day} à {time} — fuseau horaire : {zone}.',
     next: 'Prochain lancement : {date}',
     change: 'Changer le jour',
     lastRun: {

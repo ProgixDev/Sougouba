@@ -9,7 +9,7 @@ import { isInsufficientFunds, PaymentsService } from '../orders/payments.service
 import { roundCad, toStripeAmount } from '../orders/pricing.js';
 import { SettlementsService } from '../orders/settlements.service.js';
 import { payoutsStart } from './payouts-start.js';
-import { DEFAULT_PAYOUT_SCHEDULE, montrealDay, nextPayoutDue, type PayoutSchedule } from './payout-schedule.js';
+import { DEFAULT_PAYOUT_SCHEDULE, nextPayoutDue, payoutDay, type PayoutSchedule } from './payout-schedule.js';
 import { PayoutScheduleService } from './payout-schedule.service.js';
 
 /** Why a shop with money owed was not paid this time. */
@@ -438,12 +438,12 @@ function toOwed(row: OwedRow): MerchantOwed {
 }
 
 /**
- * The day of the next weekly payout, as `yyyy-mm-dd` in Montréal: today while
+ * The day of the next weekly payout, as `yyyy-mm-dd` in the payouts' time zone: today while
  * its hour is still ahead, the next one once it has passed — a shop reading
  * this on Friday afternoon has had Friday's.
  */
 export function nextPayoutDate(now: Date, schedule: PayoutSchedule = DEFAULT_PAYOUT_SCHEDULE): string {
-  return montrealDay(nextPayoutDue(schedule, now));
+  return payoutDay(nextPayoutDue(schedule, now), schedule.timeZone);
 }
 
 function errorMessage(error: unknown): string {

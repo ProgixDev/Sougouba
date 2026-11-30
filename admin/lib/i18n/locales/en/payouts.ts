@@ -78,7 +78,7 @@ export const payouts: Shape<typeof fr> = {
   schedule: {
     title: 'Schedule',
     subtitle: 'Payouts go out automatically once a week.',
-    subtitleAt: 'Payouts go out automatically every {day} at {time}, Montréal time.',
+    subtitleAt: 'Payouts go out automatically every {day} at {time} — time zone: {zone}.',
     next: 'Next run: {date}',
     change: 'Change the day',
     lastRun: {

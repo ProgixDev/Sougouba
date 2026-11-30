@@ -64,6 +64,10 @@ export class SettingsService {
       // database that does not have them: the back office then hides the
       // section, and the scheduler keeps Friday 03:00.
       ...(row.payoutWeekday === undefined ? {} : { payoutWeekday: Number(row.payoutWeekday), payoutTime: String(row.payoutTime) }),
+      // The zone that day and hour are read in (migration 0077). Left out
+      // against a database without it: the back office hides the choice, and
+      // the scheduler keeps Montréal.
+      ...(row.payoutTimeZone === undefined ? {} : { payoutTimeZone: String(row.payoutTimeZone) }),
       // The delivery fee bands (migration 0076), the open-ended one's limit as
       // null. Left out against a database without them: the back office hides
       // the editor, and orders are priced on the defaults.
