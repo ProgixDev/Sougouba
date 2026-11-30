@@ -9,7 +9,7 @@ import { unwrap, unwrapRpc } from '../db/unwrap.js';
 import { isInsufficientFunds, PaymentsService } from '../orders/payments.service.js';
 import { roundCad, toStripeAmount } from '../orders/pricing.js';
 
-/** Friday, matching `PAYOUT_WEEKDAY` in the mobile app's `lib/courierAnalytics.ts`. */
+/** Friday — the default only: the day is the back office's (`payout-schedule.ts`, migration 0075). */
 export const PAYOUT_WEEKDAY = 5;
 
 /**

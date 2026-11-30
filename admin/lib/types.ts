@@ -543,6 +543,12 @@ export interface PlatformSettings {
    * migration 0067.
    */
   payoutAccountRequired?: boolean;
+  /**
+   * The weekly payout's day (0 Sunday … 6 Saturday) and hour (`HH:MM`, Montréal
+   * time). Absent from an API or a database older than migration 0075.
+   */
+  payoutWeekday?: number;
+  payoutTime?: string;
   pointsPerCad: number;
   pointsPerCadRedeemed: number;
   maxRedemptionShare: number;

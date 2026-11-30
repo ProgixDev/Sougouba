@@ -12,6 +12,7 @@ import type { PlatformSettings } from '@/lib/types';
 import { useAdmin } from '@/lib/permissions';
 import { PageHeader } from '@/components/insights/Insights';
 import { PayoutRuleCard } from './PayoutRuleCard';
+import { PayoutScheduleCard } from './PayoutScheduleCard';
 import { SubscriptionRuleCard } from './SubscriptionRuleCard';
 import { DelayTimeline, NumberField, SettingRow, SettingsSection, Switch } from './SettingsUi';
 import { cn } from '@/lib/cn';
@@ -218,7 +219,8 @@ export default function SettingsPage() {
     }
   }
 
-  const rulesKnown = settings.subscriptionRequired !== undefined || settings.payoutAccountRequired !== undefined;
+  const rulesKnown =
+    settings.subscriptionRequired !== undefined || settings.payoutAccountRequired !== undefined || settings.payoutWeekday !== undefined;
 
   return (
     <div className="mx-auto flex max-w-content flex-col gap-6">
@@ -286,6 +288,9 @@ export default function SettingsPage() {
               )}
               {settings.payoutAccountRequired !== undefined && (
                 <PayoutRuleCard settings={settings} canManage={canManage} onSaved={setSettings} />
+              )}
+              {settings.payoutWeekday !== undefined && (
+                <PayoutScheduleCard settings={settings} canManage={canManage} onSaved={setSettings} />
               )}
               {!rulesKnown && (
                 <Card className="p-6">

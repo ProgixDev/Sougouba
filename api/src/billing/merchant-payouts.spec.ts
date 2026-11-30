@@ -293,7 +293,12 @@ describe('what the back office and the shop are shown', () => {
 describe('nextPayoutDate', () => {
   it('is the coming Friday, and today when today is one', () => {
     expect(nextPayoutDate(new Date('2026-11-30T12:00:00Z'))).toBe('2026-12-04'); // Monday
-    expect(nextPayoutDate(new Date('2026-12-04T23:30:00Z'))).toBe('2026-12-04'); // Friday
+    // Friday 18:30 in Montréal: Friday's 03:00 run is past, so the next is a week on.
+    expect(nextPayoutDate(new Date('2026-12-04T23:30:00Z'))).toBe('2026-12-11');
+    // Friday 02:00 in Montréal: today's is still ahead.
+    expect(nextPayoutDate(new Date('2026-12-04T07:00:00Z'))).toBe('2026-12-04');
+    // Another day set in the back office.
+    expect(nextPayoutDate(new Date('2026-11-30T12:00:00Z'), { weekday: 1, time: '19:40' })).toBe('2026-11-30');
     expect(nextPayoutDate(new Date('2026-12-05T00:10:00Z'))).toBe('2026-12-11'); // Saturday
   });
 });

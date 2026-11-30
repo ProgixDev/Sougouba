@@ -101,7 +101,7 @@ export const settings = {
   payoutRule: {
     title: 'Compte de versement obligatoire',
     intro:
-      'Les clients paient Sougouba, qui verse sa part à chaque commerce et à chaque livreur le vendredi, sur un compte Stripe qu’ils doivent ouvrir. Quand ce compte est exigé, un commerce n’apparaît aux clients, et un livreur ne peut se mettre en service, qu’une fois son compte actif. Sans cela, Sougouba encaisse de l’argent qu’elle ne peut pas reverser.',
+      'Les clients paient Sougouba, qui verse sa part à chaque commerce et à chaque livreur chaque semaine, sur un compte Stripe qu’ils doivent ouvrir. Quand ce compte est exigé, un commerce n’apparaît aux clients, et un livreur ne peut se mettre en service, qu’une fois son compte actif. Sans cela, Sougouba encaisse de l’argent qu’elle ne peut pas reverser.',
     stateOff: 'Le compte de versement n’est pas exigé : un commerce peut vendre sans en avoir.',
     stateOn: 'Le compte de versement est exigé.',
     impact: {
@@ -122,6 +122,16 @@ export const settings = {
     stopBody: 'Les commerces hors ligne faute de compte de versement reviennent en ligne tout de suite, et les livreurs peuvent se mettre en service sans compte.',
     nowRequired: 'Le compte de versement est maintenant exigé.',
     noLongerRequired: 'Le compte de versement n’est plus exigé.',
+  },
+  payoutSchedule: {
+    title: 'Jour des versements',
+    intro:
+      'Chaque semaine, Sougouba verse leur part aux livreurs puis aux commerces, au jour et à l’heure choisis ici. Un changement vaut dès la prochaine occurrence : un jour déjà passé cette semaine ne déclenche pas de versement à l’enregistrement.',
+    day: 'Jour',
+    time: 'Heure',
+    timeHint: 'Heure de Montréal.',
+    save: 'Enregistrer',
+    saved: 'Les versements partiront le {day} à {time}, heure de Montréal.',
   },
   loyalty: {
     title: 'Points Sougouba (fidélité)',

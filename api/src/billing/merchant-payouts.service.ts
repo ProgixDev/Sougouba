@@ -9,7 +9,8 @@ import { isInsufficientFunds, PaymentsService } from '../orders/payments.service
 import { roundCad, toStripeAmount } from '../orders/pricing.js';
 import { SettlementsService } from '../orders/settlements.service.js';
 import { payoutsStart } from './payouts-start.js';
-import { PAYOUT_WEEKDAY } from './payouts.service.js';
+import { DEFAULT_PAYOUT_SCHEDULE, montrealDay, nextPayoutDue, type PayoutSchedule } from './payout-schedule.js';
+import { PayoutScheduleService } from './payout-schedule.service.js';
 
 /** Why a shop with money owed was not paid this time. */
 export type MerchantPayoutBlock = 'no_account' | 'not_ready';
@@ -98,7 +99,9 @@ export class MerchantPayoutsService {
     @Inject(DB) private readonly db: Db,
     private readonly payments: PaymentsService,
     private readonly settlements: SettlementsService,
-    private readonly config: ConfigService<Env, true>
+    private readonly config: ConfigService<Env, true>,
+    /** The payout day the back office sets. Absent in the tests that build this by hand: Friday 03:00. */
+    private readonly schedule?: PayoutScheduleService
   ) {}
 
   /** The day paying shops starts, or null while it has not been decided (`payoutsStart`). */
@@ -174,7 +177,7 @@ export class MerchantPayoutsService {
       enabled: from !== null,
       pendingCad,
       orderCount,
-      nextPayoutOn: nextPayoutDate(new Date()),
+      nextPayoutOn: nextPayoutDate(new Date(), (await this.schedule?.current()) ?? DEFAULT_PAYOUT_SCHEDULE),
       payouts: recent.map(
         (p): MerchantPayoutRecord => ({
           id: p.id,
@@ -434,11 +437,13 @@ function toOwed(row: OwedRow): MerchantOwed {
   };
 }
 
-/** The next payout day (`PAYOUT_WEEKDAY`), as `yyyy-mm-dd` — today, if today is one. */
-export function nextPayoutDate(now: Date): string {
-  const day = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()));
-  day.setUTCDate(day.getUTCDate() + ((PAYOUT_WEEKDAY - day.getUTCDay() + 7) % 7));
-  return day.toISOString().slice(0, 10);
+/**
+ * The day of the next weekly payout, as `yyyy-mm-dd` in Montréal: today while
+ * its hour is still ahead, the next one once it has passed — a shop reading
+ * this on Friday afternoon has had Friday's.
+ */
+export function nextPayoutDate(now: Date, schedule: PayoutSchedule = DEFAULT_PAYOUT_SCHEDULE): string {
+  return montrealDay(nextPayoutDue(schedule, now));
 }
 
 function errorMessage(error: unknown): string {

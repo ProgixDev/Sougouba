@@ -295,6 +295,12 @@ export const updateSettingsSchema = z
      */
     courierLateRemindMin: z.number().int().min(0).max(240).optional(),
     courierLateReleaseMin: z.number().int().min(0).max(1440).optional(),
+    /** The weekly payout's day, 0 Sunday … 6 Saturday, and hour, `HH:MM` Montréal time (migration 0075). */
+    payoutWeekday: z.number().int().min(0).max(6).optional(),
+    payoutTime: z
+      .string()
+      .regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'Heure au format HH:MM')
+      .optional(),
   })
   .refine((v) => Object.keys(v).length > 0, 'Aucun champ à modifier')
   .refine(

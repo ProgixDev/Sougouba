@@ -99,7 +99,7 @@ export const settings: Shape<typeof fr> = {
   payoutRule: {
     title: 'Payout account required',
     intro:
-      'Customers pay Sougouba, which pays each shop and each courier its share on Fridays, into a Stripe account they have to open. When that account is required, a shop is shown to customers, and a courier can go on shift, only once their account is active. Otherwise Sougouba takes money it cannot pay out.',
+      'Customers pay Sougouba, which pays each shop and each courier its share every week, into a Stripe account they have to open. When that account is required, a shop is shown to customers, and a courier can go on shift, only once their account is active. Otherwise Sougouba takes money it cannot pay out.',
     stateOff: 'The payout account is not required: a shop can sell without one.',
     stateOn: 'The payout account is required.',
     impact: {
@@ -120,6 +120,16 @@ export const settings: Shape<typeof fr> = {
     stopBody: 'Shops offline for want of a payout account come back online right away, and couriers can go on shift without one.',
     nowRequired: 'The payout account is now required.',
     noLongerRequired: 'The payout account is no longer required.',
+  },
+  payoutSchedule: {
+    title: 'Payout day',
+    intro:
+      'Each week Sougouba pays couriers, then shops, their share on the day and at the hour set here. A change applies from its next occurrence: a day already past this week does not set off a payout when saved.',
+    day: 'Day',
+    time: 'Time',
+    timeHint: 'Montréal time.',
+    save: 'Save',
+    saved: 'Payouts will go out on {day} at {time}, Montréal time.',
   },
   loyalty: {
     title: 'Sougouba points (loyalty)',

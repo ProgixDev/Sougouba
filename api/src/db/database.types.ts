@@ -1714,6 +1714,9 @@ export type Database = {
         Row: {
           commission_rate: number
           courier_late_release_min: number
+          payout_time: string
+          payout_weekday: number
+          payouts_last_run_at: string | null
           courier_late_remind_min: number
           courier_location_retention_days: number
           delivery_proof_retention_days: number
@@ -1741,6 +1744,9 @@ export type Database = {
         Insert: {
           commission_rate?: number
           courier_late_release_min?: number
+          payout_time?: string
+          payout_weekday?: number
+          payouts_last_run_at?: string | null
           courier_late_remind_min?: number
           courier_location_retention_days?: number
           delivery_proof_retention_days?: number
@@ -1768,6 +1774,9 @@ export type Database = {
         Update: {
           commission_rate?: number
           courier_late_release_min?: number
+          payout_time?: string
+          payout_weekday?: number
+          payouts_last_run_at?: string | null
           courier_late_remind_min?: number
           courier_location_retention_days?: number
           delivery_proof_retention_days?: number

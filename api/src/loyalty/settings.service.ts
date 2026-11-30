@@ -59,6 +59,10 @@ export class SettingsService {
       // `0067` has not reached: the back office shows the switch only when the
       // answer exists, and a switch that saves nothing must not be offered.
       payoutAccountRequired: row.payoutAccountRequired === undefined ? undefined : row.payoutAccountRequired === true,
+      // The weekly payout's day and hour (migration 0075). Left out against a
+      // database that does not have them: the back office then hides the
+      // section, and the scheduler keeps Friday 03:00.
+      ...(row.payoutWeekday === undefined ? {} : { payoutWeekday: Number(row.payoutWeekday), payoutTime: String(row.payoutTime) }),
     };
   }
 
