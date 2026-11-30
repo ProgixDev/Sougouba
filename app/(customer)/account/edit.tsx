@@ -1,4 +1,3 @@
-import * as Haptics from 'expo-haptics';
 import { router } from 'expo-router';
 import { Camera, CloudOff, ImageOff, Mail, User as UserIcon } from 'lucide-react-native';
 import { useState } from 'react';
@@ -88,7 +87,6 @@ export default function EditProfileScreen() {
       return;
     }
     updateUser({ fullName: values.fullName.trim(), avatarUrl: avatarUrl || undefined });
-    Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
     if (router.canGoBack()) router.back();
   }
 

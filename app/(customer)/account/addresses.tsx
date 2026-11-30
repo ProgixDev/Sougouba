@@ -1,4 +1,3 @@
-import * as Haptics from 'expo-haptics';
 import { Home, MapPin, MapPinOff, Plus, Trash2 } from 'lucide-react-native';
 import { useState } from 'react';
 import { Pressable, ScrollView, View } from 'react-native';
@@ -22,7 +21,6 @@ export default function AddressesScreen() {
 
   async function save(values: AddressValues, existing: Address | null) {
     if (!(await book.save(values, existing))) return;
-    Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
     setEditing(null);
   }
 

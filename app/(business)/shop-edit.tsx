@@ -1,4 +1,3 @@
-import * as Haptics from 'expo-haptics';
 import { router } from 'expo-router';
 import { Store } from 'lucide-react-native';
 import { useState } from 'react';
@@ -112,7 +111,6 @@ function ShopEditForm({ vendor, onSaved }: { vendor: Vendor; onSaved: () => Prom
   function copyMonday() {
     const monday = week.find((row) => row.day === MONDAY)!;
     setWeek((current) => current.map((row) => ({ ...row, open: monday.open, close: monday.close, closed: monday.closed })));
-    Haptics.selectionAsync();
   }
 
   function validate(): ShopSettingsValues | null {
@@ -158,7 +156,6 @@ function ShopEditForm({ vendor, onSaved }: { vendor: Vendor; onSaved: () => Prom
       if (hoursChanged(weekOf(vendor), nextWeek)) await vendorsApi.setMyHours(nextWeek);
 
       await onSaved();
-      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
       if (router.canGoBack()) router.back();
     } catch (error) {
       // The API's refusals are sentences ("Entre 10 et 180 minutes").

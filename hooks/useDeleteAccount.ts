@@ -1,4 +1,3 @@
-import * as Haptics from 'expo-haptics';
 import { useCallback, useState } from 'react';
 
 import type { DeleteAccountSheetProps } from '@/components/auth/DeleteAccountSheet';
@@ -44,7 +43,6 @@ export function useDeleteAccount(): {
     setError(null);
     try {
       await authApi.deleteAccount();
-      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
       // The account is gone server-side; this clears the device's copy of it.
       signOut();
     } catch (cause) {

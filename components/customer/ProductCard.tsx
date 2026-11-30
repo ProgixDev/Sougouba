@@ -1,4 +1,3 @@
-import * as Haptics from 'expo-haptics';
 import { Heart, Plus, Store } from 'lucide-react-native';
 import { Pressable, View } from 'react-native';
 import Animated, { useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
@@ -120,7 +119,6 @@ export function ProductCard({ product, width, categoryIcon, vendorName, onPress,
           accessibilityRole="button"
           accessibilityLabel={isFavorite ? t('customer.favorite.remove') : t('customer.favorite.add')}
           onPress={() => {
-            Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
             toggleProduct(product.id);
           }}
           className="absolute right-1.5 top-1.5 w-8 h-8 items-center justify-center rounded-full bg-card/90"
@@ -187,7 +185,6 @@ export function ProductCard({ product, width, categoryIcon, vendorName, onPress,
           }
           accessibilityValue={inCart > 0 ? { text: t('customer.productCard.inCart', { count: inCart }) } : undefined}
           onPress={() => {
-            Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
             onAdd?.();
           }}
           className="w-9 h-9 items-center justify-center rounded-full"

@@ -1,4 +1,3 @@
-import * as Haptics from 'expo-haptics';
 import * as Location from 'expo-location';
 import { Check, Home, LocateFixed, Plus } from 'lucide-react-native';
 import { useState } from 'react';
@@ -107,7 +106,6 @@ export function AddressPickerSheet({ visible, onClose }: { visible: boolean; onC
 
   async function choose(address: Address) {
     if (!address.isDefault && !(await book.makeDefault(address))) return;
-    Haptics.selectionAsync();
     close();
   }
 
@@ -121,7 +119,6 @@ export function AddressPickerSheet({ visible, onClose }: { visible: boolean; onC
           onCancel={() => setForm(null)}
           onSave={async (values) => {
             if (!(await book.save(values, null, { asDefault: true }))) return;
-            Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
             close();
           }}
         />

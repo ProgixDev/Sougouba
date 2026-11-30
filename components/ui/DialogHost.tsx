@@ -1,4 +1,3 @@
-import * as Haptics from 'expo-haptics';
 import { CircleAlert, Info, TriangleAlert, type LucideIcon } from 'lucide-react-native';
 import { MotiView } from 'moti';
 import { useEffect } from 'react';
@@ -119,10 +118,6 @@ function AlertCard({ entry, request, onDismiss }: { entry: DialogEntry; request:
   const tint = tone === 'danger' ? colors.destructive : tone === 'warning' ? colors.secondary : colors.primary;
 
   useAnnounce(entry);
-  useEffect(() => {
-    // A dialog about something going wrong, or about to, is felt as well as read.
-    if (tone !== 'neutral') Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning).catch(() => {});
-  }, [entry.id, tone]);
 
   function confirm() {
     if (request.kind !== 'confirm' || busy || leaving) return;
@@ -279,7 +274,6 @@ function ChoiceRow({
     <Pressable
       accessibilityRole="button"
       onPress={() => {
-        Haptics.selectionAsync().catch(() => {});
         onPress();
       }}
       className={`min-h-[60px] flex-row items-center gap-3.5 px-4 active:bg-muted ${divided ? 'border-t border-border' : ''}`}

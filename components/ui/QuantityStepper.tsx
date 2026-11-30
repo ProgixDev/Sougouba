@@ -1,4 +1,3 @@
-import * as Haptics from 'expo-haptics';
 import { Minus, Plus, Trash2 } from 'lucide-react-native';
 import { Pressable, View } from 'react-native';
 
@@ -31,7 +30,6 @@ export function QuantityStepper({ qty, onChange, min = 1, max = 99 }: QuantitySt
   const atMax = qty >= max;
 
   function step(next: number) {
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     onChange(next);
   }
 

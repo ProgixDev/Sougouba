@@ -1,4 +1,3 @@
-import * as Haptics from 'expo-haptics';
 import { useFocusEffect } from 'expo-router';
 import { Store, TicketPercent, TicketX } from 'lucide-react-native';
 import { useCallback, useState } from 'react';
@@ -86,7 +85,6 @@ export default function BusinessCouponsScreen() {
       setCode('');
       setValue('');
       setUsageLimit('');
-      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
     } catch (error) {
       dialog.notice({
         title: t('business.coupons.errorTitle'),

@@ -1,4 +1,3 @@
-import * as Haptics from 'expo-haptics';
 import { Plus } from 'lucide-react-native';
 import { Pressable, View } from 'react-native';
 
@@ -100,7 +99,6 @@ export function MenuItemRow({ product, categoryIcon, onPress, onAdd, closed = fa
             // hitSlop is what actually makes it a 44pt target.
             hitSlop={8}
             onPress={() => {
-              Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
               onAdd?.();
             }}
             className={`absolute -bottom-1 -right-1 w-8 h-8 items-center justify-center rounded-full ${closed ? 'bg-muted' : 'bg-primary'}`}

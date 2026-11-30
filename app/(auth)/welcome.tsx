@@ -1,4 +1,3 @@
-import * as Haptics from 'expo-haptics';
 import { Image } from 'expo-image';
 import { ChevronLeft, Gift, Mail, User } from 'lucide-react-native';
 import { AnimatePresence, MotiView } from 'moti';
@@ -247,7 +246,6 @@ function ChooseStep({
       if (signedIn) onSignedIn(signedIn.user, signedIn.isNewUser);
     } catch (e) {
       setNotice(e instanceof AuthError ? t(`auth.error.${e.code}`) : t('common.genericError'));
-      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning).catch(() => {});
     } finally {
       setBusy(null);
     }
@@ -436,10 +434,8 @@ function CodeStep({
     setNotice(null);
     try {
       const { user, isNewUser } = await authApi.verifyEmailCode(email, value);
-      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
       onVerified(user, isNewUser);
     } catch (e) {
-      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error).catch(() => {});
       setError(e instanceof AuthError ? t(`auth.error.${e.code}`) : t('common.genericError'));
       setErrorKey((k) => k + 1);
       setCode('');

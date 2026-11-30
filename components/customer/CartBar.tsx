@@ -1,4 +1,3 @@
-import * as Haptics from 'expo-haptics';
 import { router, usePathname } from 'expo-router';
 import { AnimatePresence, MotiView } from 'moti';
 import { ShoppingBag } from 'lucide-react-native';
@@ -37,7 +36,7 @@ export function cartBarPlacement(pathname: string): 'tab' | 'stack' | null {
  *
  * Before this, an add changed nothing on screen: the only way to know it
  * worked was to open the cart. Now the first add slides this bar in, and every
- * add after it bumps the pill, fires a haptic and flashes "Ajouté ✓" — the
+ * add after it bumps the pill and flashes "Ajouté ✓" — the
  * count and subtotal update in place. Tapping it opens the cart.
  *
  * Mounted once in the customer layout rather than per screen, so it survives
@@ -59,7 +58,6 @@ export function CartBar() {
     const grew = count > previous.current;
     previous.current = count;
     if (!grew) return;
-    Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
     setJustAdded(true);
     const timer = setTimeout(() => setJustAdded(false), 1600);
     return () => clearTimeout(timer);

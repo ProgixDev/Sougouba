@@ -1,4 +1,3 @@
-import * as Haptics from 'expo-haptics';
 import { ActivityIndicator, Pressable, View } from 'react-native';
 import Animated, { useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import Svg, { Path } from 'react-native-svg';
@@ -44,7 +43,6 @@ export function SocialButton({
         onPressIn={() => (scale.value = withTiming(0.97, { duration: 100 }))}
         onPressOut={() => (scale.value = withTiming(1, { duration: 150 }))}
         onPress={() => {
-          Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
           onPress();
         }}
         className="h-14 rounded-full flex-row items-center justify-center gap-3 px-7"

@@ -1,4 +1,3 @@
-import * as Haptics from 'expo-haptics';
 import { useCallback, useState } from 'react';
 import { CloudOff, ImageOff } from 'lucide-react-native';
 
@@ -59,7 +58,6 @@ export function useCourierPhoto(
           await couriersApi.updateCourier(courierId, { photoUrl: path });
           // The account's copy of it, which the rest of the app reads.
           updateUser({ avatarUrl: path });
-          Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
           await onSaved();
         } catch {
           dialog.notice({

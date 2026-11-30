@@ -1,4 +1,3 @@
-import * as Haptics from 'expo-haptics';
 import { Check, LayoutList, Pencil, Plus, Store, Trash2, X } from 'lucide-react-native';
 import { useEffect, useState } from 'react';
 import { KeyboardAvoidingView, Platform, Pressable, ScrollView, View } from 'react-native';
@@ -62,7 +61,6 @@ export default function BusinessSectionsScreen() {
       const created = await vendorsApi.addSection(adding.trim());
       setSections((current) => [...current, created]);
       setAdding('');
-      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
       void reload();
     } catch {
       failed();

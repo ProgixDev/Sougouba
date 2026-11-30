@@ -1,4 +1,3 @@
-import * as Haptics from 'expo-haptics';
 import { Image } from 'expo-image';
 import { useEffect } from 'react';
 import { Pressable, View } from 'react-native';
@@ -79,7 +78,6 @@ export function CategoryCircle({ category, selected = false, onPress, size = 68 
       accessibilityState={{ selected }}
       accessibilityLabel={L(category.name)}
       onPress={() => {
-        Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
         onPress?.();
       }}
       onPressIn={() => {

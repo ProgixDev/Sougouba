@@ -1,4 +1,3 @@
-import * as Haptics from 'expo-haptics';
 import { useFocusEffect } from 'expo-router';
 import { MessageCircle, Share2, Users } from 'lucide-react-native';
 import { useCallback, useState } from 'react';
@@ -191,7 +190,6 @@ function ShareButton({
       accessibilityRole="button"
       accessibilityLabel={label}
       onPress={() => {
-        Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
         onPress();
       }}
       className="h-14 flex-row items-center justify-center gap-2.5 rounded-full active:opacity-85"

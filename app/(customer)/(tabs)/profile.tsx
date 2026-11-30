@@ -1,5 +1,4 @@
 import Constants from 'expo-constants';
-import * as Haptics from 'expo-haptics';
 import { router, useFocusEffect } from 'expo-router';
 import {
   Bell,
@@ -110,7 +109,6 @@ export default function CustomerProfileScreen() {
           const path = await authApi.uploadAvatar(image, contentType);
           await authApi.updateProfile({ avatarUrl: path });
           updateUser({ avatarUrl: path });
-          Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
         } catch {
           updateUser({ avatarUrl: previous });
           dialog.notice({

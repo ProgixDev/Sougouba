@@ -1,5 +1,4 @@
 import { router, useLocalSearchParams } from 'expo-router';
-import * as Haptics from 'expo-haptics';
 import { ChevronLeft, Clock, Heart, MapPin, Star, StoreIcon } from 'lucide-react-native';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Pressable, ScrollView, SectionList, View } from 'react-native';
@@ -207,7 +206,6 @@ export default function VendorDetailScreen() {
     (sectionId: string) => {
       const sectionIndex = sections.findIndex((s) => s.id === sectionId);
       if (sectionIndex < 0) return;
-      Haptics.selectionAsync();
       setActiveSectionId(sectionId);
       chosenByChip.current = true;
       if (retryTimer.current) clearTimeout(retryTimer.current);
@@ -462,7 +460,6 @@ export default function VendorDetailScreen() {
           accessibilityLabel={isFavorite ? t('customer.favorite.remove') : t('customer.favorite.add')}
           onPress={() => {
             if (!id) return;
-            Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
             toggleVendor(id);
           }}
           className="w-11 h-11 items-center justify-center rounded-full bg-card"

@@ -1,4 +1,3 @@
-import * as Haptics from 'expo-haptics';
 import { Languages } from 'lucide-react-native';
 import { Pressable, View } from 'react-native';
 
@@ -60,7 +59,6 @@ export function LanguageToggle({
               accessibilityLabel={NATIVE_NAME[code]}
               onPress={() => {
                 if (active) return;
-                Haptics.selectionAsync().catch(() => {});
                 setPreference(code);
               }}
               className={`px-3.5 py-1.5 rounded-full ${active ? 'bg-card' : ''}`}

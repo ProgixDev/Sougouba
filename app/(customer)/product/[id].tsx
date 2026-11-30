@@ -1,6 +1,5 @@
 import { LinearGradient } from 'expo-linear-gradient';
 import { router, useLocalSearchParams } from 'expo-router';
-import * as Haptics from 'expo-haptics';
 import { ChevronLeft, Heart, MapPin, PackageX } from 'lucide-react-native';
 import { MotiView } from 'moti';
 import { useEffect, useState } from 'react';
@@ -117,7 +116,6 @@ export default function ProductDetailScreen() {
           label={isFavorite ? t('customer.favorite.remove') : t('customer.favorite.add')}
           onPress={() => {
             if (!id) return;
-            Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
             toggleProduct(id);
           }}
         >

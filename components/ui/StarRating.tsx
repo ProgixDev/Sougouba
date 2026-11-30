@@ -1,4 +1,3 @@
-import * as Haptics from 'expo-haptics';
 import { Star } from 'lucide-react-native';
 import { Pressable, View } from 'react-native';
 
@@ -64,7 +63,6 @@ export function StarRating({ value, onChange, size = 30 }: StarRatingProps) {
           accessibilityState={{ selected: n === value }}
           hitSlop={6}
           onPress={() => {
-            Haptics.selectionAsync();
             onChange(n);
           }}
         >
