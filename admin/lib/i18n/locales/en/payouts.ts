@@ -22,15 +22,12 @@ export const payouts: Shape<typeof fr> = {
   description: 'What the platform owes couriers, and the payout history.',
   balance: {
     title: 'Stripe balance',
-    available: 'Available',
-    pending: 'On its way: {amount} of recent payments, available over the next days',
-    due: 'Due at the next payout',
-    dueSplit: 'Couriers {couriers} · shops {shops}',
-    enough: 'The balance covers the next payouts.',
-    short: '{amount} short: the payouts it does not cover will be refused, then go out on their own as soon as the balance allows.',
-    waiting: 'Waiting on the balance',
+    covers: 'Covers the payouts',
+    short: '{amount} short',
+    pending: '+{amount} on its way',
+    pendingHint: 'Recent payments, available over the next days',
+    waiting: 'Waiting on the balance: {who} — retried automatically',
     waitingCouriers: { one: '{count} courier', other: '{count} couriers' },
-    waitingNote: 'Retried automatically whenever money arrives in Stripe, and every hour.',
   },
   switch: {
     label: 'Couriers or shops',
@@ -192,7 +189,6 @@ export const payouts: Shape<typeof fr> = {
     description: 'What the platform owes shops for delivered orders, and the payouts made.',
     runButton: 'Pay shops',
     loadFailed: 'Could not load the shops’ balances. Reload the page.',
-    retryNote: 'Will go out on its own as soon as the Stripe balance allows.',
     status: {
       paid: 'Paid',
       pending: 'In progress',

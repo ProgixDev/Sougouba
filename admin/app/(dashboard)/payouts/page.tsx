@@ -11,8 +11,7 @@ import { DataTable, type Column } from '@/components/data/DataTable';
 import { ConfirmDialog } from '@/components/ConfirmDialog';
 import { useToast } from '@/components/Toast';
 import { Avatar, KpiCard, PageHeader, SectionCard } from '@/components/insights/Insights';
-import { PayoutsSwitch } from '@/components/payouts/PayoutsSwitch';
-import { StripeBalanceCard } from '@/components/payouts/StripeBalanceCard';
+import { PayoutsBar } from '@/components/payouts/PayoutsBar';
 import {
   FAILURE_REASON_LABELS,
   getPayoutInsights,
@@ -124,7 +123,8 @@ function attemptBadge(a: { status: PayoutAttempt['status']; reason: PayoutAttemp
     : a.status === 'skipped'
       ? translate('payouts.attemptStatus.skipped')
       : translate('payouts.attemptStatus.failed');
-  return <StatusBadge label={label} tone={a.status === 'skipped' ? 'warning' : 'destructive'} />;
+  // Refused for want of balance: it goes again on its own — a wait, not a failure.
+  return <StatusBadge label={label} tone={a.status === 'skipped' || a.reason === 'insufficient_funds' ? 'warning' : 'destructive'} />;
 }
 
 /**
@@ -324,8 +324,10 @@ function Payouts() {
           header: translate('payouts.columns.detail'),
           className: 'max-w-[320px]',
           render: (a) => (
-            <Text variant="caption" tone="muted" className="line-clamp-2">
-              {a.error ?? (a.reason === 'no_account' ? translate('payouts.noAccountDetail') : '—')}
+            <Text variant="caption" tone="muted" className="line-clamp-1" title={a.error ?? undefined}>
+              {a.reason === 'insufficient_funds'
+                ? '—'
+                : (a.error ?? (a.reason === 'no_account' ? translate('payouts.noAccountDetail') : '—'))}
             </Text>
           ),
         }
@@ -461,9 +463,7 @@ function Payouts() {
         }
       />
 
-      <PayoutsSwitch current="couriers" couriersOwedCad={insights ? insights.owedCad : null} />
-
-      <StripeBalanceCard refreshKey={balanceKey} />
+      <PayoutsBar current="couriers" couriersOwedCad={insights ? insights.owedCad : null} refreshKey={balanceKey} />
 
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <KpiCard

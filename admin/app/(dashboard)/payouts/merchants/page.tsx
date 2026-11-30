@@ -10,8 +10,7 @@ import { DataTable, type Column } from '@/components/data/DataTable';
 import { ConfirmDialog } from '@/components/ConfirmDialog';
 import { useToast } from '@/components/Toast';
 import { Avatar, KpiCard, PageHeader, SectionCard } from '@/components/insights/Insights';
-import { PayoutsSwitch } from '@/components/payouts/PayoutsSwitch';
-import { StripeBalanceCard } from '@/components/payouts/StripeBalanceCard';
+import { PayoutsBar } from '@/components/payouts/PayoutsBar';
 import {
   FAILURE_REASON_LABELS,
   getMerchantsOwed,
@@ -204,17 +203,12 @@ export default function MerchantPayoutsPage() {
             label={p.status === 'failed' && p.reason ? FAILURE_REASON_LABELS[p.reason] : PAYOUT_STATUS[p.status].label}
             tone={p.reason === 'insufficient_funds' ? 'warning' : PAYOUT_STATUS[p.status].tone}
           />
-          {/* Refused for want of balance: what happens next, not Stripe's sentence about test cards. */}
-          {p.reason === 'insufficient_funds' ? (
-            <Text variant="caption" tone="muted" className="max-w-xs">
-              {t('payouts.merchants.retryNote')}
+          {/* The badge says it all for a refusal for want of balance — who still waits is
+              the line at the top of the page. Any other error: one line, the rest on hover. */}
+          {p.reason !== 'insufficient_funds' && p.error && (
+            <Text variant="caption" tone="muted" className="max-w-xs truncate" title={p.error}>
+              {p.error}
             </Text>
-          ) : (
-            p.error && (
-              <Text variant="caption" tone="muted" className="max-w-xs [overflow-wrap:anywhere]">
-                {p.error}
-              </Text>
-            )
           )}
         </div>
       ),
@@ -248,9 +242,7 @@ export default function MerchantPayoutsPage() {
         }
       />
 
-      <PayoutsSwitch current="merchants" merchantsOwed={owed} />
-
-      <StripeBalanceCard refreshKey={balanceKey} />
+      <PayoutsBar current="merchants" merchantsOwed={owed} refreshKey={balanceKey} />
 
       {failed && (
         <Text variant="body" tone="destructive">
