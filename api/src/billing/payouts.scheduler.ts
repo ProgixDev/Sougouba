@@ -49,7 +49,11 @@ export class PayoutsScheduler {
    * stands down and platform cron calls `weekly` directly — see
    * `cron/cron.controller.ts`.
    */
-  @Cron('0 3 * * 5', { timeZone: 'America/Montreal' })
+  // ⚠️ TEMPORARY test schedule (2026-11-30): Monday 19:40, Algeria time, to see
+  // the weekly run fire on Render. The zone is explicit, so the server's own
+  // clock (UTC, in Virginia) does not matter. Restore Friday 03:00 Montréal —
+  // `@Cron('0 3 * * 5', { timeZone: 'America/Montreal' })` — once seen.
+  @Cron('40 19 * * 1', { timeZone: 'Africa/Algiers' })
   async scheduledWeekly(): Promise<void> {
     if (isServerless(this.env)) return;
     await this.weekly();
