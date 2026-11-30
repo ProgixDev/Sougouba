@@ -11,6 +11,7 @@ import { t, useLocale } from '@/lib/i18n';
 import type { PlatformSettings } from '@/lib/types';
 import { useAdmin } from '@/lib/permissions';
 import { PageHeader } from '@/components/insights/Insights';
+import { DeliveryFeesCard } from './DeliveryFeesCard';
 import { PayoutRuleCard } from './PayoutRuleCard';
 import { PayoutScheduleCard } from './PayoutScheduleCard';
 import { SubscriptionRuleCard } from './SubscriptionRuleCard';
@@ -275,6 +276,10 @@ export default function SettingsPage() {
                 <NumberField {...field('monthlySubscriptionCad')} unit={t('settings.units.cadPerMonth')} min={0} />
               </SettingRow>
             </SettingsSection>
+          )}
+          {/* Hidden against an API that does not send the bands yet. */}
+          {section === 'monetization' && settings.deliveryFeeTiers !== undefined && (
+            <DeliveryFeesCard settings={settings} canManage={canManage} onSaved={setSettings} />
           )}
 
           {section === 'selling' && (

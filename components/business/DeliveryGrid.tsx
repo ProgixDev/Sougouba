@@ -3,7 +3,7 @@ import { View } from 'react-native';
 
 import { Text } from '@/components/ui';
 import { useT } from '@/lib/i18n/useT';
-import { DELIVERY_TIERS } from '@/data/deliveryPricing';
+import { useDeliveryTiers } from '@/data/queries';
 import { useThemeColors } from '@/hooks/useColorScheme';
 import { formatCad } from '@/lib/format';
 
@@ -12,13 +12,13 @@ import { formatCad } from '@/lib/format';
  *
  * Shops used to type their own fee. They no longer can — every courier is
  * Sougouba's, so the price of the run is the platform's to set — and a field
- * that simply vanishes reads as something lost. This says what replaced it, and
- * reads the bands straight from `data/deliveryPricing.ts` so the two cannot
- * drift.
+ * that simply vanishes reads as something lost. This says what replaced it, with
+ * the bands the back office sets — the ones orders are priced on.
  */
 export function DeliveryGrid() {
   const t = useT();
   const colors = useThemeColors();
+  const tiers = useDeliveryTiers();
 
   return (
     <View className="rounded-2xl bg-card p-4 gap-3">
@@ -34,8 +34,8 @@ export function DeliveryGrid() {
       </Text>
 
       <View className="rounded-xl bg-muted px-3 py-2">
-        {DELIVERY_TIERS.map((tier, index) => {
-          const from = index === 0 ? 0 : DELIVERY_TIERS[index - 1].maxKm;
+        {tiers.map((tier, index) => {
+          const from = index === 0 ? 0 : tiers[index - 1].maxKm;
           return (
             <View
               key={tier.maxKm}

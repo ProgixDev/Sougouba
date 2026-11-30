@@ -521,6 +521,12 @@ export interface AdminUserDetail {
   };
 }
 
+/** One delivery fee band: up to `maxKm` road kilometres inclusive (null: no limit), `feeCad`. */
+export interface DeliveryFeeTier {
+  maxKm: number | null;
+  feeCad: number;
+}
+
 export interface PlatformSettings {
   commissionRate: number;
   monthlySubscriptionCad: number;
@@ -549,6 +555,11 @@ export interface PlatformSettings {
    */
   payoutWeekday?: number;
   payoutTime?: string;
+  /**
+   * The delivery fee bands, nearest first; the last has `maxKm: null`, no upper
+   * limit. Absent from an API or a database older than migration 0076.
+   */
+  deliveryFeeTiers?: DeliveryFeeTier[];
   pointsPerCad: number;
   pointsPerCadRedeemed: number;
   maxRedemptionShare: number;

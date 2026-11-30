@@ -1,7 +1,7 @@
 import { servedCities } from '../geo/cities.js';
 import type { LoyaltyRates } from '../loyalty/loyalty-rules.js';
 import { orderReference } from '../notifications/messages.js';
-import { DELIVERY_TIERS, GST_RATE, QST_RATE } from '../orders/pricing.js';
+import { DELIVERY_TIERS, GST_RATE, QST_RATE, type DeliveryTier } from '../orders/pricing.js';
 
 /**
  * What the assistant is told, every turn.
@@ -85,13 +85,16 @@ function describeOrder(order: OrderFact): string {
 export function supportInstructions(input: {
   firstName: string | null;
   rates: LoyaltyRates;
+  /** The back office's bands; the defaults without them. */
+  deliveryTiers?: DeliveryTier[];
   orders: OrderFact[];
   now: Date;
 }): string {
   const { rates } = input;
+  const bands = input.deliveryTiers ?? DELIVERY_TIERS;
   const cities = servedCities.map((c) => c.name).join(', ');
-  const tiers = DELIVERY_TIERS.map((tier, i) => {
-    const from = i === 0 ? 0 : DELIVERY_TIERS[i - 1].maxKm;
+  const tiers = bands.map((tier, i) => {
+    const from = i === 0 ? 0 : bands[i - 1].maxKm;
     return Number.isFinite(tier.maxKm)
       ? `${from}–${tier.maxKm} km: ${money(tier.feeCad)}`
       : `plus de ${from} km: ${money(tier.feeCad)}`;

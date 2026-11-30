@@ -3,7 +3,8 @@ import { Pressable, View } from 'react-native';
 
 import { Badge, CatalogImage, Text } from '@/components/ui';
 import { useThemeColors } from '@/hooks/useColorScheme';
-import { MIN_DELIVERY_FEE_CAD, deliveryFeeFor } from '@/data/deliveryPricing';
+import { deliveryFeeFor } from '@/data/deliveryPricing';
+import { useDeliveryTiers } from '@/data/queries';
 import type { Vendor } from '@/data/types';
 import { formatCad } from '@/lib/format';
 import { useLocalized } from '@/lib/localized';
@@ -43,6 +44,7 @@ export function VendorCard({
   const t = useT();
   const L = useLocalized();
   const colors = useThemeColors();
+  const tiers = useDeliveryTiers();
   const row = layout === 'row';
   const day = shopDay(vendor);
 
@@ -114,8 +116,8 @@ export function VendorCard({
               promise the grid always keeps. */}
           <Text variant="caption" tone="muted" className="text-[12px]">
             {distanceKm === undefined
-              ? t('customer.feeFromLine', { amount: formatCad(MIN_DELIVERY_FEE_CAD) })
-              : formatCad(deliveryFeeFor(distanceKm))}
+              ? t('customer.feeFromLine', { amount: formatCad(Math.min(...tiers.map((tier) => tier.feeCad))) })
+              : formatCad(deliveryFeeFor(distanceKm, tiers))}
           </Text>
           {vendor.isHalalCertified ? (
             <View className="ml-auto">

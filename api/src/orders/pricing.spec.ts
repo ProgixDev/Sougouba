@@ -3,6 +3,9 @@ import { describe, expect, it } from 'vitest';
 import {
   couponDiscountFor,
   deliveryFeeFor,
+  deliveryTiersJson,
+  deliveryTiersOf,
+  DELIVERY_TIERS,
   distanceKm,
   maxRedeemablePoints,
   orderTotal,
@@ -249,5 +252,35 @@ describe('toStripeAmount', () => {
     expect(toStripeAmount(26.99)).toBe(2699);
     expect(toStripeAmount(1.1)).toBe(110);
     expect(toStripeAmount(0)).toBe(0);
+  });
+});
+
+describe('deliveryTiersOf — the bands the back office stores', () => {
+  const stored = [
+    { maxKm: 3, feeCad: 1.99 },
+    { maxKm: 10, feeCad: 4.99 },
+    { maxKm: null, feeCad: 9.99 },
+  ];
+
+  it('prices on the stored bands', () => {
+    const tiers = deliveryTiersOf(stored);
+    expect(deliveryFeeFor(3, tiers)).toBe(1.99);
+    expect(deliveryFeeFor(3.01, tiers)).toBe(4.99);
+    expect(deliveryFeeFor(40, tiers)).toBe(9.99);
+  });
+
+  it('round-trips through JSON with the open band as null', () => {
+    expect(deliveryTiersJson(deliveryTiersOf(stored))).toEqual(stored);
+  });
+
+  it('falls back to the defaults on a grid that cannot be priced on', () => {
+    expect(deliveryTiersOf(null)).toBe(DELIVERY_TIERS);
+    expect(deliveryTiersOf([])).toBe(DELIVERY_TIERS);
+    // No open-ended band: a long run would have no price.
+    expect(deliveryTiersOf([{ maxKm: 5, feeCad: 3 }])).toBe(DELIVERY_TIERS);
+    // Out of order.
+    expect(deliveryTiersOf([{ maxKm: 5, feeCad: 3 }, { maxKm: 2, feeCad: 4 }, { maxKm: null, feeCad: 5 }])).toBe(DELIVERY_TIERS);
+    // Not a price.
+    expect(deliveryTiersOf([{ maxKm: null, feeCad: -1 }])).toBe(DELIVERY_TIERS);
   });
 });

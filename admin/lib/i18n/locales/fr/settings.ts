@@ -23,6 +23,7 @@ export const settings = {
     days: 'jours',
     months: 'mois',
     minutes: 'min',
+    km: 'km',
   },
   /** The bar that appears while the form holds changes not saved yet. */
   unsaved: {
@@ -122,6 +123,22 @@ export const settings = {
     stopBody: 'Les commerces hors ligne faute de compte de versement reviennent en ligne tout de suite, et les livreurs peuvent se mettre en service sans compte.',
     nowRequired: 'Le compte de versement est maintenant exigé.',
     noLongerRequired: 'Le compte de versement n’est plus exigé.',
+  },
+  deliveryFees: {
+    title: 'Frais de livraison',
+    intro:
+      'Ce que le client paie pour la livraison, selon la distance par la route entre le commerce et son adresse. Chaque tranche va jusqu’à la distance indiquée, incluse ; la dernière n’a pas de limite. Les commandes passées après l’enregistrement sont calculées sur la nouvelle grille ; celles déjà passées gardent leurs frais.',
+    from: 'De {from} km à',
+    over: 'Plus de {from} km',
+    upTo: 'Jusqu’à',
+    fee: 'Frais',
+    add: 'Ajouter une tranche',
+    remove: 'Retirer cette tranche',
+    save: 'Enregistrer',
+    saved: 'Nouvelle grille de frais de livraison enregistrée.',
+    badFee: 'Chaque tranche a besoin de frais entre 0 et 100 $.',
+    badKm: 'Chaque tranche, sauf la dernière, a besoin d’une distance.',
+    notAscending: 'Les distances doivent aller en croissant.',
   },
   payoutSchedule: {
     title: 'Jour des versements',

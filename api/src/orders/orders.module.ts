@@ -5,6 +5,7 @@ import { LoyaltyModule } from '../loyalty/loyalty.module.js';
 import { CourierChatController, CustomerChatController } from './order-chat.controller.js';
 import { OrderChatService } from './order-chat.service.js';
 import { OrderCancellationService } from './order-cancellation.service.js';
+import { DeliveryFeesController } from './delivery-fees.controller.js';
 import { OrdersController } from './orders.controller.js';
 import { OrdersService } from './orders.service.js';
 import { PaymentsService } from './payments.service.js';
@@ -35,6 +36,7 @@ import { GeoModule } from '../geo/geo.module.js';
   imports: [LoyaltyModule, CourierModule, GeoModule],
   controllers: [
     OrdersController,
+    DeliveryFeesController,
     VendorOrdersController,
     CustomerChatController,
     CourierChatController,

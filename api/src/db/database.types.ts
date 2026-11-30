@@ -1714,6 +1714,7 @@ export type Database = {
         Row: {
           commission_rate: number
           courier_late_release_min: number
+          delivery_fee_tiers: Json
           payout_time: string
           payout_weekday: number
           payouts_last_run_at: string | null
@@ -1744,6 +1745,7 @@ export type Database = {
         Insert: {
           commission_rate?: number
           courier_late_release_min?: number
+          delivery_fee_tiers?: Json
           payout_time?: string
           payout_weekday?: number
           payouts_last_run_at?: string | null
@@ -1774,6 +1776,7 @@ export type Database = {
         Update: {
           commission_rate?: number
           courier_late_release_min?: number
+          delivery_fee_tiers?: Json
           payout_time?: string
           payout_weekday?: number
           payouts_last_run_at?: string | null

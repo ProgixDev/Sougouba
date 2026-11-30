@@ -7,6 +7,7 @@ import type { Db, Tables } from '../db/client.js';
 import { camelize } from '../db/case.js';
 import { DB } from '../db/db.module.js';
 import { unwrap, unwrapRpc } from '../db/unwrap.js';
+import { DELIVERY_TIERS, deliveryTiersJson, deliveryTiersOf, type DeliveryTier } from '../orders/pricing.js';
 import { DEFAULT_LOYALTY_RATES, type LoyaltyRates } from './loyalty-rules.js';
 
 /** The camelCase shape `camelize` produces from a `platform_settings` row. */
@@ -63,6 +64,10 @@ export class SettingsService {
       // database that does not have them: the back office then hides the
       // section, and the scheduler keeps Friday 03:00.
       ...(row.payoutWeekday === undefined ? {} : { payoutWeekday: Number(row.payoutWeekday), payoutTime: String(row.payoutTime) }),
+      // The delivery fee bands (migration 0076), the open-ended one's limit as
+      // null. Left out against a database without them: the back office hides
+      // the editor, and orders are priced on the defaults.
+      ...(row.deliveryFeeTiers === undefined ? {} : { deliveryFeeTiers: deliveryTiersJson(deliveryTiersOf(row.deliveryFeeTiers)) }),
     };
   }
 
@@ -86,6 +91,20 @@ export class SettingsService {
       doublePointsStartsAt: row.doublePointsStartsAt,
       doublePointsEndsAt: row.doublePointsEndsAt,
     };
+  }
+
+  /**
+   * The delivery fee bands orders are priced on. The defaults when the row or
+   * the column cannot be read: an order priced on last week's grid is better
+   * than no order.
+   */
+  async deliveryTiers(): Promise<DeliveryTier[]> {
+    try {
+      const row = await this.readRow();
+      return deliveryTiersOf(row?.deliveryFeeTiers);
+    } catch {
+      return DELIVERY_TIERS;
+    }
   }
 
   /** The whole settings row, for the back office. Includes the monetization figures `loyaltyRates` leaves out. */

@@ -301,6 +301,26 @@ export const updateSettingsSchema = z
       .string()
       .regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'Heure au format HH:MM')
       .optional(),
+    /**
+     * The delivery fee bands (migration 0076), nearest first: each up to `maxKm`
+     * inclusive, the last open-ended (`maxKm: null`).
+     */
+    deliveryFeeTiers: z
+      .array(
+        z.object({
+          maxKm: z.number().positive().max(500).nullable(),
+          feeCad: z.number().min(0).max(100),
+        })
+      )
+      .min(1, 'Au moins une tranche')
+      .max(10, 'Au plus 10 tranches')
+      .refine((tiers) => tiers.every((t, i) => (i === tiers.length - 1) === (t.maxKm === null)), {
+        message: 'Seule la dernière tranche est sans limite, et elle doit l’être',
+      })
+      .refine((tiers) => tiers.every((t, i) => i === 0 || t.maxKm === null || t.maxKm > (tiers[i - 1].maxKm ?? Infinity)), {
+        message: 'Les distances doivent aller en croissant',
+      })
+      .optional(),
   })
   .refine((v) => Object.keys(v).length > 0, 'Aucun champ à modifier')
   .refine(

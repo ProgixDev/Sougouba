@@ -202,10 +202,11 @@ export class OrdersService {
       });
     }
 
-    const [availablePoints, rates, coupon] = await Promise.all([
+    const [availablePoints, rates, coupon, deliveryTiers] = await Promise.all([
       this.loyalty.balance(customerId),
       this.settings.loyaltyRates(),
       this.coupons.tryResolve(cart.couponCode, { vendorId: cart.vendorId }),
+      this.settings.deliveryTiers(),
     ]);
 
     const vendorLocation = { lat: Number(vendor.lat), lng: Number(vendor.lng) };
@@ -223,6 +224,7 @@ export class OrdersService {
       availablePoints,
       coupon,
       rates,
+      deliveryTiers,
     });
 
     return { priced, vendor, address, route };
@@ -246,12 +248,12 @@ export class OrdersService {
     if (!vendor) throw new NotFoundException('Vendor not found');
     // As in `quote`: an address that is not yours is not confirmed to exist.
     if (!address) throw new NotFoundException('Address not found');
-    const route = await this.geo.routeBetween(
-      { lat: Number(vendor.lat), lng: Number(vendor.lng) },
-      { lat: Number(address.lat), lng: Number(address.lng) }
-    );
+    const [route, tiers] = await Promise.all([
+      this.geo.routeBetween({ lat: Number(vendor.lat), lng: Number(vendor.lng) }, { lat: Number(address.lat), lng: Number(address.lng) }),
+      this.settings.deliveryTiers(),
+    ]);
     return {
-      deliveryFeeCad: deliveryFeeFor(route.distanceKm),
+      deliveryFeeCad: deliveryFeeFor(route.distanceKm, tiers),
       distanceKm: route.distanceKm,
       durationMin: route.durationMin,
       estimated: route.source === 'estimate',

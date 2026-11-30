@@ -159,7 +159,21 @@ function sameValue(from: unknown, to: unknown): boolean {
   if (from instanceof Date || to instanceof Date) {
     return asIso(from) === asIso(to);
   }
+  // A list or an object (the delivery bands): by content, whatever order
+  // Postgres's `jsonb` put the keys in.
+  if ((typeof from === 'object' && from !== null) || (typeof to === 'object' && to !== null)) {
+    return canonicalJson(from ?? null) === canonicalJson(to ?? null);
+  }
   return String(from ?? '') === String(to ?? '');
+}
+
+function canonicalJson(value: unknown): string {
+  if (Array.isArray(value)) return `[${value.map(canonicalJson).join(',')}]`;
+  if (value && typeof value === 'object') {
+    const entries = Object.entries(value as Record<string, unknown>).sort(([a], [b]) => a.localeCompare(b));
+    return `{${entries.map(([k, v]) => `${JSON.stringify(k)}:${canonicalJson(v)}`).join(',')}}`;
+  }
+  return JSON.stringify(value ?? null);
 }
 
 function asIso(value: unknown): string {

@@ -93,12 +93,9 @@ export interface DeliveryTier {
  * Bands rather than a per-kilometre rate, the way Uber Eats and DoorDash quote
  * it: a shopper comparing two shops can hold five numbers in their head.
  *
- * ⚠️ **These rates are still the mock's starting point and remain unconfirmed
- * with the client** — "Confirm before Phase 0" #3 in the plan doc. They are
- * ported as-is so nothing silently changes price during the cutover; when the
- * real rates arrive this table is the only edit, and Phase 8's
- * `platform_settings` is where they should ultimately live so a rate change
- * does not need a deploy.
+ * The bands are the back office's (`platform_settings.delivery_fee_tiers`,
+ * migration 0076). These are the defaults only — the column's own, and what
+ * pricing falls back to when the stored value cannot be read.
  */
 export const DELIVERY_TIERS: DeliveryTier[] = [
   { maxKm: 2, feeCad: 2.99 },
@@ -109,12 +106,37 @@ export const DELIVERY_TIERS: DeliveryTier[] = [
 ];
 
 /**
+ * The bands as stored — `maxKm: null` for the last, open-ended one — or the
+ * defaults when they do not make a usable grid: empty, out of order, a fee that
+ * is not a price, or no open-ended band to catch the long runs.
+ */
+export function deliveryTiersOf(raw: unknown): DeliveryTier[] {
+  if (!Array.isArray(raw) || raw.length === 0) return DELIVERY_TIERS;
+  const tiers: DeliveryTier[] = [];
+  for (const [i, item] of raw.entries()) {
+    const last = i === raw.length - 1;
+    const maxKm = item?.maxKm === null || item?.maxKm === undefined ? Infinity : Number(item.maxKm);
+    const feeCad = Number(item?.feeCad);
+    if (!Number.isFinite(feeCad) || feeCad < 0) return DELIVERY_TIERS;
+    if (last ? maxKm !== Infinity : !(Number.isFinite(maxKm) && maxKm > 0)) return DELIVERY_TIERS;
+    if (i > 0 && !(maxKm > tiers[i - 1].maxKm)) return DELIVERY_TIERS;
+    tiers.push({ maxKm, feeCad });
+  }
+  return tiers;
+}
+
+/** The bands as JSON carries them: the open-ended one's `Infinity` as null. */
+export function deliveryTiersJson(tiers: DeliveryTier[]): { maxKm: number | null; feeCad: number }[] {
+  return tiers.map((t) => ({ maxKm: Number.isFinite(t.maxKm) ? t.maxKm : null, feeCad: t.feeCad }));
+}
+
+/**
  * A negative or NaN distance is a bug upstream, not a free delivery — it falls
  * into the first band rather than pricing at zero.
  */
-export function deliveryFeeFor(km: number): number {
+export function deliveryFeeFor(km: number, tiers: DeliveryTier[] = DELIVERY_TIERS): number {
   const safe = Number.isFinite(km) ? Math.max(0, km) : 0;
-  return (DELIVERY_TIERS.find((tier) => safe <= tier.maxKm) ?? DELIVERY_TIERS[DELIVERY_TIERS.length - 1]).feeCad;
+  return (tiers.find((tier) => safe <= tier.maxKm) ?? tiers[tiers.length - 1]).feeCad;
 }
 
 export function deliveryFeeBetween(from: LatLng, to: LatLng): number {
@@ -245,12 +267,14 @@ export function priceOrder(input: {
   availablePoints: number;
   coupon?: ApplicableCoupon | null;
   rates?: { pointsPerCadRedeemed: number; maxRedemptionShare: number };
+  /** The back office's bands (`SettingsService.deliveryTiers`); the defaults without them. */
+  deliveryTiers?: DeliveryTier[];
 }): PricedOrder {
   const subtotalCad = roundCad(input.items.reduce((sum, item) => sum + item.unitPriceCad * item.qty, 0));
   const taxes = taxesOn(subtotalCad);
 
   const km = input.deliveryRoute?.distanceKm ?? distanceKm(input.vendorLocation, input.deliveryLocation);
-  const deliveryFeeCad = deliveryFeeFor(km);
+  const deliveryFeeCad = deliveryFeeFor(km, input.deliveryTiers);
 
   const rates = input.rates ?? { pointsPerCadRedeemed: POINTS_PER_CAD_REDEEMED, maxRedemptionShare: MAX_REDEMPTION_SHARE };
 

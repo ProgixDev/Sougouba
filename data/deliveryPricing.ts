@@ -20,9 +20,9 @@ import type { LatLng } from './types';
  * band absorbs the error in an FSA-centroid distance (see `lib/postalGeo.ts`)
  * where a continuous rate would turn that error straight into cents.
  *
- * **Rates are a starting point — confirm with the client.** Changing them is an
- * edit to this table; changing the shape is not, which is why the rest of the
- * app only ever calls `deliveryFeeFor`.
+ * The bands are the back office's (`GET /delivery/fees`, migration 0076):
+ * screens read them through `useDeliveryTiers`. This table is only what the app
+ * shows until the server answers, or when it cannot.
  */
 export interface DeliveryTier {
   /** Upper bound of the band, in kilometres, inclusive. */
@@ -42,12 +42,31 @@ export const DELIVERY_TIERS: DeliveryTier[] = [
 export const MIN_DELIVERY_FEE_CAD = DELIVERY_TIERS[0].feeCad;
 
 /**
+ * The bands as the server sends them — the last with `maxKm: null`, no limit —
+ * or the defaults when they do not make a grid the app can price on.
+ */
+export function deliveryTiersOf(raw: unknown): DeliveryTier[] {
+  if (!Array.isArray(raw) || raw.length === 0) return DELIVERY_TIERS;
+  const tiers: DeliveryTier[] = [];
+  for (const [i, item] of raw.entries()) {
+    const last = i === raw.length - 1;
+    const maxKm = item?.maxKm === null || item?.maxKm === undefined ? Infinity : Number(item.maxKm);
+    const feeCad = Number(item?.feeCad);
+    if (!Number.isFinite(feeCad) || feeCad < 0) return DELIVERY_TIERS;
+    if (last ? maxKm !== Infinity : !(Number.isFinite(maxKm) && maxKm > 0)) return DELIVERY_TIERS;
+    if (i > 0 && !(maxKm > tiers[i - 1].maxKm)) return DELIVERY_TIERS;
+    tiers.push({ maxKm, feeCad });
+  }
+  return tiers;
+}
+
+/**
  * A negative or NaN distance is a bug upstream, not a free delivery — it falls
  * into the first band rather than pricing at zero.
  */
-export function deliveryFeeFor(km: number): number {
+export function deliveryFeeFor(km: number, tiers: DeliveryTier[] = DELIVERY_TIERS): number {
   const safe = Number.isFinite(km) ? Math.max(0, km) : 0;
-  return (DELIVERY_TIERS.find((tier) => safe <= tier.maxKm) ?? DELIVERY_TIERS.at(-1)!).feeCad;
+  return (tiers.find((tier) => safe <= tier.maxKm) ?? tiers.at(-1)!).feeCad;
 }
 
 /** The one call sites make: two points in, a fee out. */

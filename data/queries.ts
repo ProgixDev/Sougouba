@@ -3,7 +3,8 @@ import { keepPreviousData, useQuery, type UseQueryResult } from '@tanstack/react
 import { DEFAULT_PLAN, type PlatformPlan } from '../lib/monetization';
 import { MIN_SUGGEST_LENGTH, foldSearch } from '../lib/searchSuggestions';
 
-import { categoriesApi, ordersApi, productsApi, searchApi, vendorsApi } from './api';
+import { categoriesApi, deliveryApi, ordersApi, productsApi, searchApi, vendorsApi } from './api';
+import { DELIVERY_TIERS, type DeliveryTier } from './deliveryPricing';
 import type { SearchSuggestions } from './api/search';
 import type { Category, ID, Product, Vendor } from './types';
 
@@ -29,6 +30,7 @@ export const keys = {
   /** Folded: « Épi » and « epi » are the same request, and the same answer. */
   searchSuggestions: (term: string) => ['search', 'suggestions', foldSearch(term)] as const,
   platformPlan: ['platformPlan'] as const,
+  deliveryTiers: ['deliveryTiers'] as const,
 };
 
 export function useCategories(): UseQueryResult<Category[]> {
@@ -135,4 +137,18 @@ export function usePlatformPlan(): PlatformPlan {
     staleTime: Infinity,
   });
   return data ?? DEFAULT_PLAN;
+}
+
+/**
+ * The delivery fee bands, as the back office sets them. The app's own table
+ * until the server answers; read again every ten minutes, so a change reaches
+ * an open app without a restart.
+ */
+export function useDeliveryTiers(): DeliveryTier[] {
+  const { data } = useQuery({
+    queryKey: keys.deliveryTiers,
+    queryFn: deliveryApi.getDeliveryTiers,
+    staleTime: 10 * 60 * 1000,
+  });
+  return data ?? DELIVERY_TIERS;
 }

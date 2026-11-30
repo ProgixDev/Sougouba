@@ -32,9 +32,8 @@ import {
   Skeleton,
   Text,
 } from '@/components/ui';
-import { MIN_DELIVERY_FEE_CAD } from '@/data/deliveryPricing';
 import type { MerchantSubscription } from '@/data/api/vendors';
-import { usePlatformPlan } from '@/data/queries';
+import { useDeliveryTiers, usePlatformPlan } from '@/data/queries';
 import type { VendorHours } from '@/data/types';
 import { useThemeColors } from '@/hooks/useColorScheme';
 import { useDeleteAccount } from '@/hooks/useDeleteAccount';
@@ -56,6 +55,7 @@ import { mustard } from '@/theme/tokens';
 export default function BusinessProfileScreen() {
   // Prices on this screen are locale-formatted — see the note in the customer profile.
   const t = useT();
+  const deliveryTiers = useDeliveryTiers();
   const tabBarInset = useTabBarInset();
   const user = useSessionStore((s) => s.user);
   const { confirmSignOut } = useSignOut();
@@ -137,7 +137,7 @@ export default function BusinessProfileScreen() {
                   <View className="flex-row items-center gap-1.5">
                     <Truck size={14} color={colors.mutedForeground} strokeWidth={2} />
                     <Text variant="caption" tone="muted">
-                      {t('business.shopProfile.feeFrom', { amount: formatCad(MIN_DELIVERY_FEE_CAD) })}
+                      {t('business.shopProfile.feeFrom', { amount: formatCad(Math.min(...deliveryTiers.map((tier) => tier.feeCad))) })}
                     </Text>
                   </View>
                 </View>

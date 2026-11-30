@@ -23,6 +23,7 @@ export const settings: Shape<typeof fr> = {
     days: 'days',
     months: 'months',
     minutes: 'min',
+    km: 'km',
   },
   unsaved: {
     title: 'Unsaved changes',
@@ -120,6 +121,22 @@ export const settings: Shape<typeof fr> = {
     stopBody: 'Shops offline for want of a payout account come back online right away, and couriers can go on shift without one.',
     nowRequired: 'The payout account is now required.',
     noLongerRequired: 'The payout account is no longer required.',
+  },
+  deliveryFees: {
+    title: 'Delivery fees',
+    intro:
+      'What the customer pays for delivery, by road distance from the shop to their address. Each band runs up to the distance shown, inclusive; the last has no limit. Orders placed after saving are priced on the new grid; orders already placed keep their fee.',
+    from: 'From {from} km to',
+    over: 'Over {from} km',
+    upTo: 'Up to',
+    fee: 'Fee',
+    add: 'Add a band',
+    remove: 'Remove this band',
+    save: 'Save',
+    saved: 'New delivery fee grid saved.',
+    badFee: 'Each band needs a fee between $0 and $100.',
+    badKm: 'Each band but the last needs a distance.',
+    notAscending: 'Distances must go up.',
   },
   payoutSchedule: {
     title: 'Payout day',
