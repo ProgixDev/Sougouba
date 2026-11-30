@@ -104,7 +104,11 @@ export class OrdersService {
    * shopper who paid at 20:59 for a shop closing at 21:00 gets their order
    * rather than a charge and a refund over a few seconds.
    */
-  private async quote(customerId: string, cart: CartInput, opts: { requireOpen: boolean; route?: DeliveryRoute }) {
+  private async quote(
+    customerId: string,
+    cart: CartInput,
+    opts: { requireOpen: boolean; route?: DeliveryRoute; paidDeliveryFeeCad?: number }
+  ) {
     const vendor = await unwrap<VendorRow | null>(
       this.db
         .from('vendors')
@@ -225,6 +229,7 @@ export class OrdersService {
       coupon,
       rates,
       deliveryTiers,
+      deliveryFeeCad: opts.paidDeliveryFeeCad,
     });
 
     return { priced, vendor, address, route };
@@ -297,6 +302,7 @@ export class OrdersService {
       customerId,
       vendorId: cart.vendorId,
       route,
+      deliveryFeeCad: priced.deliveryFeeCad,
     });
 
     return { ...intent, quote: priced };
@@ -339,9 +345,14 @@ export class OrdersService {
 
   private async write(customerId: string, input: PlaceOrderInput) {
     // Already paid: opening hours are not re-checked — see `quote`. Priced on
-    // the route the payment was priced on, so the two cannot differ.
+    // the route and at the delivery fee the payment was priced on, so a fee
+    // band changed in the back office meanwhile cannot make the two differ.
     const paidRoute = await this.payments.deliveryRouteOf(input.paymentIntentId);
-    const { priced, address } = await this.quote(customerId, input, { requireOpen: false, route: paidRoute ?? undefined });
+    const { priced, address } = await this.quote(customerId, input, {
+      requireOpen: false,
+      route: paidRoute ?? undefined,
+      paidDeliveryFeeCad: paidRoute?.feeCad,
+    });
 
     const payment = await this.payments.assertPaidBy(input.paymentIntentId, {
       amountCents: toStripeAmount(priced.totalCad),

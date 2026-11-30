@@ -126,6 +126,24 @@ describe('priceOrder', () => {
     expect(priced.totalCad).toBe(26.99);
   });
 
+  it('keeps the delivery fee that was paid for, whatever the bands say now', () => {
+    // Paid at 3.99; the back office has since raised every band.
+    const raised = deliveryTiersOf([{ maxKm: null, feeCad: 9.99 }]);
+    const priced = priceOrder({
+      items,
+      vendorLocation,
+      deliveryLocation,
+      requestedPoints: 0,
+      availablePoints: 0,
+      deliveryTiers: raised,
+      deliveryFeeCad: 3.99,
+    });
+    expect(priced.deliveryFeeCad).toBe(3.99);
+    expect(priced.totalCad).toBe(26.99);
+    // Without the paid fee, the new bands apply.
+    expect(priceOrder({ items, vendorLocation, deliveryLocation, requestedPoints: 0, availablePoints: 0, deliveryTiers: raised }).deliveryFeeCad).toBe(9.99);
+  });
+
   it('clamps a greedy redemption request to the 20 % cap', () => {
     // Asked for 10 000 points against a 20 $ subtotal: the cap is 4 $ = 400.
     const priced = priceOrder({

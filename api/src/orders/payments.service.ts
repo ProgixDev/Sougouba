@@ -79,6 +79,12 @@ export class PaymentsService {
      * `deliveryRouteOf`.
      */
     route?: DeliveryRoute;
+    /**
+     * The delivery fee the order was priced at — kept with the route so the
+     * order is written at the fee it was paid for, even if the back office
+     * changes the bands in between (`deliveryRouteOf`).
+     */
+    deliveryFeeCad?: number;
   }): Promise<{ paymentIntentId: string; clientSecret: string; amountCents: number }> {
     const intent = await this.client().paymentIntents.create({
       amount: input.amountCents,
@@ -96,6 +102,7 @@ export class PaymentsService {
               deliveryRouteSource: input.route.source,
             }
           : {}),
+        ...(input.deliveryFeeCad !== undefined ? { deliveryFeeCad: String(input.deliveryFeeCad) } : {}),
       },
       ...(input.split
         ? {
@@ -141,14 +148,24 @@ export class PaymentsService {
    * match, and the order would be refused and refunded. Re-pricing on the route
    * that was paid for cannot drift. It is the server's own record, written when
    * the server created the intent — nothing the client sent.
+   *
+   * The fee comes back with it for the same reason: the back office may change
+   * the bands between the payment and the order (migration 0076). Absent on an
+   * intent created before the fee was recorded.
    */
-  async deliveryRouteOf(paymentIntentId: string): Promise<DeliveryRoute | null> {
+  async deliveryRouteOf(paymentIntentId: string): Promise<(DeliveryRoute & { feeCad?: number }) | null> {
     try {
       const intent = await this.client().paymentIntents.retrieve(paymentIntentId);
       const km = Number(intent.metadata?.deliveryKm);
       const min = Number(intent.metadata?.deliveryMin);
       if (!Number.isFinite(km) || km < 0 || !Number.isFinite(min)) return null;
-      return { distanceKm: km, durationMin: min, source: intent.metadata?.deliveryRouteSource === 'estimate' ? 'estimate' : 'mapbox' };
+      const fee = Number(intent.metadata?.deliveryFeeCad);
+      return {
+        distanceKm: km,
+        durationMin: min,
+        source: intent.metadata?.deliveryRouteSource === 'estimate' ? 'estimate' : 'mapbox',
+        ...(intent.metadata?.deliveryFeeCad !== undefined && Number.isFinite(fee) && fee >= 0 ? { feeCad: fee } : {}),
+      };
     } catch {
       // `assertPaidBy` asks again right after and reports the failure properly.
       return null;

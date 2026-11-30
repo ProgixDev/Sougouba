@@ -269,12 +269,18 @@ export function priceOrder(input: {
   rates?: { pointsPerCadRedeemed: number; maxRedemptionShare: number };
   /** The back office's bands (`SettingsService.deliveryTiers`); the defaults without them. */
   deliveryTiers?: DeliveryTier[];
+  /**
+   * The fee already paid for, when the order is written after its payment
+   * (`PaymentsService.deliveryRouteOf`): it wins over the bands, which the back
+   * office may have changed since.
+   */
+  deliveryFeeCad?: number;
 }): PricedOrder {
   const subtotalCad = roundCad(input.items.reduce((sum, item) => sum + item.unitPriceCad * item.qty, 0));
   const taxes = taxesOn(subtotalCad);
 
   const km = input.deliveryRoute?.distanceKm ?? distanceKm(input.vendorLocation, input.deliveryLocation);
-  const deliveryFeeCad = deliveryFeeFor(km, input.deliveryTiers);
+  const deliveryFeeCad = input.deliveryFeeCad ?? deliveryFeeFor(km, input.deliveryTiers);
 
   const rates = input.rates ?? { pointsPerCadRedeemed: POINTS_PER_CAD_REDEEMED, maxRedemptionShare: MAX_REDEMPTION_SHARE };
 
