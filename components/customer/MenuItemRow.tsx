@@ -36,7 +36,9 @@ const THUMB = 84;
 export function MenuItemRow({ product, categoryIcon, onPress, onAdd, closed = false }: MenuItemRowProps) {
   const t = useT();
   const colors = useThemeColors();
-  const soldOut = !product.isAvailable;
+  // No stock left reads as sold out too, as on `ProductCard`: the server refuses
+  // it at checkout, so the + must not offer it.
+  const soldOut = !product.isAvailable || product.stockQty <= 0;
   const Icon = categoryIcon ? categoryIcons[categoryIcon] : undefined;
 
   return (

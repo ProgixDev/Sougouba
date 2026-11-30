@@ -40,8 +40,13 @@ export class ApiError extends Error {
   constructor(
     readonly status: number,
     message: string,
-    /** The API's own machine-readable code, when it sent one. */
-    readonly code?: string
+    /**
+     * The API's own machine-readable code when it sent one (`out_of_stock`),
+     * else the status's name (`CONFLICT`).
+     */
+    readonly code?: string,
+    /** What the code is about — for `out_of_stock`, the product and how many are left. */
+    readonly details?: Record<string, unknown>
   ) {
     super(message);
     this.name = 'ApiError';
@@ -124,7 +129,13 @@ export async function api<T>(path: string, options: Options = {}): Promise<T> {
       (payload && typeof payload === 'object' && typeof (payload as any).message === 'string'
         ? (payload as any).message
         : null) ?? genericMessageFor(response.status);
-    throw new ApiError(response.status, message, (payload as any)?.error);
+    const details = (payload as any)?.details;
+    throw new ApiError(
+      response.status,
+      message,
+      (payload as any)?.code ?? (payload as any)?.error,
+      details && typeof details === 'object' ? details : undefined
+    );
   }
 
   return payload as T;

@@ -50,6 +50,19 @@ import { isBanned } from '../auth/banned.js';
 import { containsPattern } from '../common/sql/like.js';
 import { orIlike } from '../common/sql/postgrest.js';
 
+/**
+ * A cart line the shop cannot sell as asked — withdrawn (`available` 0), or
+ * fewer left than `requested`. Sent to the app as `details.items` of an
+ * `items_unavailable` refusal.
+ */
+interface RefusedLine {
+  productId: string;
+  name: string;
+  requested: number;
+  available: number;
+  withdrawn: boolean;
+}
+
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 @Injectable()
@@ -143,7 +156,12 @@ export class OrdersService {
     );
 
     const byId = new Map(rows.map((r) => [r.id, r]));
-    const lines: PricedLine[] = cart.items.map((item) => {
+    // Every line the shop cannot sell as asked, not only the first: the app
+    // lists them together, with what is left of each, so the shopper fixes the
+    // cart once instead of meeting a new refusal on every tap.
+    const refused: RefusedLine[] = [];
+    const lines: PricedLine[] = [];
+    for (const item of cart.items) {
       const product = byId.get(item.productId);
       if (!product) throw new NotFoundException(`Product ${item.productId} not found`);
       // One vendor per order (resolved 2026-09-03, see the plan doc). A cart
@@ -153,19 +171,33 @@ export class OrdersService {
         throw new BadRequestException(`"${product.name}" is not sold by this shop`);
       }
       // Hidden by the back office reads, to the shopper, exactly like withdrawn.
-      if (!product.isAvailable || product.hiddenAt) {
-        throw new ConflictException(`"${product.name}" is no longer available`);
+      const withdrawn = !product.isAvailable || Boolean(product.hiddenAt);
+      if (withdrawn || product.stockQty < item.qty) {
+        refused.push({
+          productId: product.id,
+          name: product.name,
+          requested: item.qty,
+          available: withdrawn ? 0 : Math.max(product.stockQty, 0),
+          withdrawn,
+        });
+        continue;
       }
-      if (product.stockQty < item.qty) {
-        throw new ConflictException(`"${product.name}": only ${product.stockQty} left`);
-      }
-      return {
+      lines.push({
         productId: product.id,
         name: product.name,
         qty: item.qty,
         unitPriceCad: Number(product.priceCad),
-      };
-    });
+      });
+    }
+    if (refused.length > 0) {
+      throw new ConflictException({
+        message: `Not available as asked: ${refused
+          .map((r) => (r.withdrawn ? `"${r.name}" (withdrawn)` : `"${r.name}" (${r.available} left)`))
+          .join(', ')}`,
+        code: 'items_unavailable',
+        details: { items: refused },
+      });
+    }
 
     const [availablePoints, rates, coupon] = await Promise.all([
       this.loyalty.balance(customerId),

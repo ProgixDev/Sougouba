@@ -5,6 +5,14 @@ interface ErrorBody {
   statusCode: number;
   error: string;
   message: string | string[];
+  /**
+   * What went wrong, for a client to act on rather than read — `out_of_stock`
+   * — when the exception was thrown with one (`{ message, code, details }`).
+   * `message` stays the English sentence for logs and anyone without a case
+   * for the code.
+   */
+  code?: string;
+  details?: Record<string, unknown>;
   path: string;
   timestamp: string;
 }
@@ -39,10 +47,15 @@ export class HttpExceptionFilter implements ExceptionFilter {
       this.logger.error(exception instanceof Error ? exception.stack : exception);
     }
 
+    const extra = typeof response === 'object' && response !== null ? (response as Record<string, unknown>) : {};
     const body: ErrorBody = {
       statusCode: status,
       error: HttpStatus[status] ?? 'Error',
       message,
+      ...(typeof extra.code === 'string' ? { code: extra.code } : {}),
+      ...(typeof extra.details === 'object' && extra.details !== null
+        ? { details: extra.details as Record<string, unknown> }
+        : {}),
       path: request.url,
       timestamp: new Date().toISOString(),
     };

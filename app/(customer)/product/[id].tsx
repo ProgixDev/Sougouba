@@ -44,6 +44,8 @@ export default function ProductDetailScreen() {
   const [loading, setLoading] = useState(true);
   // Closed right now: the product can be read about, not added. Unknown while the shop is loading — not closed.
   const shopClosed = vendor ? !isShopOpen(vendor) : false;
+  // Withdrawn by the shop, or none left — the server refuses both at checkout.
+  const soldOut = product ? !product.isAvailable || product.stockQty <= 0 : false;
 
   useEffect(() => {
     if (!id) return;
@@ -168,7 +170,7 @@ export default function ProductDetailScreen() {
                   <Text variant="title" weight="bold" className="flex-1 text-[27px] leading-[33px]">
                     {product.name}
                   </Text>
-                  {!product.isAvailable ? <Badge label={t('customer.product.outOfStock')} tone="neutral" /> : null}
+                  {soldOut ? <Badge label={t('customer.product.outOfStock')} tone="neutral" /> : null}
                 </View>
 
                 <View className="flex-row items-center justify-between gap-4">
@@ -235,7 +237,7 @@ export default function ProductDetailScreen() {
       <View className="px-5 pt-3" style={{ paddingBottom: insets.bottom + 10 }}>
         <CartPill
           label={
-            product && !product.isAvailable
+            soldOut
               ? t('customer.misc.productOutOfStock')
               : shopClosed
                 ? t('customer.misc.shopClosed')
@@ -252,7 +254,7 @@ export default function ProductDetailScreen() {
                 : undefined
           }
           price={product ? formatCad(product.priceCad) : undefined}
-          disabled={!product || !product.isAvailable || loading || shopClosed}
+          disabled={!product || soldOut || loading || shopClosed}
           bumpKey={addedCount}
           accessibilityLabel={
             product ? t('customer.addToCartPrice', { price: formatCad(product.priceCad) }) : undefined

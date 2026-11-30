@@ -5,8 +5,16 @@ import { useCallback, useEffect, useState } from 'react';
 import { Pressable, ScrollView, Switch, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { DeliveryInstructionsForm, instructionsFrom, type DeliveryInstructionsValue } from '@/components/customer';
+import {
+  DeliveryInstructionsForm,
+  instructionsFrom,
+  kept,
+  UnavailableItemsSheet,
+  UnavailableTag,
+  type DeliveryInstructionsValue,
+} from '@/components/customer';
 import { BackHeader, Button, Input, PriceSummary, Text } from '@/components/ui';
+import { dialog } from '@/lib/dialog';
 import { useT } from '@/lib/i18n/useT';
 import { useThemeColors } from '@/hooks/useColorScheme';
 import { ordersApi, loyaltyApi } from '@/data/api';
@@ -25,6 +33,8 @@ export default function CheckoutScreen() {
   const colors = useThemeColors();
   const user = useSessionStore((s) => s.user);
   const clearCart = useCartStore((s) => s.clear);
+  const removeItem = useCartStore((s) => s.removeItem);
+  const setQty = useCartStore((s) => s.setQty);
   const {
     lines,
     vendor,
@@ -42,7 +52,25 @@ export default function CheckoutScreen() {
   const { initPaymentSheet, presentPaymentSheet } = useStripe();
 
   const [placing, setPlacing] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  // Lines the shop cannot sell as asked — sold out, short, withdrawn — as the
+  // server listed them: tagged in the item list and laid out in a sheet, until
+  // the cart no longer asks for more than there is.
+  const [refused, setRefused] = useState<ordersApi.RefusedLine[]>([]);
+  const [refusedOpen, setRefusedOpen] = useState(false);
+  // Refused after Stripe took the money — the API refunded it, and the sheet says so.
+  const [refusedAfterPaying, setRefusedAfterPaying] = useState(false);
+  useEffect(() => {
+    setRefused((current) => {
+      const still = current.filter((r) => {
+        const line = lines.find(({ item }) => item.productId === r.productId);
+        return line !== undefined && (r.withdrawn || line.item.qty > r.available);
+      });
+      return still.length === current.length ? current : still;
+    });
+  }, [lines]);
+  useEffect(() => {
+    if (refused.length === 0) setRefusedOpen(false);
+  }, [refused.length]);
 
   // The shop closed while the cart was waiting. The cart is kept; paying is
   // not offered. The server refuses a closed shop anyway, before any money
@@ -150,8 +178,10 @@ export default function CheckoutScreen() {
   async function placeOrder() {
     const cart = cartFor();
     if (!user || !vendor || !address || !cart || lines.length === 0) return;
-    setError(null);
     setPlacing(true);
+    // Set once Stripe has the money: a failure after that is refunded by the
+    // API, and the shopper is told so.
+    let charged = false;
     try {
       // 1. The server prices the cart and opens a PaymentIntent for exactly that.
       const { clientSecret, paymentIntentId } = await ordersApi.createPaymentIntent(cart);
@@ -176,10 +206,13 @@ export default function CheckoutScreen() {
       const paid = await presentPaymentSheet();
       if (paid.error) {
         // Closing the sheet is a choice, not a failure — nothing was charged.
-        if (paid.error.code !== 'Canceled') setError(paid.error.message);
+        if (paid.error.code !== 'Canceled') {
+          dialog.notice({ title: t('customer.checkout.paymentFailedTitle'), message: paid.error.message, tone: 'warning' });
+        }
         setPlacing(false);
         return;
       }
+      charged = true;
 
       // 3. Paid: the order is written. If that fails the API refunds in full.
       const order = await ordersApi.placeOrder({ ...cart, paymentIntentId, delivery: instructions });
@@ -206,12 +239,52 @@ export default function CheckoutScreen() {
       // already been placed would let it be submitted twice.
       router.replace({ pathname: dynamicRoutes.orderConfirmed, params: { id: order.id } });
     } catch (caught) {
-      setError(
-        caught instanceof ApiError && caught.isClientError ? caught.message : t('customer.checkoutFailed')
-      );
+      showFailure(caught, charged);
       setPlacing(false);
     }
   }
+
+  /**
+   * A failed checkout, never a line of red text under the totals — it was easy
+   * to scroll past, the tap seeming to do nothing. Lines the shop cannot sell
+   * as asked open their own sheet, which shows each one and fixes the cart in
+   * one tap; anything else is a dialog.
+   */
+  function showFailure(caught: unknown, charged: boolean) {
+    const refusedNow = ordersApi.refusedLines(caught);
+    if (refusedNow) {
+      setRefused(refusedNow);
+      setRefusedAfterPaying(charged);
+      setRefusedOpen(true);
+      return;
+    }
+    const refunded = charged ? ` ${t('customer.checkout.refunded')}` : '';
+    dialog.notice({
+      title: t('customer.checkout.failedTitle'),
+      message: (caught instanceof ApiError && caught.isClientError ? caught.message : t('customer.checkoutFailed')) + refunded,
+      tone: 'warning',
+    });
+  }
+
+  /** The cart the shop can sell: each refused line down to what is left, or gone — and out of a checkout it emptied. */
+  function updateCart() {
+    const emptied = lines.every(({ item }) => {
+      const r = refused.find((x) => x.productId === item.productId);
+      return r !== undefined && kept(r) === 0;
+    });
+    setRefusedOpen(false);
+    for (const r of refused) {
+      const keep = kept(r);
+      if (keep > 0) setQty(r.productId, keep);
+      else removeItem(r.productId);
+    }
+    if (emptied) router.back();
+  }
+
+  const refusedItems = refused.map((r) => {
+    const line = lines.find(({ item }) => item.productId === r.productId);
+    return { ...r, imageUrl: line?.product.imageUrl, unitPriceCad: line?.item.unitPriceCad ?? 0 };
+  });
 
   return (
     <SafeAreaView className="flex-1 bg-background" edges={['top', 'bottom']}>
@@ -292,16 +365,22 @@ export default function CheckoutScreen() {
 
           <Section title={t('customer.checkout.items', { count: lines.length })}>
             <View className="gap-2">
-              {lines.map(({ item, product }) => (
-                <View key={item.productId} className="flex-row items-center justify-between gap-3">
-                  <Text variant="caption" tone="muted" numberOfLines={1} className="flex-1">
-                    {item.qty} × {product.name}
-                  </Text>
-                  <Text variant="caption" weight="semibold">
-                    {formatCad(item.unitPriceCad * item.qty)}
-                  </Text>
-                </View>
-              ))}
+              {lines.map(({ item, product }) => {
+                const issue = refused.find((r) => r.productId === item.productId);
+                return (
+                  <View key={item.productId} className="gap-1.5">
+                    <View className="flex-row items-center justify-between gap-3">
+                      <Text variant="caption" tone={issue ? 'default' : 'muted'} weight={issue ? 'semibold' : undefined} numberOfLines={1} className="flex-1">
+                        {item.qty} × {product.name}
+                      </Text>
+                      <Text variant="caption" weight="semibold">
+                        {formatCad(item.unitPriceCad * item.qty)}
+                      </Text>
+                    </View>
+                    {issue ? <UnavailableTag item={issue} /> : null}
+                  </View>
+                );
+              })}
             </View>
           </Section>
 
@@ -431,11 +510,6 @@ export default function CheckoutScreen() {
             </View>
           ) : null}
 
-          {error ? (
-            <Text variant="caption" tone="destructive">
-              {error}
-            </Text>
-          ) : null}
         </View>
       </ScrollView>
 
@@ -444,21 +518,39 @@ export default function CheckoutScreen() {
           label={
             shopClosed
               ? t('customer.misc.shopClosed')
-              : address
-                ? t('customer.checkout.confirm', { total: formatCad(discountedTotalCad) })
-                : t('customer.checkout.addAddress')
+              : !address
+                ? t('customer.checkout.addAddress')
+                : refused.length > 0
+                  ? t('customer.checkout.unavailable.cta', { count: refused.length })
+                  : t('customer.checkout.confirm', { total: formatCad(discountedTotalCad) })
           }
           variant="cta"
           size="lg"
           fullWidth
           loading={placing}
           disabled={lines.length === 0 || !vendor || shopClosed}
-          onPress={address ? placeOrder : () => router.push(routes.accountAddresses)}
+          onPress={
+            !address
+              ? () => router.push(routes.accountAddresses)
+              : refused.length > 0
+                ? () => setRefusedOpen(true)
+                : placeOrder
+          }
         />
         <Text variant="caption" tone="muted" className="text-center mt-2 mb-1 text-[11px]">
           {t('customer.checkout.securedByStripe')}
         </Text>
       </View>
+
+      <UnavailableItemsSheet
+        visible={refusedOpen}
+        vendorName={vendor?.name}
+        items={refusedItems}
+        subtotalCad={subtotalCad}
+        refunded={refusedAfterPaying}
+        onUpdate={updateCart}
+        onClose={() => setRefusedOpen(false)}
+      />
     </SafeAreaView>
   );
 }

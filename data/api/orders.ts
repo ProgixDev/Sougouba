@@ -128,6 +128,36 @@ export type Cart = {
   couponCode?: string;
 };
 
+/**
+ * A cart line the shop cannot sell as asked: withdrawn from sale, or fewer left
+ * than `requested` (`available` may be 0). Any priced call can refuse with these.
+ */
+export interface RefusedLine {
+  productId: ID;
+  name: string;
+  requested: number;
+  available: number;
+  withdrawn: boolean;
+}
+
+/** The lines the API refused, when `error` is its `items_unavailable` refusal; `null` for anything else. */
+export function refusedLines(error: unknown): RefusedLine[] | null {
+  if (!(error instanceof ApiError) || error.code !== 'items_unavailable') return null;
+  const items = error.details?.items;
+  if (!Array.isArray(items)) return null;
+  const lines = items.filter(
+    (i): i is RefusedLine =>
+      typeof i === 'object' &&
+      i !== null &&
+      typeof i.productId === 'string' &&
+      typeof i.name === 'string' &&
+      typeof i.requested === 'number' &&
+      typeof i.available === 'number' &&
+      typeof i.withdrawn === 'boolean'
+  );
+  return lines.length > 0 ? lines : null;
+}
+
 /** What the checkout screen shows before the payment sheet opens — priced by the server. */
 export async function quoteCart(cart: Cart): Promise<{
   subtotalCad: number;

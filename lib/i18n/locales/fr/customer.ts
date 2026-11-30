@@ -415,6 +415,29 @@ export const customer = {
     promoFailed: 'Ce code n’a pas pu être vérifié. Réessayez.',
     deliveryEta: 'Livraison estimée en %{minutes} min',
     items: 'Articles (%{count})',
+    /** A failed checkout, now told in a dialog rather than a line under the totals. */
+    failedTitle: 'Commande non passée',
+    paymentFailedTitle: 'Paiement non abouti',
+    refunded: 'Votre paiement a été remboursé.',
+    /** Lines the shop cannot sell as asked — the sheet, the tags on the lines, the button. */
+    unavailable: {
+      title: '%{vendor} n’a plus tout en stock',
+      titleNoShop: 'Certains articles ne sont plus en stock',
+      body: plural({
+        one: 'Un article de votre panier doit être retiré ou ajusté. Tout le reste est disponible.',
+        other: '%{count} articles de votre panier doivent être retirés ou ajustés. Tout le reste est disponible.',
+      }),
+      soldOut: 'Épuisé',
+      soldOutDetail: 'Il n’en reste plus',
+      short: plural({ one: 'Plus que %{count}', other: 'Plus que %{count}' }),
+      shortDetail: plural({ one: 'vous en aviez demandé %{count}', other: 'vous en aviez demandé %{count}' }),
+      withdrawn: 'Retiré de la vente',
+      withdrawnDetail: 'Le commerce ne le propose plus',
+      subtotal: 'Sous-total',
+      update: 'Mettre à jour mon panier',
+      later: 'Plus tard',
+      cta: plural({ one: '1 article à revoir', other: '%{count} articles à revoir' }),
+    },
   },
   orderConfirmed: {
     title: 'Commande confirmée',
