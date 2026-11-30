@@ -11,7 +11,7 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 const [, , UDID, ROLE = 'customer'] = process.argv;
-const BUNDLE = 'pro.progix.sougouba';
+const BUNDLE = 'ca.sougouba.app';
 
 const USERS = {
   customer: {

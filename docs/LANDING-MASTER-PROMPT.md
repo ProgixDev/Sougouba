@@ -47,7 +47,7 @@ Use these. Do not embellish them.
 | Loyalty | Points, coupons, parrainage |
 | Support | soutien@sougouba.ca |
 | Built by | Progix Inc. (NEQ 1181317117) — Montréal |
-| Bundle / package | `pro.progix.sougouba` |
+| Bundle / package | `ca.sougouba.app` |
 
 **The name.** *Sougouba* is Bambara for **"the big market"** — this is recorded in
 `docs/PROGRESS.md`, not guessed. It is the single best story hook available and it

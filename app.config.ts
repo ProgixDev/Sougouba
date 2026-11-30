@@ -2,7 +2,11 @@ import type { ExpoConfig } from 'expo/config';
 
 /**
  * Firebase's two client files, kept together in `firebase/`. Both belong to the
- * Firebase project `sougouba-c10b5` and name this app (`pro.progix.sougouba`).
+ * Firebase project `sougouba-c10b5` and must name this app (`ca.sougouba.app`,
+ * the id below): each is the registration of one app id with Firebase, so a
+ * change of id means two new files, downloaded from the Firebase console. With
+ * a file that names another id, Android does not build and no iPhone is sent a
+ * notification.
  *
  * They are the source: each build copies them into the native projects
  * (`android/app/google-services.json`, `ios/Sougouba/GoogleService-Info.plist`).
@@ -67,7 +71,10 @@ const config = {
   },
   ios: {
     supportsTablet: true,
-    bundleIdentifier: 'pro.progix.sougouba',
+    // The client's own id, on the client's Apple Developer account
+    // (2026-11-30; `pro.progix.sougouba` before, on Progix's). An id is fixed
+    // at the first upload, on both stores.
+    bundleIdentifier: 'ca.sougouba.app',
     googleServicesFile: googleServiceInfoPlist,
     infoPlist: {
       ITSAppUsesNonExemptEncryption: false,
@@ -77,7 +84,7 @@ const config = {
     usesAppleSignIn: true,
   },
   android: {
-    package: 'pro.progix.sougouba',
+    package: 'ca.sougouba.app',
     googleServicesFile,
     adaptiveIcon: {
       backgroundColor: '#1C5439',
