@@ -1,7 +1,7 @@
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { DoorOpen, Hand, KeyRound, MapPin, MessageSquare, Navigation, NotebookPen, Store, TriangleAlert, Undo2 } from 'lucide-react-native';
 import { useCallback, useState } from 'react';
-import { Linking, Platform, Pressable, ScrollView, View } from 'react-native';
+import { Pressable, ScrollView, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { DeliveryMap } from '@/components/map';
@@ -10,6 +10,7 @@ import { couriersApi, ordersApi, vendorsApi } from '@/data/api';
 import type { Courier, DeliveryInstructions, Order, Vendor } from '@/data/types';
 import { useThemeColors } from '@/hooks/useColorScheme';
 import { useDeliveryProgress } from '@/hooks/useDeliveryProgress';
+import { useItinerary } from '@/hooks/useItinerary';
 import { useOrderChatUnread } from '@/hooks/useOrderChatUnread';
 import { useOwnPosition } from '@/hooks/useOwnPosition';
 import { canReleaseRun } from '@/lib/cancellation';
@@ -29,7 +30,8 @@ import { useDispatchStore } from '@/store/useDispatchStore';
  * the exact addresses, the customer's code, and a way out if something is wrong.
  *
  * Navigation hands off to the phone's own maps app rather than trying to be a
- * turn-by-turn engine. Mapbox draws the picture; Apple and Google own the voice.
+ * turn-by-turn engine (`useItinerary`). Mapbox draws the picture; Apple and
+ * Google own the voice.
  */
 export default function CourierDeliveryScreen() {
   const t = useT();
@@ -40,6 +42,7 @@ export default function CourierDeliveryScreen() {
   const [order, setOrder] = useState<Order | null>(null);
   const [vendor, setVendor] = useState<Vendor | null>(null);
   const [courier, setCourier] = useState<Courier | null>(null);
+  const itinerary = useItinerary(courier?.vehicle);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
 
@@ -81,22 +84,6 @@ export default function CourierDeliveryScreen() {
     } finally {
       setBusy(false);
     }
-  }
-
-  /**
-   * Opens the platform's maps app. `maps://` on iOS, `geo:` on Android — both
-   * fall back to a Google Maps URL, which every device can open one way or
-   * another.
-   */
-  function navigateTo(lat: number, lng: number, label: string) {
-    const encoded = encodeURIComponent(label);
-    const url =
-      Platform.OS === 'ios'
-        ? `maps://?daddr=${lat},${lng}&q=${encoded}`
-        : `geo:${lat},${lng}?q=${lat},${lng}(${encoded})`;
-    Linking.openURL(url).catch(() =>
-      Linking.openURL(`https://www.google.com/maps/dir/?api=1&destination=${lat},${lng}`)
-    );
   }
 
   const actionKey = order ? courierActionKey(order.status) : null;
@@ -150,7 +137,7 @@ export default function CourierDeliveryScreen() {
                 etaMin={towardsShop ? (progress?.etaMin ?? undefined) : undefined}
                 onNavigate={
                   vendor
-                    ? () => navigateTo(vendor.address.lat, vendor.address.lng, vendor.name)
+                    ? () => itinerary({ lat: vendor.address.lat, lng: vendor.address.lng, label: vendor.name })
                     : undefined
                 }
               />
@@ -166,11 +153,11 @@ export default function CourierDeliveryScreen() {
                 ]}
                 etaMin={progress?.phase === 'to_dropoff' ? (progress.etaMin ?? undefined) : undefined}
                 onNavigate={() =>
-                  navigateTo(
-                    order.deliveryAddress.lat,
-                    order.deliveryAddress.lng,
-                    order.deliveryAddress.street
-                  )
+                  itinerary({
+                    lat: order.deliveryAddress.lat,
+                    lng: order.deliveryAddress.lng,
+                    label: order.deliveryAddress.street,
+                  })
                 }
               />
 
@@ -358,9 +345,12 @@ function Stop({
           accessibilityRole="button"
           accessibilityLabel={t('common.a11y.navigateTo', { name: title })}
           onPress={onNavigate}
-          className="w-10 h-10 rounded-full items-center justify-center bg-muted active:opacity-70"
+          className="h-10 px-3.5 rounded-full flex-row items-center gap-1.5 bg-muted active:opacity-70"
         >
-          <Navigation size={16} color={tint} strokeWidth={2.2} />
+          <Navigation size={15} color={tint} strokeWidth={2.2} />
+          <Text variant="caption" weight="semibold" className="text-[13px]">
+            {t('courier.itinerary.action')}
+          </Text>
         </Pressable>
       ) : null}
     </View>

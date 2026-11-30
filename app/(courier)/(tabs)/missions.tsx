@@ -289,6 +289,7 @@ export default function MissionsScreen() {
               }
               onAdvance={advance}
               advancing={busy}
+              vehicle={courier?.vehicle}
             />
           ) : offer && offerVendor ? (
             <OfferCard

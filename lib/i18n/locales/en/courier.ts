@@ -57,6 +57,16 @@ export const courier: Widen<typeof reference> = {
     messageCustomer: 'Message the customer',
     reported: 'Reported',
   },
+  itinerary: {
+    action: 'Directions',
+    toShop: 'Directions to the shop',
+    toCustomer: 'Directions to the customer',
+    title: 'Get directions with',
+    appleMaps: 'Apple Maps',
+    googleMaps: 'Google Maps',
+    failedTitle: 'Couldn’t open directions',
+    failedBody: 'No maps app could be opened on this phone.',
+  },
   proof: {
     title: 'Confirm delivery',
     takePhoto: 'Take a photo',

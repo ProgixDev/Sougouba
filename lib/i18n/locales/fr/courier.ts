@@ -56,6 +56,17 @@ export const courier = {
     messageCustomer: 'Écrire au client',
     reported: 'Signalé',
   },
+  /** Directions to a stop, in the phone's maps app — `hooks/useItinerary.ts`. */
+  itinerary: {
+    action: 'Itinéraire',
+    toShop: 'Itinéraire vers le commerce',
+    toCustomer: 'Itinéraire vers le client',
+    title: 'Ouvrir l’itinéraire avec',
+    appleMaps: 'Plans (Apple)',
+    googleMaps: 'Google Maps',
+    failedTitle: 'Impossible d’ouvrir l’itinéraire',
+    failedBody: 'Aucune application de cartes n’a pu s’ouvrir sur ce téléphone.',
+  },
   proof: {
     title: 'Confirmer la livraison',
     takePhoto: 'Prendre une photo',

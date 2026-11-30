@@ -1,11 +1,12 @@
-import { ChevronRight, MapPin, Store } from 'lucide-react-native';
+import { ChevronRight, MapPin, Navigation, Store } from 'lucide-react-native';
 import { MotiView } from 'moti';
 import { ActivityIndicator, Pressable, View } from 'react-native';
 
 import { Badge, Text } from '@/components/ui';
-import type { Order, Vendor } from '@/data/types';
+import type { Order, VehicleType, Vendor } from '@/data/types';
 import { useThemeColors } from '@/hooks/useColorScheme';
 import type { DeliveryProgress } from '@/hooks/useDeliveryProgress';
+import { useItinerary } from '@/hooks/useItinerary';
 import { formatCad } from '@/lib/format';
 import type { MessageKey } from '@/lib/i18n';
 import { useT } from '@/lib/i18n/useT';
@@ -18,6 +19,8 @@ export interface MissionSheetProps {
   onOpen: () => void;
   onAdvance: () => void;
   advancing?: boolean;
+  /** For the directions: by bike, or by road. */
+  vehicle?: VehicleType | null;
 }
 
 /** Keys, not sentences — this is module scope. See `courier.missionPhase.*`. */
@@ -45,9 +48,11 @@ export function MissionSheet({
   onOpen,
   onAdvance,
   advancing = false,
+  vehicle,
 }: MissionSheetProps) {
   const t = useT();
   const colors = useThemeColors();
+  const itinerary = useItinerary(vehicle);
   const actionKey = courierActionKey(order.status);
   const actionLabel = actionKey ? t(actionKey) : null;
   // Both branches resolve to a rendered string. An earlier pass left one of them
@@ -56,6 +61,18 @@ export function MissionSheet({
     ? t(PHASE_KEYS[progress.phase])
     : t('courier.mission.accepted');
   const towardsShop = progress?.phase === 'to_pickup' || progress?.phase === 'awaiting_pickup';
+  // Where the directions lead: the shop until the bag is picked up, then the
+  // customer. Read off the order's status too, so the button is right before the
+  // phone has a fix and `progress` exists.
+  const toShop = progress ? towardsShop : order.status !== 'out_for_delivery';
+  const destination =
+    progress?.phase === 'delivered'
+      ? null
+      : toShop
+        ? vendor
+          ? { lat: vendor.address.lat, lng: vendor.address.lng, label: vendor.name }
+          : null
+        : { lat: order.deliveryAddress.lat, lng: order.deliveryAddress.lng, label: order.deliveryAddress.street };
 
   return (
     <MotiView
@@ -121,6 +138,19 @@ export function MissionSheet({
           ) : null}
         </View>
       </Pressable>
+
+      {destination ? (
+        <Pressable
+          accessibilityRole="button"
+          onPress={() => itinerary(destination)}
+          className="h-12 flex-row items-center justify-center gap-2 border-t border-border active:bg-muted"
+        >
+          <Navigation size={16} color={colors.primary} strokeWidth={2.2} />
+          <Text variant="caption" weight="semibold" className="text-[14px]">
+            {toShop ? t('courier.itinerary.toShop') : t('courier.itinerary.toCustomer')}
+          </Text>
+        </Pressable>
+      ) : null}
 
       {actionLabel ? (
         <Pressable
