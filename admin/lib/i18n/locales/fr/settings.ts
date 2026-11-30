@@ -24,6 +24,8 @@ export const settings = {
     months: 'mois',
     minutes: 'min',
     km: 'km',
+    cadPerKm: '$ / km',
+    cadPerMin: '$ / min',
   },
   /** The bar that appears while the form holds changes not saved yet. */
   unsaved: {
@@ -127,7 +129,34 @@ export const settings = {
   deliveryFees: {
     title: 'Frais de livraison',
     intro:
-      'Ce que le client paie pour la livraison, selon la distance par la route entre le commerce et son adresse. Chaque tranche va jusqu’à la distance indiquée, incluse ; la dernière n’a pas de limite. Les commandes passées après l’enregistrement sont calculées sur la nouvelle grille ; celles déjà passées gardent leurs frais.',
+      'Ce que le client paie pour la livraison, calculé d’une de ces deux façons. Par tranches : chaque tranche va jusqu’à la distance par la route indiquée, incluse ; la dernière n’a pas de limite. Les commandes passées après l’enregistrement sont calculées sur les nouveaux prix ; celles déjà passées gardent leurs frais.',
+    mode: {
+      label: 'Façon de calculer les frais de livraison',
+      inForce: 'En vigueur',
+      bands: {
+        title: 'Tranches de distance',
+        body: 'Un prix fixe par tranche de distance. Le livreur reçoit sa course ; Sougouba paie la différence.',
+        saved: 'Les frais de livraison se calculent maintenant par tranches de distance.',
+        confirmTitle: 'Revenir aux tranches de distance ?',
+        confirmBody:
+          'Dès l’enregistrement, le client paie le prix de la tranche de distance. Le livreur reste payé sa course, et Sougouba paie la différence. Les commandes déjà passées ne changent pas.',
+        confirm: 'Passer aux tranches',
+      },
+      courier_fare: {
+        title: 'Course du livreur',
+        body: 'Le client paie exactement ce que reçoit le livreur : prise en charge, distance et temps de trajet.',
+        saved: 'Le client paie maintenant la course du livreur.',
+        confirmTitle: 'Faire payer la course du livreur ?',
+        confirmBody:
+          'Dès l’enregistrement, les frais de livraison de chaque commande sont la course du livreur : prise en charge, distance par la route et temps de trajet. Ils sont en général plus élevés que les tranches. Les commandes déjà passées ne changent pas.',
+        confirm: 'Passer à la course du livreur',
+      },
+    },
+    fare: {
+      formula: '{base} + {perKm} par km + {perMin} par minute',
+      hint: 'Distance par la route et temps de trajet en voiture avec la circulation, du commerce au client. Le prix est fixé au moment où le client paie. Les tarifs se règlent dans « Course du livreur », ci-dessous.',
+      example: '{km} km · {minutes} min',
+    },
     from: 'De {from} km à',
     over: 'Plus de {from} km',
     upTo: 'Jusqu’à',
@@ -139,6 +168,21 @@ export const settings = {
     badFee: 'Chaque tranche a besoin de frais entre 0 et 100 $.',
     badKm: 'Chaque tranche, sauf la dernière, a besoin d’une distance.',
     notAscending: 'Les distances doivent aller en croissant.',
+  },
+  courierRates: {
+    title: 'Course du livreur',
+    introBands: 'Ce que le livreur reçoit pour une course, avant le pourboire. Le client, lui, paie les tranches de distance ci-dessus. Les commandes déjà passées gardent la course calculée à ce moment-là.',
+    introFare:
+      'Ce que le livreur reçoit pour une course, avant le pourboire — et, en ce moment, ce que le client paie pour la livraison. Les commandes déjà passées gardent la course calculée à ce moment-là.',
+    base: 'Prise en charge',
+    baseHint: 'Montant fixe par course.',
+    perKm: 'Par kilomètre',
+    perKmHint: 'Distance par la route, du commerce au client.',
+    perMin: 'Par minute',
+    perMinHint: 'Temps de trajet en voiture avec la circulation, du commerce au client. 0 pour ne pas compter le temps.',
+    save: 'Enregistrer',
+    saved: 'Tarifs de la course du livreur enregistrés.',
+    bad: 'Chaque tarif doit être un montant de 0 ou plus.',
   },
   payoutSchedule: {
     title: 'Jour des versements',

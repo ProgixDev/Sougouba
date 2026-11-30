@@ -24,6 +24,8 @@ export const settings: Shape<typeof fr> = {
     months: 'months',
     minutes: 'min',
     km: 'km',
+    cadPerKm: '$ / km',
+    cadPerMin: '$ / min',
   },
   unsaved: {
     title: 'Unsaved changes',
@@ -125,7 +127,34 @@ export const settings: Shape<typeof fr> = {
   deliveryFees: {
     title: 'Delivery fees',
     intro:
-      'What the customer pays for delivery, by road distance from the shop to their address. Each band runs up to the distance shown, inclusive; the last has no limit. Orders placed after saving are priced on the new grid; orders already placed keep their fee.',
+      'What the customer pays for delivery, worked out one of these two ways. By bands: each band runs up to the road distance shown, inclusive; the last has no limit. Orders placed after saving are priced on the new prices; orders already placed keep their fee.',
+    mode: {
+      label: 'How the delivery fee is worked out',
+      inForce: 'In force',
+      bands: {
+        title: 'Distance bands',
+        body: 'A fixed price per band of distance. The courier is paid their fare; Sougouba covers the difference.',
+        saved: 'Delivery fees are now worked out by distance bands.',
+        confirmTitle: 'Go back to distance bands?',
+        confirmBody:
+          'From the moment it is saved, the customer pays the price of the distance band. The courier is still paid their fare, and Sougouba covers the difference. Orders already placed do not change.',
+        confirm: 'Switch to bands',
+      },
+      courier_fare: {
+        title: 'Courier’s fare',
+        body: 'The customer pays exactly what the courier is paid: base fare, distance and travel time.',
+        saved: 'The customer now pays the courier’s fare.',
+        confirmTitle: 'Charge the courier’s fare?',
+        confirmBody:
+          'From the moment it is saved, each order’s delivery fee is the courier’s fare: base fare, road distance and travel time. It is usually higher than the bands. Orders already placed do not change.',
+        confirm: 'Switch to the courier’s fare',
+      },
+    },
+    fare: {
+      formula: '{base} + {perKm} per km + {perMin} per minute',
+      hint: 'Road distance and driving time with traffic, from the shop to the customer. The price is fixed when the customer pays. The rates are set under “Courier’s fare”, below.',
+      example: '{km} km · {minutes} min',
+    },
     from: 'From {from} km to',
     over: 'Over {from} km',
     upTo: 'Up to',
@@ -137,6 +166,21 @@ export const settings: Shape<typeof fr> = {
     badFee: 'Each band needs a fee between $0 and $100.',
     badKm: 'Each band but the last needs a distance.',
     notAscending: 'Distances must go up.',
+  },
+  courierRates: {
+    title: 'Courier’s fare',
+    introBands: 'What the courier is paid for a run, before the tip. The customer pays the distance bands above. Orders already placed keep the fare worked out at the time.',
+    introFare:
+      'What the courier is paid for a run, before the tip — and, right now, what the customer pays for delivery. Orders already placed keep the fare worked out at the time.',
+    base: 'Base fare',
+    baseHint: 'A fixed amount per run.',
+    perKm: 'Per kilometre',
+    perKmHint: 'Road distance, from the shop to the customer.',
+    perMin: 'Per minute',
+    perMinHint: 'Driving time with traffic, from the shop to the customer. 0 to leave time out.',
+    save: 'Save',
+    saved: 'Courier fare rates saved.',
+    bad: 'Each rate must be an amount of 0 or more.',
   },
   payoutSchedule: {
     title: 'Payout day',

@@ -136,7 +136,7 @@ export class SupportService {
       );
     }
 
-    const [profile, rates, orders, deliveryTiers] = await Promise.all([
+    const [profile, rates, orders, deliveryPricing] = await Promise.all([
       unwrap<{ fullName: string } | null>(
         this.db
           .from('profiles')
@@ -146,13 +146,13 @@ export class SupportService {
       ),
       this.settings.loyaltyRates(),
       this.recentOrders(userId),
-      this.settings.deliveryTiers(),
+      this.settings.deliveryPricing(),
     ]);
 
     const instructions = supportInstructions({
       firstName: profile?.fullName?.trim().split(/\s+/)[0] || null,
       rates,
-      deliveryTiers,
+      deliveryPricing,
       orders,
       now: new Date(),
     });

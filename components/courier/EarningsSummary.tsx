@@ -1,7 +1,7 @@
 import { View } from 'react-native';
 
 import { Text } from '@/components/ui';
-import { BASE_FARE_CAD, PER_KM_CAD } from '@/data/courierPay';
+import { useDeliveryPricing } from '@/data/queries';
 import type { Order } from '@/data/types';
 import { formatCad } from '@/lib/format';
 import { useT } from '@/lib/i18n/useT';
@@ -38,9 +38,12 @@ export interface EarningsSummaryProps {
  */
 export function EarningsSummary({ runs, rangeLabel }: EarningsSummaryProps) {
   const t = useT();
+  // The rates the back office holds. The split below is by today's base fare;
+  // what a minute pays, when it has a price, sits in the distance line.
+  const { rates } = useDeliveryPricing();
   const km = runs.reduce((sum, o) => sum + (o.delivery?.distanceKm ?? 0), 0);
   const tips = round2(runs.reduce((sum, o) => sum + (o.delivery?.tipCad ?? 0), 0));
-  const base = round2(runs.length * BASE_FARE_CAD);
+  const base = round2(runs.length * rates.baseFareCad);
   const total = round2(runs.reduce((sum, o) => sum + (o.delivery?.earningsCad ?? 0), 0));
   const distance = round2(total - base - tips);
 
@@ -64,10 +67,16 @@ export function EarningsSummary({ runs, rangeLabel }: EarningsSummaryProps) {
       </View>
 
       <Text variant="caption" tone="muted" className="text-[12px] leading-[18px]">
-        {t('courier.earnings.rateNote', {
-          base: formatCad(BASE_FARE_CAD),
-          perKm: formatCad(PER_KM_CAD),
-        })}
+        {rates.perMinCad > 0
+          ? t('courier.earnings.rateNoteWithTime', {
+              base: formatCad(rates.baseFareCad),
+              perKm: formatCad(rates.perKmCad),
+              perMin: formatCad(rates.perMinCad),
+            })
+          : t('courier.earnings.rateNote', {
+              base: formatCad(rates.baseFareCad),
+              perKm: formatCad(rates.perKmCad),
+            })}
       </Text>
     </View>
   );

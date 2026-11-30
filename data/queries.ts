@@ -4,7 +4,7 @@ import { DEFAULT_PLAN, type PlatformPlan } from '../lib/monetization';
 import { MIN_SUGGEST_LENGTH, foldSearch } from '../lib/searchSuggestions';
 
 import { categoriesApi, deliveryApi, ordersApi, productsApi, searchApi, vendorsApi } from './api';
-import { DELIVERY_TIERS, type DeliveryTier } from './deliveryPricing';
+import { DEFAULT_DELIVERY_PRICING, type DeliveryPricing } from './deliveryPricing';
 import type { SearchSuggestions } from './api/search';
 import type { Category, ID, Product, Vendor } from './types';
 
@@ -30,7 +30,7 @@ export const keys = {
   /** Folded: « Épi » and « epi » are the same request, and the same answer. */
   searchSuggestions: (term: string) => ['search', 'suggestions', foldSearch(term)] as const,
   platformPlan: ['platformPlan'] as const,
-  deliveryTiers: ['deliveryTiers'] as const,
+  deliveryPricing: ['deliveryPricing'] as const,
 };
 
 export function useCategories(): UseQueryResult<Category[]> {
@@ -140,15 +140,16 @@ export function usePlatformPlan(): PlatformPlan {
 }
 
 /**
- * The delivery fee bands, as the back office sets them. The app's own table
- * until the server answers; read again every ten minutes, so a change reaches
- * an open app without a restart.
+ * How deliveries are priced, as the back office sets it: which of the two
+ * ways, the bands, the courier's rates. The app's own table until the server
+ * answers; read again every ten minutes, so a change reaches an open app
+ * without a restart.
  */
-export function useDeliveryTiers(): DeliveryTier[] {
+export function useDeliveryPricing(): DeliveryPricing {
   const { data } = useQuery({
-    queryKey: keys.deliveryTiers,
-    queryFn: deliveryApi.getDeliveryTiers,
+    queryKey: keys.deliveryPricing,
+    queryFn: deliveryApi.getDeliveryPricing,
     staleTime: 10 * 60 * 1000,
   });
-  return data ?? DELIVERY_TIERS;
+  return data ?? DEFAULT_DELIVERY_PRICING;
 }

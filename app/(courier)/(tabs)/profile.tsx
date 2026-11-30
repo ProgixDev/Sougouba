@@ -21,7 +21,7 @@ import { ActivityIndicator, Pressable, ScrollView, Switch, View } from 'react-na
 import { DeleteAccountSheet } from '@/components/auth/DeleteAccountSheet';
 import { CourierGate, CourierSlabSurface, onCourierSlab } from '@/components/courier';
 import { Avatar, LanguageToggle, Reveal, Text } from '@/components/ui';
-import { BASE_FARE_CAD, PER_KM_CAD } from '@/data/courierPay';
+import { useDeliveryPricing } from '@/data/queries';
 import type { VehicleType } from '@/data/types';
 import { useThemeColors } from '@/hooks/useColorScheme';
 import { useCourierEarnings } from '@/hooks/useCourierEarnings';
@@ -65,6 +65,8 @@ export default function CourierProfileScreen() {
   // `useT` also subscribes to the language, which the locale-formatted
   // earnings, distances and join date on this screen need.
   const t = useT();
+  // The rates the back office holds — what a run is actually paid on.
+  const { rates } = useDeliveryPricing();
   const tabBarInset = useTabBarInset();
   const colors = useThemeColors();
   const user = useSessionStore((s) => s.user);
@@ -265,8 +267,9 @@ export default function CourierProfileScreen() {
               <Text variant="label" tone="muted" className="text-[10px]">
                 {t('courier.profile.yourPay')}
               </Text>
-              <Rate label="Prise en charge" value={t('courier.baseFarePerRun', { amount: formatCad(BASE_FARE_CAD) })} />
-              <Rate label="Distance" value={t('courier.perKm', { amount: formatCad(PER_KM_CAD) })} />
+              <Rate label="Prise en charge" value={t('courier.baseFarePerRun', { amount: formatCad(rates.baseFareCad) })} />
+              <Rate label="Distance" value={t('courier.perKm', { amount: formatCad(rates.perKmCad) })} />
+              {rates.perMinCad > 0 ? <Rate label="Temps de trajet" value={t('courier.perMin', { amount: formatCad(rates.perMinCad) })} /> : null}
               <Rate label="Pourboires" value={t('courier.allYours')} />
               <View className="h-px bg-border mt-0.5" />
               <View className="flex-row items-baseline justify-between">

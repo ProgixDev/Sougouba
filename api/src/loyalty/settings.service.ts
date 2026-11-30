@@ -7,7 +7,7 @@ import type { Db, Tables } from '../db/client.js';
 import { camelize } from '../db/case.js';
 import { DB } from '../db/db.module.js';
 import { unwrap, unwrapRpc } from '../db/unwrap.js';
-import { DELIVERY_TIERS, deliveryTiersJson, deliveryTiersOf, type DeliveryTier } from '../orders/pricing.js';
+import { DEFAULT_DELIVERY_PRICING, deliveryPricingOf, deliveryTiersJson, deliveryTiersOf, type DeliveryPricing } from '../orders/pricing.js';
 import { DEFAULT_LOYALTY_RATES, type LoyaltyRates } from './loyalty-rules.js';
 
 /** The camelCase shape `camelize` produces from a `platform_settings` row. */
@@ -72,6 +72,17 @@ export class SettingsService {
       // null. Left out against a database without them: the back office hides
       // the editor, and orders are priced on the defaults.
       ...(row.deliveryFeeTiers === undefined ? {} : { deliveryFeeTiers: deliveryTiersJson(deliveryTiersOf(row.deliveryFeeTiers)) }),
+      // Which of the two ways the delivery fee is worked out, and the courier's
+      // rates (migration 0078). Left out against a database without them: the
+      // back office hides the switch, and deliveries are priced on the bands.
+      ...(row.deliveryFeeMode === undefined
+        ? {}
+        : {
+            deliveryFeeMode: deliveryPricingOf(row).mode,
+            courierBaseFareCad: Number(row.courierBaseFareCad),
+            courierPerKmCad: Number(row.courierPerKmCad),
+            courierPerMinCad: Number(row.courierPerMinCad),
+          }),
     };
   }
 
@@ -98,16 +109,16 @@ export class SettingsService {
   }
 
   /**
-   * The delivery fee bands orders are priced on. The defaults when the row or
-   * the column cannot be read: an order priced on last week's grid is better
+   * Everything a delivery is priced on: which of the two ways, the bands, the
+   * courier's rates. The bands and the default rates when the row or its
+   * columns cannot be read — an order priced on yesterday's rules is better
    * than no order.
    */
-  async deliveryTiers(): Promise<DeliveryTier[]> {
+  async deliveryPricing(): Promise<DeliveryPricing> {
     try {
-      const row = await this.readRow();
-      return deliveryTiersOf(row?.deliveryFeeTiers);
+      return deliveryPricingOf(await this.readRow());
     } catch {
-      return DELIVERY_TIERS;
+      return DEFAULT_DELIVERY_PRICING;
     }
   }
 

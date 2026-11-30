@@ -11,6 +11,7 @@
  * Pure and dependency-free on purpose: no database, no Stripe, no Nest. That is
  * what lets the rules be tested against the exact figures the app renders.
  */
+import { courierFare, courierRatesOf, type CourierRates } from '../courier/courier-pay.js';
 
 // ── money ───────────────────────────────────────────────────────────────────
 
@@ -79,6 +80,27 @@ function toRadians(degrees: number): number {
 
 // ── delivery fee (`data/deliveryPricing.ts`) ────────────────────────────────
 
+/**
+ * How the shopper's delivery fee is worked out — the back office's switch
+ * (`platform_settings.delivery_fee_mode`, migration 0078):
+ *
+ * - `bands`: a fixed fee per band of road distance (`DELIVERY_TIERS`). The
+ *   courier is paid their fare whatever the fee was; Sougouba covers the gap.
+ * - `courier_fare`: the fee **is** the courier's fare — a flat part, a part per
+ *   road kilometre, a part per minute of driving with traffic
+ *   (`courier-pay.ts`). The courier receives what the shopper paid.
+ */
+export type DeliveryFeeMode = 'bands' | 'courier_fare';
+
+export const DELIVERY_FEE_MODES: DeliveryFeeMode[] = ['bands', 'courier_fare'];
+
+/** Everything a delivery is priced on, as the back office set it. */
+export interface DeliveryPricing {
+  mode: DeliveryFeeMode;
+  tiers: DeliveryTier[];
+  rates: CourierRates;
+}
+
 export interface DeliveryTier {
   /** Upper bound of the band, in kilometres, inclusive. */
   maxKm: number;
@@ -137,6 +159,39 @@ export function deliveryTiersJson(tiers: DeliveryTier[]): { maxKm: number | null
 export function deliveryFeeFor(km: number, tiers: DeliveryTier[] = DELIVERY_TIERS): number {
   const safe = Number.isFinite(km) ? Math.max(0, km) : 0;
   return (tiers.find((tier) => safe <= tier.maxKm) ?? tiers[tiers.length - 1]).feeCad;
+}
+
+/** The stored settings as pricing reads them — `bands` and the defaults for whatever cannot be read. */
+export function deliveryPricingOf(row: {
+  deliveryFeeMode?: unknown;
+  deliveryFeeTiers?: unknown;
+  courierBaseFareCad?: unknown;
+  courierPerKmCad?: unknown;
+  courierPerMinCad?: unknown;
+} | null | undefined): DeliveryPricing {
+  return {
+    mode: row?.deliveryFeeMode === 'courier_fare' ? 'courier_fare' : 'bands',
+    tiers: deliveryTiersOf(row?.deliveryFeeTiers),
+    rates: courierRatesOf(row ?? {}),
+  };
+}
+
+export const DEFAULT_DELIVERY_PRICING: DeliveryPricing = deliveryPricingOf(null);
+
+/**
+ * What the shopper pays for a delivery over this route, and what the courier
+ * is paid for it before the tip. Equal, by construction, when the fee is the
+ * courier's fare.
+ */
+export function priceDelivery(
+  route: { distanceKm: number; durationMin?: number | null },
+  pricing: DeliveryPricing = DEFAULT_DELIVERY_PRICING
+): { feeCad: number; courierFareCad: number } {
+  const courierFareCad = courierFare(route.distanceKm, route.durationMin ?? 0, pricing.rates);
+  return {
+    feeCad: pricing.mode === 'courier_fare' ? courierFareCad : deliveryFeeFor(route.distanceKm, pricing.tiers),
+    courierFareCad,
+  };
 }
 
 export function deliveryFeeBetween(from: LatLng, to: LatLng): number {
@@ -270,9 +325,11 @@ export function priceOrder(input: {
   /** The back office's bands (`SettingsService.deliveryTiers`); the defaults without them. */
   deliveryTiers?: DeliveryTier[];
   /**
-   * The fee already paid for, when the order is written after its payment
-   * (`PaymentsService.deliveryRouteOf`): it wins over the bands, which the back
-   * office may have changed since.
+   * A delivery fee decided upstream, which wins over the bands: the courier's
+   * fare when the shopper pays that (`priceDelivery`), or the fee already paid
+   * for when the order is written after its payment
+   * (`PaymentsService.deliveryRouteOf`) — the back office may have changed the
+   * prices since.
    */
   deliveryFeeCad?: number;
 }): PricedOrder {

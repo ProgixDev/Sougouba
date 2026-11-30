@@ -4,6 +4,8 @@ import {
   BASE_FARE_CAD,
   courierEarnings,
   courierFare,
+  courierRatesOf,
+  earningsOnFare,
   generateDeliveryPin,
   legDurationMin,
   pinMatches,
@@ -83,5 +85,26 @@ describe('pinMatches', () => {
     // `String(pin) === String(provided)` is the whole comparison, so "0427"
     // never collapses to 427.
     expect(pinMatches('0427', '427')).toBe(false);
+  });
+});
+
+describe('the rates the back office sets', () => {
+  const rates = courierRatesOf({ courierBaseFareCad: '4.00', courierPerKmCad: '1.00', courierPerMinCad: '0.25' });
+
+  it('prices a run on its kilometres and its minutes', () => {
+    // 4.00 + 6 × 1.00 + 20 × 0.25
+    expect(courierFare(6, 20, rates)).toBe(15);
+    expect(courierEarnings(6, 2, 20, rates)).toBe(17);
+  });
+
+  it('keeps each default for a rate that cannot be read', () => {
+    expect(courierRatesOf({})).toEqual({ baseFareCad: 3.5, perKmCad: 0.9, perMinCad: 0 });
+    expect(courierRatesOf({ courierPerKmCad: 'abc', courierPerMinCad: null }).perKmCad).toBe(0.9);
+  });
+
+  it('pays a fare already decided, plus the tip', () => {
+    expect(earningsOnFare(10.17, 3)).toBe(13.17);
+    expect(earningsOnFare(10.17)).toBe(10.17);
+    expect(earningsOnFare(10.17, -5)).toBe(10.17);
   });
 });

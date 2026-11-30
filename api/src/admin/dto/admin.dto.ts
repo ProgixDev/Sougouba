@@ -327,6 +327,15 @@ export const updateSettingsSchema = z
         message: 'Les distances doivent aller en croissant',
       })
       .optional(),
+    /**
+     * How the delivery fee is worked out (migration 0078): the bands above, or
+     * the courier's own fare — then the shopper pays what the courier is paid.
+     */
+    deliveryFeeMode: z.enum(['bands', 'courier_fare']).optional(),
+    /** The courier's fare: a flat part, a part per road kilometre, a part per minute of driving. */
+    courierBaseFareCad: z.number().min(0).max(100).optional(),
+    courierPerKmCad: z.number().min(0).max(20).optional(),
+    courierPerMinCad: z.number().min(0).max(10).optional(),
   })
   .refine((v) => Object.keys(v).length > 0, 'Aucun champ à modifier')
   .refine(

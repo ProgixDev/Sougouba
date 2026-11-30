@@ -13,26 +13,49 @@ import { randomInt } from 'node:crypto';
 /**
  * ⚠️ **Placeholder rates, still unconfirmed with the client** — the CDC fixes
  * the merchant side (12 % + 70 $/month) but says nothing about courier pay, so
- * the shape here is the industry-standard one (flat pickup fee + per-km + tip
- * passed through) and the numbers are the mock's. "Confirm before Phase 0" #3.
- * Changing them is a two-line edit; changing the shape is not, which is why
- * they are constants rather than numbers scattered through the earnings code.
+ * the shape here is the industry-standard one (flat pickup fee + per-km +
+ * per-minute + tip passed through) and the numbers are the mock's.
+ *
+ * The rates are the back office's (`platform_settings.courier_*`, migration
+ * 0078). These are the defaults only — the columns' own, and what a fare falls
+ * back to when the stored ones cannot be read.
  */
 export const BASE_FARE_CAD = 3.5;
 export const PER_KM_CAD = 0.9;
 /**
  * Per minute of the shop-to-shopper leg — the industry's third term, for slow
- * runs in traffic. 0 until the client sets a rate; the minutes are already
- * handed in everywhere, so setting it is this one line.
+ * runs in traffic. 0 until a rate is set in the back office.
  */
 export const PER_MIN_CAD = 0;
+
+/** What a run pays, before the tip: a flat part, a part per kilometre, a part per minute. */
+export interface CourierRates {
+  baseFareCad: number;
+  perKmCad: number;
+  perMinCad: number;
+}
+
+export const DEFAULT_COURIER_RATES: CourierRates = { baseFareCad: BASE_FARE_CAD, perKmCad: PER_KM_CAD, perMinCad: PER_MIN_CAD };
+
+/** The rates as stored, each falling back to its default when it is not a price. */
+export function courierRatesOf(input: { courierBaseFareCad?: unknown; courierPerKmCad?: unknown; courierPerMinCad?: unknown }): CourierRates {
+  const rate = (value: unknown, fallback: number) => {
+    const n = value === null || value === undefined || value === '' ? NaN : Number(value);
+    return Number.isFinite(n) && n >= 0 ? n : fallback;
+  };
+  return {
+    baseFareCad: rate(input.courierBaseFareCad, BASE_FARE_CAD),
+    perKmCad: rate(input.courierPerKmCad, PER_KM_CAD),
+    perMinCad: rate(input.courierPerMinCad, PER_MIN_CAD),
+  };
+}
 
 /**
  * Shop-to-shopper only: its road kilometres (the order's route) and minutes.
  * The leg to the shop is the cost of doing business.
  */
-export function courierFare(distanceKm: number, minutes = 0): number {
-  return round2(BASE_FARE_CAD + Math.max(0, distanceKm) * PER_KM_CAD + Math.max(0, minutes) * PER_MIN_CAD);
+export function courierFare(distanceKm: number, minutes = 0, rates: CourierRates = DEFAULT_COURIER_RATES): number {
+  return round2(rates.baseFareCad + Math.max(0, distanceKm) * rates.perKmCad + Math.max(0, minutes) * rates.perMinCad);
 }
 
 /**
@@ -40,8 +63,16 @@ export function courierFare(distanceKm: number, minutes = 0): number {
  * carries no commission, which is why it is added here rather than folded into
  * the fare.
  */
-export function courierEarnings(distanceKm: number, tipCad = 0, minutes = 0): number {
-  return round2(courierFare(distanceKm, minutes) + Math.max(0, tipCad));
+export function courierEarnings(distanceKm: number, tipCad = 0, minutes = 0, rates: CourierRates = DEFAULT_COURIER_RATES): number {
+  return round2(courierFare(distanceKm, minutes, rates) + Math.max(0, tipCad));
+}
+
+/**
+ * A run's pay from a fare already decided — the one kept on the order when it
+ * was placed (`orders.courier_fare_cad`) — and the tip.
+ */
+export function earningsOnFare(fareCad: number, tipCad = 0): number {
+  return round2(Math.max(0, fareCad) + Math.max(0, tipCad));
 }
 
 function round2(value: number): number {

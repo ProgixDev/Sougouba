@@ -5,10 +5,13 @@ import { SettingsService } from '../loyalty/settings.service.js';
 import { deliveryTiersJson } from './pricing.js';
 
 /**
- * The delivery fee bands, as the back office sets them — so the app states the
- * grid orders are actually priced on, and not one it was built with.
+ * How a delivery is priced, as the back office sets it — so the app states the
+ * prices orders are actually charged, and not ones it was built with: which of
+ * the two ways (`DeliveryFeeMode`), the bands, and the courier's rates — which
+ * are the shopper's price when the fee is the courier's fare, and what the
+ * courier's own screens state in either case.
  *
- * No `SupabaseAuthGuard`: the grid is shown on shop cards before sign-in and on
+ * No `SupabaseAuthGuard`: the fee is shown on shop cards before sign-in and on
  * the shop sign-up form, and it is the same for everyone.
  */
 @ApiTags('orders')
@@ -16,9 +19,10 @@ import { deliveryTiersJson } from './pricing.js';
 export class DeliveryFeesController {
   constructor(private readonly settings: SettingsService) {}
 
-  /** Nearest first; the last band's `maxKm` is null — no upper limit. */
+  /** `tiers` nearest first; the last band's `maxKm` is null — no upper limit. */
   @Get('fees')
   async fees() {
-    return { tiers: deliveryTiersJson(await this.settings.deliveryTiers()) };
+    const pricing = await this.settings.deliveryPricing();
+    return { mode: pricing.mode, tiers: deliveryTiersJson(pricing.tiers), rates: pricing.rates };
   }
 }

@@ -313,6 +313,7 @@ export const customer: Widen<typeof reference> = {
   answered: 'Answered',
   resolved: 'Resolved',
   feeFromLine: 'from %{amount}',
+  feeAboutLine: 'about %{amount}',
   nutrition: {
     calories: 'Calories',
     proteinG: 'Protein',

@@ -13,7 +13,8 @@ import { camelize } from '../db/case.js';
 import { DB } from '../db/db.module.js';
 import { one } from '../db/embed.js';
 import { unwrap, unwrapRpc } from '../db/unwrap.js';
-import { courierEarnings, generateDeliveryPin, legDurationMin, type VehicleType, dropoffMinutes } from './courier-pay.js';
+import { courierFare, generateDeliveryPin, legDurationMin, type VehicleType, dropoffMinutes } from './courier-pay.js';
+import { SettingsService } from '../loyalty/settings.service.js';
 import { HEARTBEAT_TTL_MS, MAX_PICKUP_DISTANCE_KM, offerExpiryFrom } from './dispatch-rules.js';
 import { NotifyService } from '../notifications/notify.service.js';
 
@@ -34,7 +35,8 @@ export class DispatchService {
 
   constructor(
     @Inject(DB) private readonly db: Db,
-    private readonly notify: NotifyService
+    private readonly notify: NotifyService,
+    private readonly settings: SettingsService
   ) {}
 
   /**
@@ -146,6 +148,7 @@ export class DispatchService {
     const route = await this.orderRoute(order.orderId);
     const toDropoff = route.km ?? haversine(order.pickupLat, order.pickupLng, order.dropoffLat, order.dropoffLng);
     const minutes = dropoffMinutes(toDropoff, candidate.vehicle as VehicleType, route.min);
+    const fareCad = await this.fareFor(route.fareCad, toDropoff, minutes);
 
     // The offer is made by the database, with the order's row locked: the list
     // this tick works from is a moment old, and an order cancelled in that
@@ -162,7 +165,7 @@ export class DispatchService {
         p_distance_to_dropoff_km: round2(toDropoff),
         // The tip is unknown at offer time and is not promised here. Quoting a
         // number that later shrinks is worse than quoting the floor.
-        p_estimated_earnings_cad: courierEarnings(toDropoff, 0, minutes),
+        p_estimated_earnings_cad: fareCad,
       })
     );
     if (!offerId) return false;
@@ -173,7 +176,7 @@ export class DispatchService {
       courierId: candidate.id,
       vendorId: order.vendorId,
       distanceToPickupKm: Number(candidate.distance_to_pickup_km),
-      earningsCad: courierEarnings(toDropoff, 0, minutes),
+      earningsCad: fareCad,
     });
 
     return true;
@@ -186,15 +189,25 @@ export class DispatchService {
    * a deploy and migration 0073 — is offered on the straight line rather than
    * not offered at all.
    */
-  private async orderRoute(orderId: string): Promise<{ km: number | null; min: number | null }> {
+  private async orderRoute(orderId: string): Promise<{ km: number | null; min: number | null; fareCad: number | null }> {
     const { data, error } = await this.db
       .from('orders')
-      .select('km:delivery_distance_km, min:delivery_duration_min')
+      .select('km:delivery_distance_km, min:delivery_duration_min, fare:courier_fare_cad')
       .eq('id', orderId)
       .maybeSingle();
-    if (error || !data) return { km: null, min: null };
-    const row = data as { km: number | string | null; min: number | null };
-    return { km: row.km == null ? null : Number(row.km), min: row.min ?? null };
+    if (error || !data) return { km: null, min: null, fareCad: null };
+    const row = data as { km: number | string | null; min: number | null; fare: number | string | null };
+    return { km: row.km == null ? null : Number(row.km), min: row.min ?? null, fareCad: row.fare == null ? null : Number(row.fare) };
+  }
+
+  /**
+   * What the run pays before the tip: the fare kept on the order when it was
+   * placed — the amount the shopper paid, when the fee is the courier's fare —
+   * or, for an order without one, today's rates on its kilometres and minutes.
+   */
+  private async fareFor(orderFareCad: number | null, km: number, minutes: number): Promise<number> {
+    if (orderFareCad != null) return orderFareCad;
+    return courierFare(km, minutes, (await this.settings.deliveryPricing()).rates);
   }
 
   /** A courier's own live offer, if they have one. */
@@ -282,7 +295,8 @@ export class DispatchService {
     const toPickup = Number(offer.distanceToPickupKm);
     // The offer's: the order's road kilometres since routes were recorded.
     const toDropoff = Number(offer.distanceToDropoffKm);
-    const minutes = dropoffMinutes(toDropoff, courier.vehicle as VehicleType, (await this.orderRoute(offer.orderId)).min);
+    const route = await this.orderRoute(offer.orderId);
+    const minutes = dropoffMinutes(toDropoff, courier.vehicle as VehicleType, route.min);
 
     // The claim is the insert: `order_deliveries.order_id` is unique, so the
     // second courier to tap Accepter inserts nothing and is told, rather than
@@ -301,7 +315,7 @@ export class DispatchService {
         // order id, which travels in URLs and push payloads.
         p_pin: generateDeliveryPin(),
         // Provisional: frozen for real at completion, once the tip is known.
-        p_earnings_cad: courierEarnings(toDropoff, 0, minutes),
+        p_earnings_cad: await this.fareFor(route.fareCad, toDropoff, minutes),
       }),
       (error) => {
         if (error.code === ALREADY_TAKEN) throw new ConflictException(error.message);

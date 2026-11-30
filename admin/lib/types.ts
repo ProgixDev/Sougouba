@@ -521,6 +521,13 @@ export interface AdminUserDetail {
   };
 }
 
+/**
+ * How the customer's delivery fee is worked out: a fixed fee per band of
+ * distance, or the courier's own fare — then the customer pays what the courier
+ * is paid.
+ */
+export type DeliveryFeeMode = 'bands' | 'courier_fare';
+
 /** One delivery fee band: up to `maxKm` road kilometres inclusive (null: no limit), `feeCad`. */
 export interface DeliveryFeeTier {
   maxKm: number | null;
@@ -565,6 +572,15 @@ export interface PlatformSettings {
    * limit. Absent from an API or a database older than migration 0076.
    */
   deliveryFeeTiers?: DeliveryFeeTier[];
+  /**
+   * Which of the two ways the delivery fee is worked out, and the courier's
+   * fare: a flat part, a part per road kilometre, a part per minute of driving.
+   * Absent from an API or a database older than migration 0078.
+   */
+  deliveryFeeMode?: DeliveryFeeMode;
+  courierBaseFareCad?: number;
+  courierPerKmCad?: number;
+  courierPerMinCad?: number;
   pointsPerCad: number;
   pointsPerCadRedeemed: number;
   maxRedemptionShare: number;

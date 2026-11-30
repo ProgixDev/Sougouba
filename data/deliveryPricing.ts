@@ -1,3 +1,4 @@
+import { BASE_FARE_CAD, PER_KM_CAD } from './courierPay';
 import { distanceKm } from './utils/geo';
 import type { LatLng } from './types';
 
@@ -20,9 +21,10 @@ import type { LatLng } from './types';
  * band absorbs the error in an FSA-centroid distance (see `lib/postalGeo.ts`)
  * where a continuous rate would turn that error straight into cents.
  *
- * The bands are the back office's (`GET /delivery/fees`, migration 0076):
- * screens read them through `useDeliveryTiers`. This table is only what the app
- * shows until the server answers, or when it cannot.
+ * The bands are the back office's (`GET /delivery/fees`, migration 0076), and
+ * so is the choice between them and the courier's fare (`DeliveryFeeMode`,
+ * below): screens read both through `useDeliveryPricing`. This table is only
+ * what the app shows until the server answers, or when it cannot.
  */
 export interface DeliveryTier {
   /** Upper bound of the band, in kilometres, inclusive. */
@@ -67,6 +69,80 @@ export function deliveryTiersOf(raw: unknown): DeliveryTier[] {
 export function deliveryFeeFor(km: number, tiers: DeliveryTier[] = DELIVERY_TIERS): number {
   const safe = Number.isFinite(km) ? Math.max(0, km) : 0;
   return (tiers.find((tier) => safe <= tier.maxKm) ?? tiers.at(-1)!).feeCad;
+}
+
+// ── the two ways a delivery is priced ───────────────────────────────────────
+
+/**
+ * How the shopper's delivery fee is worked out — the back office's switch
+ * (`GET /delivery/fees`, migration 0078):
+ *
+ * - `bands`: a fixed fee per band of road distance, the table above.
+ * - `courier_fare`: the fee is the courier's own fare — a flat part, a part per
+ *   road kilometre, a part per minute of driving. The shopper pays what the
+ *   courier is paid.
+ */
+export type DeliveryFeeMode = 'bands' | 'courier_fare';
+
+/** What a run pays the courier before the tip — and the shopper's price when the fee is the courier's fare. */
+export interface CourierRates {
+  baseFareCad: number;
+  perKmCad: number;
+  perMinCad: number;
+}
+
+export interface DeliveryPricing {
+  mode: DeliveryFeeMode;
+  tiers: DeliveryTier[];
+  rates: CourierRates;
+}
+
+/** What the app shows until the server answers, or when it cannot: the bands, and the rates it was built with. */
+export const DEFAULT_DELIVERY_PRICING: DeliveryPricing = {
+  mode: 'bands',
+  tiers: DELIVERY_TIERS,
+  rates: { baseFareCad: BASE_FARE_CAD, perKmCad: PER_KM_CAD, perMinCad: 0 },
+};
+
+/** The server's answer as the app reads it. A server from before the switch sends the bands alone: `bands`, default rates. */
+export function deliveryPricingOf(raw: unknown): DeliveryPricing {
+  const body = (raw ?? {}) as { mode?: unknown; tiers?: unknown; rates?: Record<string, unknown> | null };
+  const rate = (value: unknown, fallback: number) => {
+    const n = value === null || value === undefined || value === '' ? NaN : Number(value);
+    return Number.isFinite(n) && n >= 0 ? n : fallback;
+  };
+  const defaults = DEFAULT_DELIVERY_PRICING.rates;
+  return {
+    mode: body.mode === 'courier_fare' ? 'courier_fare' : 'bands',
+    tiers: deliveryTiersOf(body.tiers),
+    rates: {
+      baseFareCad: rate(body.rates?.baseFareCad, defaults.baseFareCad),
+      perKmCad: rate(body.rates?.perKmCad, defaults.perKmCad),
+      perMinCad: rate(body.rates?.perMinCad, defaults.perMinCad),
+    },
+  };
+}
+
+/** A car's door-to-door pace in the city — the server's own guess when the road route does not answer. */
+const CITY_KMH = 25;
+
+/**
+ * The app's own figure for a delivery, shown only until the server's quote
+ * answers (`POST /orders/delivery-quote`) — the server's is the one charged.
+ * `minutes` is the driving time when the app has it; guessed from the distance
+ * otherwise.
+ */
+export function deliveryFeeEstimate(roadKm: number, pricing: DeliveryPricing = DEFAULT_DELIVERY_PRICING, minutes?: number): number {
+  if (pricing.mode !== 'courier_fare') return deliveryFeeFor(roadKm, pricing.tiers);
+  const km = Number.isFinite(roadKm) ? Math.max(0, roadKm) : 0;
+  const min = minutes ?? Math.max(1, Math.round((km / CITY_KMH) * 60));
+  const { baseFareCad, perKmCad, perMinCad } = pricing.rates;
+  return Math.round((baseFareCad + km * perKmCad + Math.max(0, min) * perMinCad) * 100) / 100;
+}
+
+/** The least a delivery can cost — what a shop's card advertises before the app knows where the shopper is. */
+export function minDeliveryFee(pricing: DeliveryPricing = DEFAULT_DELIVERY_PRICING): number {
+  return pricing.mode === 'courier_fare' ? pricing.rates.baseFareCad : Math.min(...pricing.tiers.map((tier) => tier.feeCad));
 }
 
 /** The one call sites make: two points in, a fee out. */

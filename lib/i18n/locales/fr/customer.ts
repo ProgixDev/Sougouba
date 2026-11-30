@@ -322,6 +322,7 @@ export const customer = {
   answered: 'Répondu',
   resolved: 'Résolu',
   feeFromLine: 'dès %{amount}',
+  feeAboutLine: 'env. %{amount}',
   nutrition: {
     calories: 'Calories',
     proteinG: 'Protéines',

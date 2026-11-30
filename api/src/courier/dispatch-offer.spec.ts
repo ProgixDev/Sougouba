@@ -4,6 +4,8 @@ import { describe, expect, it, vi } from 'vitest';
 import type { Db } from '../db/client.js';
 import type { NotifyService } from '../notifications/notify.service.js';
 import { DispatchService } from './dispatch.service.js';
+import type { SettingsService } from '../loyalty/settings.service.js';
+import { DEFAULT_DELIVERY_PRICING } from '../orders/pricing.js';
 
 /**
  * A cancelled order is neither offered nor taken (migration 0072).
@@ -61,7 +63,9 @@ function world(setup: { offerId?: string | null; refusal?: { code: string; messa
     return q;
   };
   const offerMade = vi.fn(async () => undefined);
-  const service = new DispatchService({ rpc, from } as unknown as Db, { offerMade } as unknown as NotifyService);
+  // No fare is kept on this order: the run is priced on the rates the back office holds — here, the defaults.
+  const settings = { deliveryPricing: async () => DEFAULT_DELIVERY_PRICING } as unknown as SettingsService;
+  const service = new DispatchService({ rpc, from } as unknown as Db, { offerMade } as unknown as NotifyService, settings);
   return { service, rpc, offerMade };
 }
 

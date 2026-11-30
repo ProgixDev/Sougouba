@@ -1,7 +1,7 @@
 import { servedCities } from '../geo/cities.js';
 import type { LoyaltyRates } from '../loyalty/loyalty-rules.js';
 import { orderReference } from '../notifications/messages.js';
-import { DELIVERY_TIERS, GST_RATE, QST_RATE, type DeliveryTier } from '../orders/pricing.js';
+import { DEFAULT_DELIVERY_PRICING, GST_RATE, QST_RATE, type DeliveryPricing } from '../orders/pricing.js';
 
 /**
  * What the assistant is told, every turn.
@@ -85,20 +85,27 @@ function describeOrder(order: OrderFact): string {
 export function supportInstructions(input: {
   firstName: string | null;
   rates: LoyaltyRates;
-  /** The back office's bands; the defaults without them. */
-  deliveryTiers?: DeliveryTier[];
+  /** How deliveries are priced, as the back office set it; the bands and the defaults without it. */
+  deliveryPricing?: DeliveryPricing;
   orders: OrderFact[];
   now: Date;
 }): string {
   const { rates } = input;
-  const bands = input.deliveryTiers ?? DELIVERY_TIERS;
+  const pricing = input.deliveryPricing ?? DEFAULT_DELIVERY_PRICING;
   const cities = servedCities.map((c) => c.name).join(', ');
-  const tiers = bands.map((tier, i) => {
-    const from = i === 0 ? 0 : bands[i - 1].maxKm;
-    return Number.isFinite(tier.maxKm)
-      ? `${from}–${tier.maxKm} km: ${money(tier.feeCad)}`
-      : `plus de ${from} km: ${money(tier.feeCad)}`;
-  }).join('; ');
+  const deliveryFees =
+    pricing.mode === 'courier_fare'
+      ? `Frais de livraison calculés pour chaque commande selon le trajet par la route du commerce au client : ${money(pricing.rates.baseFareCad)} de prise en charge, plus ${money(pricing.rates.perKmCad)} par kilomètre${
+          pricing.rates.perMinCad > 0 ? ` et ${money(pricing.rates.perMinCad)} par minute de trajet` : ''
+        }. Le montant exact est affiché dans le panier avant de payer`
+      : `Frais de livraison selon la distance commerce–client : ${pricing.tiers
+          .map((tier, i) => {
+            const from = i === 0 ? 0 : pricing.tiers[i - 1].maxKm;
+            return Number.isFinite(tier.maxKm)
+              ? `${from}–${tier.maxKm} km: ${money(tier.feeCad)}`
+              : `plus de ${from} km: ${money(tier.feeCad)}`;
+          })
+          .join('; ')}`;
   const orders = input.orders.length
     ? input.orders.map(describeOrder).join('\n')
     : '(aucune commande sur ce compte)';
@@ -120,7 +127,7 @@ RÈGLES
 FAITS
 - Zones desservies : ${cities}. Les adresses hors de ces villes sont refusées à l’enregistrement.
 - Catégories : Épicerie et Restaurant. Une commande = un seul commerce.
-- Frais de livraison selon la distance commerce–client : ${tiers}.
+- ${deliveryFees}.
 - Taxes : TPS ${(GST_RATE * 100).toFixed(0)} % et TVQ ${(QST_RATE * 100).toFixed(3).replace('.', ',')} %, sur les produits seulement, jamais sur la livraison.
 - Paiement : par carte, dans la page sécurisée de Stripe. Sougouba ne voit ni ne conserve les données de carte.
 - Étapes d’une commande : payée → acceptée → en préparation → prête → en route → livrée. Le client reçoit une notification quand elle est acceptée, quand le livreur part et quand elle est livrée.

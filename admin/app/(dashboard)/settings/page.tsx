@@ -11,6 +11,7 @@ import { t, useLocale } from '@/lib/i18n';
 import type { PlatformSettings } from '@/lib/types';
 import { useAdmin } from '@/lib/permissions';
 import { PageHeader } from '@/components/insights/Insights';
+import { CourierRatesCard } from './CourierRatesCard';
 import { DeliveryFeesCard } from './DeliveryFeesCard';
 import { PayoutRuleCard } from './PayoutRuleCard';
 import { PayoutScheduleCard } from './PayoutScheduleCard';
@@ -280,6 +281,9 @@ export default function SettingsPage() {
           {/* Hidden against an API that does not send the bands yet. */}
           {section === 'monetization' && settings.deliveryFeeTiers !== undefined && (
             <DeliveryFeesCard settings={settings} canManage={canManage} onSaved={setSettings} />
+          )}
+          {section === 'monetization' && settings.deliveryFeeMode !== undefined && (
+            <CourierRatesCard settings={settings} canManage={canManage} onSaved={setSettings} />
           )}
 
           {section === 'selling' && (

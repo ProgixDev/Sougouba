@@ -165,6 +165,7 @@ export const courier = {
   sendFailed: 'Envoi impossible. Veuillez réessayer.',
   insuranceLine: '%{insurer} — échéance %{expiry}',
   perKm: '%{amount} du kilomètre',
+  perMin: '%{amount} la minute',
   mapPreview: 'Aperçu du trajet — la carte s’activera avec la clé Mapbox.',
   perRun: 'Par course',
   baseFarePerRun: '%{amount} par course',
@@ -311,6 +312,8 @@ export const courier = {
     tipsRow: 'Pourboires',
     rateNote:
       '%{base} par course plus %{perKm} du kilomètre livré. Les pourboires vous reviennent intégralement.',
+    rateNoteWithTime:
+      '%{base} par course, %{perKm} du kilomètre livré et %{perMin} la minute de trajet. Les pourboires vous reviennent intégralement.',
   },
   chart: {
     title: 'Gains par jour',

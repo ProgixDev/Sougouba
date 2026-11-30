@@ -161,6 +161,7 @@ export const courier: Widen<typeof reference> = {
   sendFailed: 'Could not send. Please try again.',
   insuranceLine: '%{insurer} — expires %{expiry}',
   perKm: '%{amount} per kilometre',
+  perMin: '%{amount} per minute',
   mapPreview: 'Route preview — the map activates with the Mapbox key.',
   perRun: 'Per run',
   baseFarePerRun: '%{amount} per run',
@@ -292,6 +293,8 @@ export const courier: Widen<typeof reference> = {
     distanceRow: 'Distance (%{distance})',
     tipsRow: 'Tips',
     rateNote: '%{base} per run plus %{perKm} per kilometre delivered. You keep every cent of your tips.',
+    rateNoteWithTime:
+      '%{base} per run, %{perKm} per kilometre delivered and %{perMin} per minute of travel. You keep every cent of your tips.',
   },
   chart: {
     title: 'Earnings by day',

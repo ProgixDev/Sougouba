@@ -3,8 +3,8 @@ import { Pressable, View } from 'react-native';
 
 import { Badge, CatalogImage, Text } from '@/components/ui';
 import { useThemeColors } from '@/hooks/useColorScheme';
-import { deliveryFeeFor } from '@/data/deliveryPricing';
-import { useDeliveryTiers } from '@/data/queries';
+import { ROAD_FACTOR, deliveryFeeEstimate, deliveryFeeFor, minDeliveryFee } from '@/data/deliveryPricing';
+import { useDeliveryPricing } from '@/data/queries';
 import type { Vendor } from '@/data/types';
 import { formatCad } from '@/lib/format';
 import { useLocalized } from '@/lib/localized';
@@ -44,7 +44,7 @@ export function VendorCard({
   const t = useT();
   const L = useLocalized();
   const colors = useThemeColors();
-  const tiers = useDeliveryTiers();
+  const pricing = useDeliveryPricing();
   const row = layout === 'row';
   const day = shopDay(vendor);
 
@@ -113,11 +113,15 @@ export function VendorCard({
           ) : null}
           {/* The shop no longer sets this. When we know where the shopper is
               we quote the real fee; otherwise the floor of the grid, which is a
-              promise the grid always keeps. */}
+              promise the grid always keeps. When the fee is the courier's fare
+              it depends on the road and the traffic, which a card does not
+              have: an estimate, said as one — the cart states the real one. */}
           <Text variant="caption" tone="muted" className="text-[12px]">
             {distanceKm === undefined
-              ? t('customer.feeFromLine', { amount: formatCad(Math.min(...tiers.map((tier) => tier.feeCad))) })
-              : formatCad(deliveryFeeFor(distanceKm, tiers))}
+              ? t('customer.feeFromLine', { amount: formatCad(minDeliveryFee(pricing)) })
+              : pricing.mode === 'courier_fare'
+                ? t('customer.feeAboutLine', { amount: formatCad(deliveryFeeEstimate(distanceKm * ROAD_FACTOR, pricing)) })
+                : formatCad(deliveryFeeFor(distanceKm, pricing.tiers))}
           </Text>
           {vendor.isHalalCertified ? (
             <View className="ml-auto">

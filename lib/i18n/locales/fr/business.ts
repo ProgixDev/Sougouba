@@ -218,6 +218,11 @@ export const business = {
   deliveryGrid: {
     title: 'Frais de livraison',
     body: 'Fixés par Sougouba selon la distance jusqu’au client, et payés par lui en plus du total. Vous n’avez rien à saisir.',
+    bodyFare:
+      'Calculés par Sougouba pour chaque commande selon la distance et le temps de trajet jusqu’au client, et payés par lui en plus du total. Vous n’avez rien à saisir.',
+    base: 'Prise en charge',
+    perKm: 'Par kilomètre',
+    perMin: 'Par minute de trajet',
   },
   payout: {
     title: 'Reversement · %{range}',

@@ -20,7 +20,8 @@ import { LoyaltyService } from '../loyalty/loyalty.service.js';
 import { NotifyService } from '../notifications/notify.service.js';
 import { assertTransition, type OrderStatus } from '../orders/order-status.js';
 import { hydrateOrders } from '../orders/order-view.js';
-import { courierEarnings, pinMatches } from './courier-pay.js';
+import { courierFare, earningsOnFare, pinMatches } from './courier-pay.js';
+import { SettingsService } from '../loyalty/settings.service.js';
 import {
   PROOF_PHOTO_TYPES,
   type CompleteDeliveryInput,
@@ -47,7 +48,8 @@ export class DeliveryService {
   constructor(
     @Inject(DB) private readonly db: Db,
     private readonly loyalty: LoyaltyService,
-    private readonly notify: NotifyService
+    private readonly notify: NotifyService,
+    private readonly settings: SettingsService
   ) {}
 
   /** The run this courier is carrying, or a 404. Every method below starts here. */
@@ -69,6 +71,14 @@ export class DeliveryService {
     if (!row) throw new NotFoundException('Run not found');
     const { orders: order, ...rest } = row;
     return { ...rest, status: one<any>(order)?.status as OrderStatus };
+  }
+
+  /** The courier's fare kept on the order (`orders.courier_fare_cad`), or null when it has none. */
+  private async orderFare(orderId: string): Promise<number | null> {
+    const { data, error } = await this.db.from('orders').select('fare:courier_fare_cad').eq('id', orderId).maybeSingle();
+    if (error || !data) return null;
+    const fare = (data as { fare: number | string | null }).fare;
+    return fare == null ? null : Number(fare);
   }
 
   /**
@@ -263,10 +273,16 @@ export class DeliveryService {
 
     const now = new Date();
     const tipCad = input.tipCad ?? 0;
-    // Frozen here, once, from the distance recorded at assignment and the tip
-    // as it finally landed. Never re-derived afterwards: recomputing pay from
-    // today's rates would rewrite a courier's history the day a rate changes.
-    const earningsCad = courierEarnings(Number(run.distanceKm), tipCad, Number(run.dropoffEtaMin ?? 0));
+    // Frozen here, once, from the fare kept on the order when it was placed —
+    // the amount the shopper paid, when the fee is the courier's fare — and the
+    // tip as it finally landed. An order without a fare (placed before they
+    // were kept) is paid on today's rates and the distance recorded at
+    // assignment. Never re-derived afterwards: recomputing pay from today's
+    // rates would rewrite a courier's history the day a rate changes.
+    const fareCad =
+      (await this.orderFare(orderId)) ??
+      courierFare(Number(run.distanceKm), Number(run.dropoffEtaMin ?? 0), (await this.settings.deliveryPricing()).rates);
+    const earningsCad = earningsOnFare(fareCad, tipCad);
 
     // Status, timestamps, frozen pay, the proof, the history row and the
     // courier's run counter — one transaction. Proof and status must not drift

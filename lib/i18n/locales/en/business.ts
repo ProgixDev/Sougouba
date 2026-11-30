@@ -215,6 +215,11 @@ export const business: Widen<typeof reference> = {
   deliveryGrid: {
     title: 'Delivery fees',
     body: 'Set by Sougouba by distance to the customer, and paid by them on top of the total. There is nothing for you to enter.',
+    bodyFare:
+      'Worked out by Sougouba for each order from the distance and the travel time to the customer, and paid by them on top of the total. There is nothing for you to enter.',
+    base: 'Base fare',
+    perKm: 'Per kilometre',
+    perMin: 'Per minute of travel',
   },
   payout: {
     title: 'Payout · %{range}',

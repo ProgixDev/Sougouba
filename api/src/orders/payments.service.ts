@@ -85,6 +85,12 @@ export class PaymentsService {
      * changes the bands in between (`deliveryRouteOf`).
      */
     deliveryFeeCad?: number;
+    /**
+     * What the courier is paid for the run, before the tip, as it stood when the
+     * order was priced — kept for the same reason, and the same amount as the
+     * fee when the shopper pays the courier's fare.
+     */
+    courierFareCad?: number;
   }): Promise<{ paymentIntentId: string; clientSecret: string; amountCents: number }> {
     const intent = await this.client().paymentIntents.create({
       amount: input.amountCents,
@@ -103,6 +109,7 @@ export class PaymentsService {
             }
           : {}),
         ...(input.deliveryFeeCad !== undefined ? { deliveryFeeCad: String(input.deliveryFeeCad) } : {}),
+        ...(input.courierFareCad !== undefined ? { courierFareCad: String(input.courierFareCad) } : {}),
       },
       ...(input.split
         ? {
@@ -149,22 +156,25 @@ export class PaymentsService {
    * that was paid for cannot drift. It is the server's own record, written when
    * the server created the intent — nothing the client sent.
    *
-   * The fee comes back with it for the same reason: the back office may change
-   * the bands between the payment and the order (migration 0076). Absent on an
-   * intent created before the fee was recorded.
+   * The fee and the courier's fare come back with it for the same reason: the
+   * back office may change the bands, the rates or the way of pricing between
+   * the payment and the order (migrations 0076, 0078). Each absent on an intent
+   * created before it was recorded.
    */
-  async deliveryRouteOf(paymentIntentId: string): Promise<(DeliveryRoute & { feeCad?: number }) | null> {
+  async deliveryRouteOf(paymentIntentId: string): Promise<(DeliveryRoute & { feeCad?: number; courierFareCad?: number }) | null> {
     try {
       const intent = await this.client().paymentIntents.retrieve(paymentIntentId);
       const km = Number(intent.metadata?.deliveryKm);
       const min = Number(intent.metadata?.deliveryMin);
       if (!Number.isFinite(km) || km < 0 || !Number.isFinite(min)) return null;
       const fee = Number(intent.metadata?.deliveryFeeCad);
+      const fare = Number(intent.metadata?.courierFareCad);
       return {
         distanceKm: km,
         durationMin: min,
         source: intent.metadata?.deliveryRouteSource === 'estimate' ? 'estimate' : 'mapbox',
         ...(intent.metadata?.deliveryFeeCad !== undefined && Number.isFinite(fee) && fee >= 0 ? { feeCad: fee } : {}),
+        ...(intent.metadata?.courierFareCad !== undefined && Number.isFinite(fare) && fare >= 0 ? { courierFareCad: fare } : {}),
       };
     } catch {
       // `assertPaidBy` asks again right after and reports the failure properly.

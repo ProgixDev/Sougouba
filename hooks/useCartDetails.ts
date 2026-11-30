@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useState } from 'react';
 
 import { ordersApi, productsApi, vendorsApi } from '@/data/api';
-import { deliveryFeeFor, estimatedRoadKm } from '@/data/deliveryPricing';
-import { useDeliveryTiers } from '@/data/queries';
+import { deliveryFeeEstimate, estimatedRoadKm } from '@/data/deliveryPricing';
+import { useDeliveryPricing } from '@/data/queries';
 import { orderTotal, roundCad, taxesOn } from '@/data/taxes';
 import type { CartItem, Product, Vendor } from '@/data/types';
 import { deliveryAddressFor } from '@/lib/deliveryAddress';
@@ -52,7 +52,7 @@ export function useCartDetails(): CartDetails {
   const items = useCartStore((s) => s.items);
   const vendorId = useCartStore((s) => s.vendorId);
   const user = useSessionStore((s) => s.user);
-  const tiers = useDeliveryTiers();
+  const pricing = useDeliveryPricing();
 
   const [products, setProducts] = useState<Record<string, Product>>({});
   const [vendor, setVendor] = useState<Vendor | null>(null);
@@ -154,7 +154,7 @@ export function useCartDetails(): CartDetails {
 
   const deliveryDistanceKm = vendor ? (serverRoute?.distanceKm ?? estimatedRoadKm(vendor.address, destination)) : undefined;
   const deliveryFeeCad =
-    items.length > 0 && vendor ? (serverRoute?.feeCad ?? deliveryFeeFor(estimatedRoadKm(vendor.address, destination), tiers)) : 0;
+    items.length > 0 && vendor ? (serverRoute?.feeCad ?? deliveryFeeEstimate(estimatedRoadKm(vendor.address, destination), pricing)) : 0;
 
   return {
     lines,

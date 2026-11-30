@@ -1474,6 +1474,7 @@ export type Database = {
           delivery_dropoff: string
           delivery_fee_cad: number
           delivery_distance_km: number | null
+          courier_fare_cad: number | null
           delivery_duration_min: number | null
           delivery_notes: string | null
           delivery_unit: string | null
@@ -1520,6 +1521,7 @@ export type Database = {
           delivery_dropoff?: string
           delivery_fee_cad: number
           delivery_distance_km: number | null
+          courier_fare_cad?: number | null
           delivery_duration_min: number | null
           delivery_notes?: string | null
           delivery_unit?: string | null
@@ -1566,6 +1568,7 @@ export type Database = {
           delivery_dropoff?: string
           delivery_fee_cad?: number
           delivery_distance_km?: number | null
+          courier_fare_cad?: number | null
           delivery_duration_min?: number | null
           delivery_notes?: string | null
           delivery_unit?: string | null
@@ -1714,6 +1717,10 @@ export type Database = {
         Row: {
           commission_rate: number
           courier_late_release_min: number
+          courier_base_fare_cad: number
+          courier_per_km_cad: number
+          courier_per_min_cad: number
+          delivery_fee_mode: string
           delivery_fee_tiers: Json
           payout_time: string
           payout_time_zone: string
@@ -1746,6 +1753,10 @@ export type Database = {
         Insert: {
           commission_rate?: number
           courier_late_release_min?: number
+          courier_base_fare_cad?: number
+          courier_per_km_cad?: number
+          courier_per_min_cad?: number
+          delivery_fee_mode?: string
           delivery_fee_tiers?: Json
           payout_time?: string
           payout_time_zone?: string
@@ -1778,6 +1789,10 @@ export type Database = {
         Update: {
           commission_rate?: number
           courier_late_release_min?: number
+          courier_base_fare_cad?: number
+          courier_per_km_cad?: number
+          courier_per_min_cad?: number
+          delivery_fee_mode?: string
           delivery_fee_tiers?: Json
           payout_time?: string
           payout_time_zone?: string

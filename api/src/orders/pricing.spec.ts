@@ -4,7 +4,9 @@ import {
   couponDiscountFor,
   deliveryFeeFor,
   deliveryTiersJson,
+  deliveryPricingOf,
   deliveryTiersOf,
+  priceDelivery,
   DELIVERY_TIERS,
   distanceKm,
   maxRedeemablePoints,
@@ -300,5 +302,78 @@ describe('deliveryTiersOf — the bands the back office stores', () => {
     expect(deliveryTiersOf([{ maxKm: 5, feeCad: 3 }, { maxKm: 2, feeCad: 4 }, { maxKm: null, feeCad: 5 }])).toBe(DELIVERY_TIERS);
     // Not a price.
     expect(deliveryTiersOf([{ maxKm: null, feeCad: -1 }])).toBe(DELIVERY_TIERS);
+  });
+});
+
+describe('priceDelivery — the two ways a delivery is priced', () => {
+  const stored = {
+    deliveryFeeTiers: [
+      { maxKm: 2, feeCad: 2.99 },
+      { maxKm: 5, feeCad: 3.99 },
+      { maxKm: null, feeCad: 8.99 },
+    ],
+    courierBaseFareCad: '3.50',
+    courierPerKmCad: '0.90',
+    courierPerMinCad: '0.20',
+  };
+  // 4.3 km by road, 14 minutes of driving.
+  const route = { distanceKm: 4.3, durationMin: 14 };
+
+  it('bands: the shopper pays the band, the courier is paid the fare', () => {
+    const pricing = deliveryPricingOf({ ...stored, deliveryFeeMode: 'bands' });
+    // 3.50 + 4.3 × 0.90 + 14 × 0.20 = 10.17
+    expect(priceDelivery(route, pricing)).toEqual({ feeCad: 3.99, courierFareCad: 10.17 });
+  });
+
+  it('courier fare: the shopper pays exactly what the courier is paid', () => {
+    const pricing = deliveryPricingOf({ ...stored, deliveryFeeMode: 'courier_fare' });
+    expect(priceDelivery(route, pricing)).toEqual({ feeCad: 10.17, courierFareCad: 10.17 });
+  });
+
+  it('courier fare: grows with the distance, past where the bands stop', () => {
+    const pricing = deliveryPricingOf({ ...stored, deliveryFeeMode: 'courier_fare', courierPerMinCad: 0 });
+    expect(priceDelivery({ distanceKm: 12, durationMin: 30 }, pricing).feeCad).toBe(14.3);
+    expect(priceDelivery({ distanceKm: 20, durationMin: 45 }, pricing).feeCad).toBe(21.5);
+  });
+
+  it('courier fare: the same road costs more in traffic, once a minute has a price', () => {
+    const pricing = deliveryPricingOf({ ...stored, deliveryFeeMode: 'courier_fare' });
+    const quiet = priceDelivery({ distanceKm: 5, durationMin: 10 }, pricing).feeCad;
+    const rushHour = priceDelivery({ distanceKm: 5, durationMin: 25 }, pricing).feeCad;
+    expect(quiet).toBe(10); // 3.50 + 4.50 + 2.00
+    expect(rushHour).toBe(13); // 3.50 + 4.50 + 5.00
+  });
+
+  it('a route with no minutes is priced on its kilometres alone', () => {
+    const pricing = deliveryPricingOf({ ...stored, deliveryFeeMode: 'courier_fare' });
+    expect(priceDelivery({ distanceKm: 5, durationMin: null }, pricing).feeCad).toBe(8);
+  });
+
+  it('reads the bands and the default rates from a database without the switch', () => {
+    const pricing = deliveryPricingOf({});
+    expect(pricing.mode).toBe('bands');
+    expect(pricing.rates).toEqual({ baseFareCad: 3.5, perKmCad: 0.9, perMinCad: 0 });
+    expect(deliveryPricingOf(null).mode).toBe('bands');
+    // A mode this server does not know is not a way to price: the bands.
+    expect(deliveryPricingOf({ deliveryFeeMode: 'surge' }).mode).toBe('bands');
+    // A rate that is not a price falls back to its default, alone.
+    expect(deliveryPricingOf({ courierBaseFareCad: -1, courierPerKmCad: '1.10' }).rates).toEqual({ baseFareCad: 3.5, perKmCad: 1.1, perMinCad: 0 });
+  });
+
+  it('an order priced on the courier’s fare carries it as its delivery fee', () => {
+    const pricing = deliveryPricingOf({ ...stored, deliveryFeeMode: 'courier_fare' });
+    const items = [{ productId: 'p1', name: 'Mangue Kent', qty: 4, unitPriceCad: 5 }];
+    const priced = priceOrder({
+      items,
+      vendorLocation: { lat: 45.5366, lng: -73.6145 },
+      deliveryLocation: { lat: 45.5088, lng: -73.5678 },
+      deliveryRoute: route,
+      requestedPoints: 0,
+      availablePoints: 0,
+      deliveryFeeCad: priceDelivery(route, pricing).feeCad,
+    });
+    expect(priced.deliveryFeeCad).toBe(10.17);
+    // 20.00 + 1.00 GST + 2.00 QST + 10.17
+    expect(priced.totalCad).toBe(33.17);
   });
 });
