@@ -78,6 +78,11 @@ export const orders: Shape<typeof fr> = {
       noCourierInRange: 'no courier in range',
       couriersAsked: { one: '{count} courier contacted', other: '{count} couriers contacted' },
     },
+    refund: {
+      full: 'Refunded',
+      partial: 'Partly refunded',
+      amount: '{amount} refunded',
+    },
     kpis: {
       orders30: 'Orders · 30 days',
       ordersHint: '{today} today · {active} in progress',
@@ -138,9 +143,17 @@ export const orders: Shape<typeof fr> = {
       reason: 'Reason',
       customerNote: 'Customer’s note',
       refund: 'Refund',
-      refundedOn: '{amount} on {date}',
-      refundPending: 'Not sent yet — to be done from Stripe',
       noCardPayment: 'No card payment on this order',
+    },
+    refund: {
+      badge: 'Refunded',
+      badgePartial: 'Partly refunded',
+      badgeMissing: 'Refund not sent',
+      title: 'Refunded to the customer',
+      titlePartial: 'Partly refunded to the customer',
+      ofPaid: 'Out of {total} paid by card',
+      missingTitle: 'Refund not sent',
+      missingBody: 'The order is cancelled, but the customer was not refunded. Refund them from Stripe.',
     },
     items: {
       title: 'Items',
@@ -149,7 +162,11 @@ export const orders: Shape<typeof fr> = {
       gst: 'GST',
       qst: 'QST',
       delivery: 'Delivery',
+      points: 'Sougouba points ({points} pts)',
+      coupon: 'Promo code {code}',
       total: 'Total',
+      refunded: 'Refunded',
+      kept: 'Kept after refund',
     },
     delivery: {
       title: 'Delivery',

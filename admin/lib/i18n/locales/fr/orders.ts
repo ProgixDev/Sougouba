@@ -79,6 +79,12 @@ export const orders = {
       noCourierInRange: 'aucun livreur à portée',
       couriersAsked: { one: '{count} livreur sollicité', other: '{count} livreurs sollicités' },
     },
+    /** A row's refund: a badge by its status and the amount under its total. */
+    refund: {
+      full: 'Remboursée',
+      partial: 'Remboursement partiel',
+      amount: '{amount} remboursés',
+    },
     kpis: {
       orders30: 'Commandes · 30 j',
       ordersHint: '{today} aujourd’hui · {active} en cours',
@@ -141,9 +147,18 @@ export const orders = {
       reason: 'Motif',
       customerNote: 'Précisions du client',
       refund: 'Remboursement',
-      refundedOn: '{amount} le {date}',
-      refundPending: 'Pas encore envoyé — à faire depuis Stripe',
       noCardPayment: 'Aucun paiement par carte sur cette commande',
+    },
+    /** The money sent back — its own card at the top, and a badge by the status. */
+    refund: {
+      badge: 'Remboursée',
+      badgePartial: 'Remboursement partiel',
+      badgeMissing: 'Remboursement non envoyé',
+      title: 'Remboursé au client',
+      titlePartial: 'Remboursé en partie au client',
+      ofPaid: 'Sur {total} payés par carte',
+      missingTitle: 'Remboursement non envoyé',
+      missingBody: 'La commande est annulée, mais le client n’a pas été remboursé. Remboursez-le depuis Stripe.',
     },
     items: {
       title: 'Articles',
@@ -152,7 +167,11 @@ export const orders = {
       gst: 'TPS',
       qst: 'TVQ',
       delivery: 'Livraison',
+      points: 'Points Sougouba ({points} pts)',
+      coupon: 'Code promo {code}',
       total: 'Total',
+      refunded: 'Remboursé',
+      kept: 'Encaissé après remboursement',
     },
     delivery: {
       title: 'Livraison',

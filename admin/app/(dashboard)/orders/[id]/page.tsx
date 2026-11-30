@@ -2,11 +2,12 @@
 import { useEffect, useState } from 'react';
 import { useParams } from 'next/navigation';
 import Link from 'next/link';
-import { Ban, Flag, MapPin, MessageCircleWarning, ReceiptText, Send, TriangleAlert, Undo2 } from 'lucide-react';
+import { Ban, CircleAlert, Flag, MapPin, MessageCircleWarning, ReceiptText, RotateCcw, Send, TriangleAlert, Undo2 } from 'lucide-react';
 import { Breadcrumbs } from '@/components/layout/Breadcrumbs';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { Text } from '@/components/ui/Text';
+import { Badge } from '@/components/ui/Badge';
 import { Avatar } from '@/components/insights/Insights';
 import { StatusBadge } from '@/components/data/StatusBadge';
 import { Skeleton } from '@/components/data/Skeleton';
@@ -23,6 +24,7 @@ import {
   DISPUTE_REASON_LABELS,
   RELEASE_REASON_LABELS,
 } from '@/lib/statusMeta';
+import { cn } from '@/lib/cn';
 import { formatCad, formatDateTime } from '@/lib/format';
 import { t, useLocale } from '@/lib/i18n';
 import type { AdminOrderDetail } from '@/lib/types';
@@ -131,6 +133,7 @@ export default function OrderDetailPage() {
   // Any step before delivery. A delivered order is refunded, not cancelled.
   const cancellable = order.status !== 'delivered' && order.status !== 'cancelled';
   const onTheRoad = order.status === 'out_for_delivery';
+  const refund = refundStateOf(order);
 
   return (
     <div className="mx-auto flex max-w-content flex-col gap-6">
@@ -143,6 +146,15 @@ export default function OrderDetailPage() {
               {t('orders.detail.title', { id: order.id.slice(0, 8) })}
             </Text>
             <StatusBadge label={meta.label} tone={meta.tone} />
+            {refund === 'missing' ? (
+              <Badge tone="destructive" variant="solid">
+                {t('orders.detail.refund.badgeMissing')}
+              </Badge>
+            ) : refund ? (
+              <Badge tone="success" variant="solid">
+                {refund === 'full' ? t('orders.detail.refund.badge') : t('orders.detail.refund.badgePartial')}
+              </Badge>
+            ) : null}
           </div>
           <div className="mt-1.5 flex flex-wrap items-center gap-2">
             <Avatar name={order.customerName ?? t('orders.roles.customer')} src={order.customer?.avatarUrl} size={26} />
@@ -178,6 +190,8 @@ export default function OrderDetailPage() {
         </div>
       </div>
 
+      {refund && <RefundCard order={order} state={refund} />}
+
       {order.status === 'cancelled' && (
         <Card className="p-5">
           <div className="mb-2 flex items-center gap-2">
@@ -206,16 +220,13 @@ export default function OrderDetailPage() {
                 <dd className="whitespace-pre-wrap">{order.cancellation.note}</dd>
               </div>
             )}
-            <div className="flex flex-wrap gap-x-2">
-              <dt className="text-muted-foreground">{t('orders.detail.cancellation.refund')}</dt>
-              <dd>
-                {order.refund
-                  ? t('orders.detail.cancellation.refundedOn', { amount: formatCad(order.refund.refundAmountCad ?? 0), date: formatDateTime(order.refund.refundedAt) })
-                  : order.stripePaymentIntentId
-                    ? t('orders.detail.cancellation.refundPending')
-                    : t('orders.detail.cancellation.noCardPayment')}
-              </dd>
-            </div>
+            {/* A card payment's refund has its own card above; this says there was none. */}
+            {!order.stripePaymentIntentId && (
+              <div className="flex flex-wrap gap-x-2">
+                <dt className="text-muted-foreground">{t('orders.detail.cancellation.refund')}</dt>
+                <dd>{t('orders.detail.cancellation.noCardPayment')}</dd>
+              </div>
+            )}
           </dl>
         </Card>
       )}
@@ -247,7 +258,26 @@ export default function OrderDetailPage() {
             <Row label={t('orders.detail.items.gst')} value={formatCad(order.totals.gstCad)} />
             <Row label={t('orders.detail.items.qst')} value={formatCad(order.totals.qstCad)} />
             <Row label={t('orders.detail.items.delivery')} value={formatCad(order.totals.deliveryFeeCad)} />
+            {/* The discounts the total already has taken off — without them the lines did not add up. */}
+            {(order.totals.pointsDiscountCad ?? 0) > 0 && (
+              <Row
+                label={t('orders.detail.items.points', { points: order.totals.pointsRedeemed ?? 0 })}
+                value={formatCad(-(order.totals.pointsDiscountCad ?? 0))}
+              />
+            )}
+            {order.totals.couponCode && (order.totals.couponDiscountCad ?? 0) > 0 && (
+              <Row
+                label={t('orders.detail.items.coupon', { code: order.totals.couponCode })}
+                value={formatCad(-(order.totals.couponDiscountCad ?? 0))}
+              />
+            )}
             <Row label={t('orders.detail.items.total')} value={formatCad(order.totals.totalCad)} strong />
+            {order.refund && (
+              <>
+                <Row label={t('orders.detail.items.refunded')} value={formatCad(-refundedCad(order))} tone="success" />
+                <Row label={t('orders.detail.items.kept')} value={formatCad(Math.max(order.totals.totalCad - refundedCad(order), 0))} strong />
+              </>
+            )}
           </div>
         </Card>
 
@@ -431,17 +461,94 @@ function releaseSummary(release: NonNullable<AdminOrderDetail['releases']>[numbe
       : t('orders.detail.releases.gaveBack', { reason: RELEASE_REASON_LABELS[release.reason] ?? release.reason });
 }
 
-function Row({ label, value, strong }: { label: string; value: string; strong?: boolean }) {
+function Row({ label, value, strong, tone }: { label: string; value: string; strong?: boolean; tone?: 'success' }) {
   useLocale();
+  const green = tone === 'success' ? 'font-semibold text-forest-700 dark:text-forest-300' : '';
   return (
     <div className="flex items-center justify-between">
-      <Text variant="body" tone={strong ? 'default' : 'muted'} className={strong ? 'font-semibold' : ''}>
+      <Text variant="body" tone={strong ? 'default' : 'muted'} className={cn(strong && 'font-semibold', green)}>
         {label}
       </Text>
-      <Text variant="body" className={`tabular ${strong ? 'font-bold' : ''}`}>
+      <Text variant="body" className={cn('tabular', strong && 'font-bold', green)}>
         {value}
       </Text>
     </div>
+  );
+}
+
+type RefundState = 'full' | 'partial' | 'missing';
+
+/** What the order's refund amounts to; an amount the API left out means the whole of it. */
+function refundedCad(order: AdminOrderDetail): number {
+  return order.refund?.refundAmountCad ?? order.totals.totalCad;
+}
+
+/**
+ * Money sent back in full or in part — or owed and not sent: a cancelled card
+ * payment the refund never reached. `null` when no money moved back.
+ */
+function refundStateOf(order: AdminOrderDetail): RefundState | null {
+  if (order.refund) return refundedCad(order) >= order.totals.totalCad - 0.005 ? 'full' : 'partial';
+  return order.status === 'cancelled' && order.stripePaymentIntentId ? 'missing' : null;
+}
+
+/**
+ * The refund, in its own card at the top of the order: money going back is what
+ * the back office must not have to look for. Green once sent, with the amount
+ * large; red when a cancelled card payment was never refunded.
+ */
+function RefundCard({ order, state }: { order: AdminOrderDetail; state: RefundState }) {
+  useLocale();
+  const missing = state === 'missing';
+  const amount = missing ? order.totals.totalCad : refundedCad(order);
+  return (
+    <section
+      className={cn(
+        'flex flex-wrap items-center gap-x-4 gap-y-3 rounded-card border p-5',
+        missing
+          ? 'border-destructive/30 bg-destructive/5'
+          : 'border-forest-200 bg-forest-50 dark:border-forest-800 dark:bg-forest-950/50'
+      )}
+    >
+      <span
+        className={cn(
+          'flex h-11 w-11 shrink-0 items-center justify-center rounded-full',
+          missing ? 'bg-destructive/10 text-destructive' : 'bg-forest-100 text-forest-700 dark:bg-forest-900 dark:text-forest-200'
+        )}
+      >
+        {missing ? <CircleAlert size={20} /> : <RotateCcw size={20} />}
+      </span>
+      <div className="min-w-0 flex-1">
+        <Text variant="subtitle" className={missing ? 'text-destructive' : 'text-forest-800 dark:text-forest-100'}>
+          {missing
+            ? t('orders.detail.refund.missingTitle')
+            : state === 'partial'
+              ? t('orders.detail.refund.titlePartial')
+              : t('orders.detail.refund.title')}
+        </Text>
+        {missing ? (
+          <Text variant="body" tone="muted" className="mt-0.5">
+            {t('orders.detail.refund.missingBody')}
+          </Text>
+        ) : (
+          <>
+            <Text variant="body" className="mt-0.5">
+              {[formatDateTime(order.refund!.refundedAt), order.refund!.refundReason].filter(Boolean).join(' · ')}
+            </Text>
+            <Text variant="caption" tone="muted" className="mt-1">
+              {t('orders.detail.refund.ofPaid', { total: formatCad(order.totals.totalCad) })}
+              {order.refund!.stripeRefundId ? ` · ${order.refund!.stripeRefundId}` : ''}
+            </Text>
+          </>
+        )}
+      </div>
+      <Text
+        variant="title"
+        className={cn('tabular text-[1.75rem] leading-none', missing ? 'text-destructive' : 'text-forest-700 dark:text-forest-300')}
+      >
+        {formatCad(amount)}
+      </Text>
+    </section>
   );
 }
 

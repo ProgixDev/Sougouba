@@ -4,6 +4,7 @@ import { useRouter } from 'next/navigation';
 import { AlertCircle, Ban, Package, Search, ShoppingCart, Wallet } from 'lucide-react';
 import { Card } from '@/components/ui/Card';
 import { Text } from '@/components/ui/Text';
+import { Badge } from '@/components/ui/Badge';
 import { StatusBadge } from '@/components/data/StatusBadge';
 import { DataTable, type Column } from '@/components/data/DataTable';
 import { StuckOrders } from '@/components/orders/StuckOrders';
@@ -16,6 +17,7 @@ import { STAFF_REFRESH_MS, useLiveRefresh } from '@/lib/useLiveRefresh';
 import { useDebounced, usePagedList } from '@/lib/usePagedList';
 import { useToast } from '@/components/Toast';
 import { orderStatusMeta } from '@/lib/statusMeta';
+import { cn } from '@/lib/cn';
 import { formatCad, formatDateTime, formatNumber } from '@/lib/format';
 import { t, lazy, useLocale } from '@/lib/i18n';
 import type { AdminOrderListItem, OrderStatus } from '@/lib/types';
@@ -121,18 +123,41 @@ export default function OrdersPage() {
       header: t('orders.list.columns.total'),
       sortable: true,
       className: 'text-right',
-      render: (o) => (
-        <Text variant="body" className="tabular text-right font-semibold">
-          {formatCad(o.totalCad)}
-        </Text>
-      ),
+      render: (o) => {
+        const refunded = refundedCad(o);
+        return (
+          <div className="flex flex-col items-end">
+            <Text
+              variant="body"
+              className={cn('tabular text-right font-semibold', refunded >= o.totalCad - 0.005 && 'text-muted-foreground line-through')}
+            >
+              {formatCad(o.totalCad)}
+            </Text>
+            {refunded > 0 && (
+              <Text variant="caption" className="tabular whitespace-nowrap font-semibold text-forest-700 dark:text-forest-300">
+                {t('orders.list.refund.amount', { amount: formatCad(refunded) })}
+              </Text>
+            )}
+          </div>
+        );
+      },
     },
     {
       key: 'status',
       header: t('orders.list.columns.status'),
       render: (o) => {
         const meta = orderStatusMeta(o.status);
-        return <StatusBadge label={meta.label} tone={meta.tone} />;
+        const refunded = refundedCad(o);
+        return (
+          <div className="flex flex-wrap items-center gap-1.5">
+            <StatusBadge label={meta.label} tone={meta.tone} />
+            {refunded > 0 && (
+              <Badge tone="success" variant="solid">
+                {refunded >= o.totalCad - 0.005 ? t('orders.list.refund.full') : t('orders.list.refund.partial')}
+              </Badge>
+            )}
+          </div>
+        );
       },
     },
   ];
@@ -278,4 +303,9 @@ export default function OrdersPage() {
       </Card>
     </div>
   );
+}
+
+/** What a row's refund amounts to — 0 when none was sent; an amount the API left out means the whole order. */
+function refundedCad(o: AdminOrderListItem): number {
+  return o.refundedAt ? (o.refundAmountCad ?? o.totalCad) : 0;
 }
