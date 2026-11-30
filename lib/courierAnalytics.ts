@@ -202,10 +202,10 @@ export function splitEarnings(summary: RunSummary): {
 /**
  * When the next deposit lands, and what is riding on it.
  *
- * Payouts run weekly (the copy on the Gains screen has always said so), and
- * "chaque semaine" is not an answer to "when do I get paid". Friday, because
- * that is when every delivery platform in the province settles, and a courier
- * planning a weekend needs the day rather than the policy.
+ * Payouts run weekly, and "chaque semaine" is not an answer to "when do I get
+ * paid". The day is the back office's now (Réglages, Friday unless changed),
+ * and the server says it with what is owed (`nextPayoutOn`); this Friday is
+ * only the guess shown until it answers, or by a server too old to say.
  */
 export const PAYOUT_WEEKDAY = 5;
 

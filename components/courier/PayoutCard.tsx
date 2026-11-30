@@ -27,7 +27,9 @@ export interface PayoutCardProps {
 export function PayoutCard({ payouts }: PayoutCardProps) {
   const t = useT();
   const colors = useThemeColors();
-  const { state, pendingCad, pendingRuns, setUp, settingUp, error } = payouts;
+  const { state, pendingCad, pendingRuns, nextPayoutOn, setUp, settingUp, error } = payouts;
+  // The day the back office sets, from the server; this phone's own guess only until it answers.
+  const nextDay = nextPayoutOn ? `${nextPayoutOn}T12:00:00` : nextPayoutDate().toISOString();
 
   return (
     <View className="rounded-[20px] bg-card p-4 gap-3.5">
@@ -43,7 +45,7 @@ export function PayoutCard({ payouts }: PayoutCardProps) {
             {t('courier.payouts.nextPayout')}
           </Text>
           <Text variant="caption" tone="muted" className="text-[12px]">
-            {formatDate(nextPayoutDate().toISOString())}
+            {formatDate(nextDay)}
             {pendingRuns > 0 ? ` · ${t('courier.runCount', { count: pendingRuns })}` : ''}
           </Text>
         </View>

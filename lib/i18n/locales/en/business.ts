@@ -232,7 +232,7 @@ export const business: Widen<typeof reference> = {
     orderCount: plural({ one: '%{count} order', other: '%{count} orders' }),
     negativeNote: 'Refunds exceed your delivered sales since the last payout. The difference will be taken off the next ones.',
     activeTitle: 'Payouts active',
-    activeBody: 'Stripe deposits your share of sales into your bank account every Friday.',
+    activeBody: 'Stripe deposits your share of sales into your bank account every week.',
     reviewTitle: 'Verification in progress',
     reviewBody: 'Stripe is checking your details. Your sales keep adding up in the meantime and will be paid afterwards.',
     reviewCta: 'Review my details',
@@ -244,7 +244,7 @@ export const business: Widen<typeof reference> = {
     unavailableBody: 'The payment service can’t be reached right now. Your sales are safely recorded.',
     recent: 'Latest payouts',
     onItsWay: 'On its way',
-    note: 'Paid every Friday for delivered orders: your goods and their taxes, less the commission and your promo codes.',
+    note: 'Paid every week for delivered orders: your goods and their taxes, less the commission and your promo codes.',
     notOpenNote: 'Automatic payouts have not been opened by Sougouba yet. Your sales are recorded and appear on your statements.',
   },
   statements: {
@@ -480,7 +480,7 @@ export const business: Widen<typeof reference> = {
     mapaqPermit: 'Copy of the MAPAQ permit',
     idDocument: 'Officer’s photo ID',
     idDocumentHint: 'Driver’s licence, passport or health insurance card, currently valid.',
-    payoutNote: 'Your sales are paid every Friday into the business’s bank account, through Stripe. Nothing to provide now.',
+    payoutNote: 'Your sales are paid every week into the business’s bank account, through Stripe. Nothing to provide now.',
     payout: {
       title: 'Payouts through Stripe',
       body: 'Once your shop is approved, you’ll enter your bank details on Stripe’s secure page, from the app. A few minutes, no existing Stripe account needed. It is the last step before selling.',

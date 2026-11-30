@@ -14,7 +14,7 @@ export const courier: Widen<typeof reference> = {
     collected: 'Collected',
     emptyTitle: 'Nothing in this period',
     payoutNote:
-      'Your earnings are transferred every Friday to the bank account linked through Stripe. Tips are yours in full.',
+      'Your earnings are transferred every week to the bank account linked through Stripe. Tips are yours in full.',
   },
   payouts: {
     nextPayout: 'Next payout',

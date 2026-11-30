@@ -36,6 +36,8 @@ export interface CourierPayouts {
   /** Delivered and not yet paid — what the next transfer carries. Null until read. */
   pendingCad: number | null;
   pendingRuns: number;
+  /** The next transfer's day, `yyyy-mm-dd`, from the server. Null until read, or from a server that does not say. */
+  nextPayoutOn: string | null;
   /** Opens Stripe's hosted onboarding, then re-reads the status when it closes. */
   setUp: () => Promise<void>;
   settingUp: boolean;
@@ -64,7 +66,7 @@ export function useCourierPayouts(active: boolean): CourierPayouts {
   const t = useT();
   const [state, setState] = useState<PayoutState>('loading');
   const [required, setRequired] = useState(false);
-  const [pending, setPending] = useState<{ cad: number; runs: number } | null>(null);
+  const [pending, setPending] = useState<{ cad: number; runs: number; nextOn: string | null } | null>(null);
   const [settingUp, setSettingUp] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -86,7 +88,8 @@ export function useCourierPayouts(active: boolean): CourierPayouts {
     const next = status.status === 'fulfilled' ? toState(status.value) : 'unavailable';
     setState(next);
     if (status.status === 'fulfilled') setRequired(status.value.required === true);
-    if (owed.status === 'fulfilled') setPending({ cad: owed.value.pendingCad, runs: owed.value.runCount });
+    if (owed.status === 'fulfilled')
+      setPending({ cad: owed.value.pendingCad, runs: owed.value.runCount, nextOn: owed.value.nextPayoutOn ?? null });
     return next;
   }, []);
 
@@ -135,6 +138,7 @@ export function useCourierPayouts(active: boolean): CourierPayouts {
     check: refresh,
     pendingCad: pending?.cad ?? null,
     pendingRuns: pending?.runs ?? 0,
+    nextPayoutOn: pending?.nextOn ?? null,
     setUp,
     settingUp,
     error,

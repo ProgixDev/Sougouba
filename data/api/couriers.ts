@@ -287,8 +287,12 @@ export async function getPayoutStatus(): Promise<PayoutStatus> {
   return api<PayoutStatus>('/couriers/me/stripe/status');
 }
 
-/** What has been delivered and not yet paid out — the amount the next Friday transfer carries. */
-export async function getPendingPayout(): Promise<{ pendingCad: number; runCount: number }> {
+/**
+ * What has been delivered and not yet paid out — the amount the next weekly
+ * transfer carries — and that transfer's day, `yyyy-mm-dd`, as the back office
+ * sets it. The day is absent from a server older than that setting.
+ */
+export async function getPendingPayout(): Promise<{ pendingCad: number; runCount: number; nextPayoutOn?: string }> {
   return api('/couriers/me/payouts/pending');
 }
 

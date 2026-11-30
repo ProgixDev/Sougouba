@@ -236,7 +236,7 @@ export const business = {
     orderCount: plural({ one: '%{count} commande', other: '%{count} commandes' }),
     negativeNote: 'Des remboursements dépassent vos ventes livrées depuis le dernier versement. La différence sera retenue sur les prochains.',
     activeTitle: 'Versements actifs',
-    activeBody: 'Stripe dépose votre part des ventes sur votre compte bancaire, chaque vendredi.',
+    activeBody: 'Stripe dépose votre part des ventes sur votre compte bancaire, chaque semaine.',
     reviewTitle: 'Vérification en cours',
     reviewBody: 'Stripe vérifie vos informations. Vos ventes s’accumulent d’ici là et seront versées ensuite.',
     reviewCta: 'Revoir mes informations',
@@ -248,7 +248,7 @@ export const business = {
     unavailableBody: 'Impossible de joindre le service de paiement pour le moment. Vos ventes sont bien enregistrées.',
     recent: 'Derniers versements',
     onItsWay: 'En cours',
-    note: 'Versé chaque vendredi pour les commandes livrées : vos produits et leurs taxes, moins la commission et vos codes promo.',
+    note: 'Versé chaque semaine pour les commandes livrées : vos produits et leurs taxes, moins la commission et vos codes promo.',
     notOpenNote: 'Les versements automatiques ne sont pas encore ouverts par Sougouba. Vos ventes sont enregistrées et figurent sur vos relevés.',
   },
   /** Monthly statements — `app/(business)/statements.tsx`. */
@@ -501,7 +501,7 @@ export const business = {
     idDocument: 'Pièce d’identité du dirigeant',
     idDocumentHint: 'Permis de conduire, passeport ou carte d’assurance maladie, en cours de validité.',
     payoutNote:
-      'Vos ventes sont versées chaque vendredi sur le compte bancaire de l’entreprise, par Stripe. Rien à fournir maintenant.',
+      'Vos ventes sont versées chaque semaine sur le compte bancaire de l’entreprise, par Stripe. Rien à fournir maintenant.',
     /** The sign-up's last step: one way to be paid, stated rather than chosen. */
     payout: {
       title: 'Versements par Stripe',

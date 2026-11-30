@@ -13,7 +13,7 @@ export const courier = {
     collected: 'Encaissé',
     emptyTitle: 'Rien sur cette période',
     payoutNote:
-      'Vos gains sont virés chaque vendredi sur le compte bancaire relié via Stripe. Les pourboires vous reviennent intégralement.',
+      'Vos gains sont virés chaque semaine sur le compte bancaire relié via Stripe. Les pourboires vous reviennent intégralement.',
   },
   payouts: {
     nextPayout: 'Prochain versement',
