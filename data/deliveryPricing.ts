@@ -100,6 +100,8 @@ export interface DeliveryPricing {
    * the server's rule (migration 0080): yes while the fee is by bands.
    */
   pickupLegPaid: boolean;
+  /** The most kilometres of that leg that are paid; null when the server names no limit. */
+  pickupLegMaxKm: number | null;
 }
 
 /** What the app shows until the server answers, or when it cannot: the bands, and the rates it was built with. */
@@ -109,11 +111,19 @@ export const DEFAULT_DELIVERY_PRICING: DeliveryPricing = {
   rates: { baseFareCad: BASE_FARE_CAD, perKmCad: PER_KM_CAD, perMinCad: 0 },
   // Not promised until the server says so: one from before the rule does not pay it.
   pickupLegPaid: false,
+  pickupLegMaxKm: null,
 };
 
 /** The server's answer as the app reads it. A server from before the switch sends the bands alone: `bands`, default rates. */
 export function deliveryPricingOf(raw: unknown): DeliveryPricing {
-  const body = (raw ?? {}) as { mode?: unknown; tiers?: unknown; rates?: Record<string, unknown> | null; pickupLegPaid?: unknown };
+  const body = (raw ?? {}) as {
+    mode?: unknown;
+    tiers?: unknown;
+    rates?: Record<string, unknown> | null;
+    pickupLegPaid?: unknown;
+    pickupLegMaxKm?: unknown;
+  };
+  const maxKm = typeof body.pickupLegMaxKm === 'number' && body.pickupLegMaxKm > 0 ? body.pickupLegMaxKm : null;
   const rate = (value: unknown, fallback: number) => {
     const n = value === null || value === undefined || value === '' ? NaN : Number(value);
     return Number.isFinite(n) && n >= 0 ? n : fallback;
@@ -128,7 +138,22 @@ export function deliveryPricingOf(raw: unknown): DeliveryPricing {
       perMinCad: rate(body.rates?.perMinCad, defaults.perMinCad),
     },
     pickupLegPaid: body.pickupLegPaid === true,
+    pickupLegMaxKm: maxKm,
   };
+}
+
+/**
+ * The sentence a courier reads about the leg to the shop — with its limit when
+ * the server names one — or null when that leg is not paid. As a key and its
+ * values, for the screen to translate: `data/` does not import from `lib/`.
+ */
+export function pickupLegNote(
+  pricing: DeliveryPricing
+): { key: 'courier.pickupLegPaid' } | { key: 'courier.pickupLegPaidUpTo'; params: { km: string } } | null {
+  if (!pricing.pickupLegPaid) return null;
+  return pricing.pickupLegMaxKm == null
+    ? { key: 'courier.pickupLegPaid' }
+    : { key: 'courier.pickupLegPaidUpTo', params: { km: String(pricing.pickupLegMaxKm).replace('.', ',') } };
 }
 
 /** A car's door-to-door pace in the city — the server's own guess when the road route does not answer. */

@@ -167,6 +167,7 @@ export const courier = {
   perKm: '%{amount} du kilomètre',
   perMin: '%{amount} la minute',
   pickupLegPaid: 'Le trajet jusqu’au commerce est payé aussi, au même tarif.',
+  pickupLegPaidUpTo: 'Le trajet jusqu’au commerce est payé aussi, au même tarif, jusqu’à %{km} km.',
   mapPreview: 'Aperçu du trajet — la carte s’activera avec la clé Mapbox.',
   perRun: 'Par course',
   baseFarePerRun: '%{amount} par course',

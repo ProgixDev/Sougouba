@@ -12,6 +12,8 @@ import {
   VEHICLE_SPEED_KMH,
   pickupLegPay,
   legMinutes,
+  paidPickupKm,
+  MAX_PAID_PICKUP_KM,
 } from './courier-pay.js';
 
 describe('courierFare', () => {
@@ -128,6 +130,22 @@ describe('the leg to the shop', () => {
   it('pays nothing for a courier already at the counter, and never a negative leg', () => {
     expect(pickupLegPay(0)).toBe(0);
     expect(pickupLegPay(-2, -5, rates)).toBe(0);
+  });
+
+  it('stops at 5 km: a courier 15 km away costs what one 5 km away does', () => {
+    expect(MAX_PAID_PICKUP_KM).toBe(5);
+    // 5 km × 0,90 $, however far past it.
+    expect(pickupLegPay(5)).toBe(4.5);
+    expect(pickupLegPay(5.01)).toBe(4.5);
+    expect(pickupLegPay(15)).toBe(4.5);
+    expect(paidPickupKm(3)).toBe(3);
+    expect(paidPickupKm(15)).toBe(5);
+  });
+
+  it('cuts the minutes of a longer leg in the same proportion', () => {
+    // 15 km in 30 min is paid as 5 km in 10: 5 × 1.00 + 10 × 0.25.
+    expect(pickupLegPay(15, 30, rates)).toBe(7.5);
+    expect(pickupLegPay(5, 10, rates)).toBe(7.5);
   });
 
   it('takes Mapbox’s minutes for a car, the vehicle’s speed for a bike or when there are none', () => {

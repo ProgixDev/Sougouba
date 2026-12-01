@@ -178,6 +178,7 @@ export const settings = {
     base: 'Prise en charge',
     baseHint: 'Montant fixe par course.',
     perKm: 'Par kilomètre',
+    introBandsCap: 'Ce trajet est payé jusqu’à {km} km : au-delà, le livreur reçoit le montant de {km} km.',
     perKmHint: 'Distance par la route, du commerce au client.',
     perKmHintBands: 'Distance par la route : du livreur au commerce, puis du commerce au client.',
     perMin: 'Par minute',

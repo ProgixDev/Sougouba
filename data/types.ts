@@ -601,6 +601,8 @@ export interface OrderDelivery {
   pickupDistanceKm?: number | null;
   /** What that leg paid, already in `earningsCad`. 0 or absent when it is not paid. */
   pickupPayCad?: number;
+  /** How many of its kilometres were paid: all of them up to the server's ceiling, 0 when the leg is not paid. */
+  pickupPaidKm?: number;
   /**
    * Four digits the shopper reads out, checked by the server. Only in the
    * shopper's view — and a courier's on their own demonstration run.

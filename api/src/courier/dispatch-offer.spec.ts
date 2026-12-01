@@ -209,6 +209,13 @@ describe('paying the leg to the shop', () => {
     expect(offered(h)).toMatchObject({ p_distance_to_pickup_km: 3, p_pickup_pay_cad: 0, p_estimated_earnings_cad: 8 });
   });
 
+  it('pays 5 km of the leg at most, and still states how far the shop is', async () => {
+    const h = world({ candidates: THREE_KM_AWAY, roadLegs: [{ distanceKm: 15, durationMin: 30 }], orderFareCad: 8 });
+    await h.service.tick();
+    // 15 km away by road: 5 km × 0,90 $ on top of the order's 8,00 $.
+    expect(offered(h)).toMatchObject({ p_distance_to_pickup_km: 15, p_pickup_pay_cad: 4.5, p_estimated_earnings_cad: 12.5 });
+  });
+
   it('pays the road’s usual length when Mapbox does not answer', async () => {
     const h = world({ candidates: [{ ...THREE_KM_AWAY[0], distance_to_pickup_km: 2 }], roadLegs: null, orderFareCad: 8 });
     await h.service.tick();

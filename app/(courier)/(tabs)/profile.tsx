@@ -21,6 +21,7 @@ import { ActivityIndicator, Pressable, ScrollView, Switch, View } from 'react-na
 import { DeleteAccountSheet } from '@/components/auth/DeleteAccountSheet';
 import { CourierGate, CourierSlabSurface, onCourierSlab } from '@/components/courier';
 import { Avatar, LanguageToggle, Reveal, Text } from '@/components/ui';
+import { pickupLegNote } from '@/data/deliveryPricing';
 import { useDeliveryPricing } from '@/data/queries';
 import type { VehicleType } from '@/data/types';
 import { useThemeColors } from '@/hooks/useColorScheme';
@@ -66,7 +67,10 @@ export default function CourierProfileScreen() {
   // earnings, distances and join date on this screen need.
   const t = useT();
   // The rates the back office holds — what a run is actually paid on.
-  const { rates, pickupLegPaid } = useDeliveryPricing();
+  const pricing = useDeliveryPricing();
+  const { rates } = pricing;
+  const pickupKey = pickupLegNote(pricing);
+  const pickupNote = pickupKey ? ('params' in pickupKey ? t(pickupKey.key, pickupKey.params) : t(pickupKey.key)) : null;
   const tabBarInset = useTabBarInset();
   const colors = useThemeColors();
   const user = useSessionStore((s) => s.user);
@@ -271,9 +275,9 @@ export default function CourierProfileScreen() {
               <Rate label="Distance" value={t('courier.perKm', { amount: formatCad(rates.perKmCad) })} />
               {rates.perMinCad > 0 ? <Rate label="Temps de trajet" value={t('courier.perMin', { amount: formatCad(rates.perMinCad) })} /> : null}
               <Rate label="Pourboires" value={t('courier.allYours')} />
-              {pickupLegPaid ? (
+              {pickupNote ? (
                 <Text variant="caption" tone="muted" className="text-[12px] leading-[18px]">
-                  {t('courier.pickupLegPaid')}
+                  {pickupNote}
                 </Text>
               ) : null}
               <View className="h-px bg-border mt-0.5" />

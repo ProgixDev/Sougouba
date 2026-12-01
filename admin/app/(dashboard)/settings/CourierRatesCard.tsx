@@ -35,8 +35,8 @@ function rate(value: string, max: number): number | null {
  * minute of driving with traffic.
  *
  * While the fee is by bands, the kilometres and minutes to the shop are paid
- * at the same rates on top (migration 0080) — Sougouba's cost, which is what
- * the hints then say.
+ * at the same rates on top (migration 0080), up to a ceiling the server holds
+ * — Sougouba's cost, which is what the hints then say.
  *
  * It is also the customer's delivery fee while "the courier's fare" is the way
  * in force (`DeliveryFeesCard`) — so a change here then moves what customers
@@ -88,7 +88,11 @@ export function CourierRatesCard({
     <SettingsSection
       icon={Bike}
       title={t('settings.courierRates.title')}
-      subtitle={customersPayIt ? t('settings.courierRates.introFare') : t('settings.courierRates.introBands')}
+      subtitle={
+        customersPayIt
+          ? t('settings.courierRates.introFare')
+          : `${t('settings.courierRates.introBands')}${settings.pickupLegMaxKm ? ` ${t('settings.courierRates.introBandsCap', { km: settings.pickupLegMaxKm })}` : ''}`
+      }
     >
       <SettingRow label={t('settings.courierRates.base')} hint={t('settings.courierRates.baseHint')} htmlFor="setting-courierBaseFareCad">
         <NumberField id="setting-courierBaseFareCad" value={draft.base} onChange={(v) => setDraft((d) => ({ ...d, base: v }))} unit={t('settings.units.cad')} step={0.05} min={0} max={100} disabled={disabled} />

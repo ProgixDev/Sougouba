@@ -163,6 +163,7 @@ export const courier: Widen<typeof reference> = {
   perKm: '%{amount} per kilometre',
   perMin: '%{amount} per minute',
   pickupLegPaid: 'The trip to the shop is paid too, at the same rate.',
+  pickupLegPaidUpTo: 'The trip to the shop is paid too, at the same rate, up to %{km} km.',
   mapPreview: 'Route preview — the map activates with the Mapbox key.',
   perRun: 'Per run',
   baseFarePerRun: '%{amount} per run',

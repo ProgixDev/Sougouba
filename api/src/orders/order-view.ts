@@ -1,6 +1,7 @@
 import type { Db } from '../db/client.js';
 import { completeThread, loadDisputeThreads, type DisputeMessageView } from './dispute-thread.js';
 import { camelize } from '../db/case.js';
+import { paidPickupKm } from '../courier/courier-pay.js';
 import { unwrap } from '../db/unwrap.js';
 import { roundCad } from './pricing.js';
 import { refundShareOf, splitOrder } from './split.js';
@@ -294,6 +295,9 @@ export async function hydrateOrders(
       // The leg to the shop: its road kilometres, and what it paid — 0 when it is not paid (migration 0080).
       pickupDistanceKm: rest.pickupDistanceKm == null ? null : Number(rest.pickupDistanceKm),
       pickupPayCad: Number(rest.pickupPayCad ?? 0),
+      // How many of those kilometres were paid — by today's ceiling, which is
+      // the one every run so far was paid under.
+      pickupPaidKm: Number(rest.pickupPayCad ?? 0) > 0 ? paidPickupKm(Number(rest.pickupDistanceKm ?? 0)) : 0,
       ...(opts.revealPin ? { pin } : {}),
       ...(cardById.has(rest.courierId) ? { courier: cardById.get(rest.courierId) } : {}),
     };

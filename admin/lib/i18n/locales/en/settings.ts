@@ -176,6 +176,7 @@ export const settings: Shape<typeof fr> = {
     base: 'Base fare',
     baseHint: 'A fixed amount per run.',
     perKm: 'Per kilometre',
+    introBandsCap: 'That trip is paid up to {km} km: beyond it, the courier is paid the amount for {km} km.',
     perKmHint: 'Road distance, from the shop to the customer.',
     perKmHintBands: 'Road distance: from the courier to the shop, then from the shop to the customer.',
     perMin: 'Per minute',

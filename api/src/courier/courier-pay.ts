@@ -59,16 +59,40 @@ export function courierFare(distanceKm: number, minutes = 0, rates: CourierRates
 }
 
 /**
+ * How much of the leg to the shop is paid, at most (client's figure,
+ * 2026-12-01). A courier 15 km away is who is left when nobody nearer takes
+ * the run: past this distance the leg costs Sougouba what it costs from here,
+ * so one order nobody wants cannot cost several deliveries' worth.
+ */
+export const MAX_PAID_PICKUP_KM = 5;
+
+/** The kilometres of the leg to the shop that are paid: all of them, up to the ceiling. */
+export function paidPickupKm(distanceKm: number, maxKm = MAX_PAID_PICKUP_KM): number {
+  return Math.min(Math.max(0, distanceKm), Math.max(0, maxKm));
+}
+
+/**
  * What the leg to the shop pays, on top of the fare: its road kilometres and
  * its minutes at the fare's own rates, without the flat part — that is paid
  * once per run (migration 0080).
+ *
+ * Up to `MAX_PAID_PICKUP_KM`: a longer leg pays that many kilometres, and its
+ * minutes in the same proportion — what it would pay from that distance.
  *
  * Sougouba's cost, never the shopper's: nobody knows who will carry an order,
  * or from where, when it is paid for. Whether the leg is paid at all is
  * `pickupLegPaid` (`orders/pricing.ts`).
  */
-export function pickupLegPay(distanceKm: number, minutes = 0, rates: CourierRates = DEFAULT_COURIER_RATES): number {
-  return round2(Math.max(0, distanceKm) * rates.perKmCad + Math.max(0, minutes) * rates.perMinCad);
+export function pickupLegPay(
+  distanceKm: number,
+  minutes = 0,
+  rates: CourierRates = DEFAULT_COURIER_RATES,
+  maxKm = MAX_PAID_PICKUP_KM
+): number {
+  const km = Math.max(0, distanceKm);
+  const paidKm = paidPickupKm(km, maxKm);
+  const paidMin = Math.max(0, minutes) * (km > paidKm ? paidKm / km : 1);
+  return round2(paidKm * rates.perKmCad + paidMin * rates.perMinCad);
 }
 
 /**

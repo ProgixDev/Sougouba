@@ -173,7 +173,8 @@ export class DispatchService {
 
     // The leg to the shop, paid on top while the fee is by bands
     // (`pickupLegPaid`): on the kilometres the offer states, rounded as they
-    // are stored, so the distance a courier reads is the one they are paid.
+    // are stored, so the distance a courier reads is the one they are paid —
+    // up to the ceiling a long leg stops at (`MAX_PAID_PICKUP_KM`).
     const toPickup = round2(Number(candidate.distance_to_pickup_km));
     const pickupPayCad = pickupLegPaid(pricing.mode)
       ? pickupLegPay(toPickup, legMinutes(toPickup, vehicle, candidate.road_min), pricing.rates)
