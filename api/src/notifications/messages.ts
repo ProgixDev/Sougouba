@@ -575,6 +575,20 @@ export const applicationCopy = {
 
 /** Courier-facing. */
 export const courierCopy = {
+  /** A delivery in progress is past its estimated arrival: one reminder, and where to say what is wrong. */
+  deliveryLate: (({ ref, lateMin }, l) =>
+    pick(
+      l,
+      {
+        title: 'Votre livraison est en retard',
+        body: `Commande ${ref} : ${lateMin} min de retard. Tout va bien ? Si quelque chose vous bloque, signalez-le depuis la course.`,
+      },
+      {
+        title: 'Your delivery is running late',
+        body: `Order ${ref}: ${lateMin} min late. Everything all right? If something is stopping you, report it from the run.`,
+      },
+    )) as Copy<{ ref: string; lateMin: number }>,
+
   /** The back office wrote on the incident the courier reported: it is the courier's turn. */
   issueReplied: (({ ref }, l) =>
     pick(

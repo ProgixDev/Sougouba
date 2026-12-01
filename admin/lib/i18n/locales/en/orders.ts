@@ -40,7 +40,7 @@ export const orders: Shape<typeof fr> = {
         one: '{count} stuck order is waiting for a decision',
         other: '{count} stuck orders are waiting for a decision',
       },
-      tabs: { waiting: 'No courier', latePickups: 'Courier no-show', unanswered: 'No reply' },
+      tabs: { waiting: 'No courier', lateDeliveries: 'Late delivery', latePickups: 'Courier no-show', unanswered: 'No reply' },
       columns: {
         order: 'Order',
         shop: 'Shop',
@@ -57,6 +57,14 @@ export const orders: Shape<typeof fr> = {
       title: { one: '{count} order with no response from the shop', other: '{count} orders with no response from the shop' },
       autoCancel:
         'An order with no response is cancelled and refunded automatically after {minutes} min. These have been waiting for more than a day: they have to be cancelled by hand.',
+    },
+    lateDeliveries: {
+      title: {
+        one: '{count} delivery in progress, late at the customer’s',
+        other: '{count} deliveries in progress, late at the customer’s',
+      },
+      explanation:
+        'The courier has picked up the order and is more than {minutes} min past the arrival time estimated at the customer’s. Nothing is cancelled automatically: they have the order. Open it to call them, or the customer.',
     },
     latePickups: {
       title: {

@@ -1,31 +1,34 @@
 'use client';
 import { useState } from 'react';
 import Link from 'next/link';
-import { ChevronDown, ChevronRight, Clock, Info, Store, TriangleAlert, Truck, type LucideIcon } from 'lucide-react';
+import { ChevronDown, ChevronRight, Clock, Hourglass, Info, Store, TriangleAlert, Truck, type LucideIcon } from 'lucide-react';
 import { Card } from '@/components/ui/Card';
 import { Text } from '@/components/ui/Text';
-import type { LatePickup, StalledOrder, UnansweredOrder } from '@/lib/api/orders';
+import type { LateDelivery, LatePickup, StalledOrder, UnansweredOrder } from '@/lib/api/orders';
 import { cn } from '@/lib/cn';
 import { formatCad } from '@/lib/format';
 import { t, useLocale } from '@/lib/i18n';
 
 /**
  * The orders that are stuck, on top of the orders page: packed and nobody
- * carrying them, a courier who accepted and never came, a shop that never
- * answered.
+ * carrying them, picked up and not arriving, a courier who accepted and never
+ * came, a shop that never answered.
  *
- * One card, the three kinds as tabs, rather than a red card per kind: three
+ * One card, the four kinds as tabs, rather than a red card per kind: three
  * stacked alarms pushed the page itself below the fold, and every row read the
  * same whatever its age. A row is one order, in columns, its wait in a badge —
  * red past a day, amber before — and only the first few show until asked.
  */
 
-type Kind = 'waiting' | 'latePickups' | 'unanswered';
+type Kind = 'waiting' | 'lateDeliveries' | 'latePickups' | 'unanswered';
 
-/** Most urgent first: food that is packed and going cold. */
-const KINDS: Kind[] = ['waiting', 'latePickups', 'unanswered'];
+/** Most urgent first: food that is packed and going cold, then food that left and has not arrived. */
+const KINDS: Kind[] = ['waiting', 'lateDeliveries', 'latePickups', 'unanswered'];
 
-const KIND_ICON: Record<Kind, LucideIcon> = { waiting: Truck, latePickups: Clock, unanswered: Store };
+const KIND_ICON: Record<Kind, LucideIcon> = { waiting: Truck, lateDeliveries: Hourglass, latePickups: Clock, unanswered: Store };
+
+/** The kinds whose row names the courier and counts lateness, not a customer and a wait. */
+const ABOUT_A_COURIER: Kind[] = ['lateDeliveries', 'latePickups'];
 
 /** Rows shown before "show all": enough to act on, few enough to keep the page in view. */
 const PREVIEW_ROWS = 5;
@@ -45,11 +48,13 @@ interface Row {
 
 export interface StuckOrdersProps {
   waiting: { alertAfterMin: number; cancelAfterMin: number; orders: StalledOrder[] } | null;
+  /** Absent from a page written before late deliveries were listed. */
+  lateDeliveries?: { alertAfterMin: number; remindAfterMin: number; deliveries: LateDelivery[] } | null;
   latePickups: { releaseAfterMin: number; pickups: LatePickup[] } | null;
   unanswered: { cancelAfterMin: number; orders: UnansweredOrder[] } | null;
 }
 
-export function StuckOrders({ waiting, latePickups, unanswered }: StuckOrdersProps) {
+export function StuckOrders({ waiting, lateDeliveries, latePickups, unanswered }: StuckOrdersProps) {
   useLocale();
   const [picked, setPicked] = useState<Kind | null>(null);
   const [expanded, setExpanded] = useState(false);
@@ -65,6 +70,14 @@ export function StuckOrders({ waiting, latePickups, unanswered }: StuckOrdersPro
       amount: o.totalCad,
       minutes: o.waitingMin,
       note: o.offers === 0 ? t('orders.list.waiting.noCourierInRange') : t('orders.list.waiting.couriersAsked', { count: o.offers }),
+    })),
+    lateDeliveries: (lateDeliveries?.deliveries ?? []).map((d) => ({
+      orderId: d.orderId,
+      shop: d.vendorName,
+      person: d.courierName,
+      amount: d.totalCad,
+      minutes: d.lateMin,
+      note: d.hasOpenIssue ? t('orders.list.latePickups.issueReported') : undefined,
     })),
     latePickups: (latePickups?.pickups ?? []).map((p) => ({
       orderId: p.orderId,
@@ -98,6 +111,8 @@ export function StuckOrders({ waiting, latePickups, unanswered }: StuckOrdersPro
         ? t('orders.list.waiting.autoCancel', { minutes: waiting?.cancelAfterMin ?? 0 })
         : t('orders.list.autoCancelOff'),
     ].join(' '),
+    // Nothing here is ever cancelled by a timer: the courier has the order.
+    lateDeliveries: t('orders.list.lateDeliveries.explanation', { minutes: lateDeliveries?.alertAfterMin || lateDeliveries?.remindAfterMin || 0 }),
     latePickups:
       (latePickups?.releaseAfterMin ?? 0) > 0
         ? t('orders.list.latePickups.autoRelease', { minutes: latePickups?.releaseAfterMin ?? 0 })
@@ -108,8 +123,9 @@ export function StuckOrders({ waiting, latePickups, unanswered }: StuckOrdersPro
         : t('orders.list.autoCancelOff'),
   };
 
-  const personHeader = kind === 'latePickups' ? t('orders.list.stuck.columns.courier') : t('orders.list.stuck.columns.customer');
-  const ageHeader = kind === 'latePickups' ? t('orders.list.stuck.columns.late') : t('orders.list.stuck.columns.waiting');
+  const aboutACourier = ABOUT_A_COURIER.includes(kind);
+  const personHeader = aboutACourier ? t('orders.list.stuck.columns.courier') : t('orders.list.stuck.columns.customer');
+  const ageHeader = aboutACourier ? t('orders.list.stuck.columns.late') : t('orders.list.stuck.columns.waiting');
 
   return (
     <Card as="section" className="overflow-hidden">
@@ -131,7 +147,7 @@ export function StuckOrders({ waiting, latePickups, unanswered }: StuckOrdersPro
         </div>
 
         {present.length > 1 && (
-          // Three equal segments on a phone, label under icon and count; one row of pills from `sm` up.
+          // Equal segments on a phone, label under icon and count; one row of pills from `sm` up.
           <div
             role="tablist"
             aria-label={t('orders.list.stuck.heading')}

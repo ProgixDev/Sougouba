@@ -1297,6 +1297,8 @@ export type Database = {
       }
       order_deliveries: {
         Row: {
+          delivery_late_alerted_at: string | null
+          delivery_late_reminded_at: string | null
           absent_wait_min: number | null
           absent_wait_started_at: string | null
           accepted_at: string
@@ -1318,6 +1320,8 @@ export type Database = {
           tip_cad: number
         }
         Insert: {
+          delivery_late_alerted_at?: string | null
+          delivery_late_reminded_at?: string | null
           absent_wait_min?: number | null
           absent_wait_started_at?: string | null
           accepted_at: string
@@ -1339,6 +1343,8 @@ export type Database = {
           tip_cad?: number
         }
         Update: {
+          delivery_late_alerted_at?: string | null
+          delivery_late_reminded_at?: string | null
           absent_wait_min?: number | null
           absent_wait_started_at?: string | null
           accepted_at?: string
@@ -1877,6 +1883,8 @@ export type Database = {
       }
       platform_settings: {
         Row: {
+          delivery_late_alert_min: number
+          delivery_late_remind_min: number
           customer_absent_wait_min: number
           commission_rate: number
           courier_late_release_min: number
@@ -1915,6 +1923,8 @@ export type Database = {
           updated_at: string
         }
         Insert: {
+          delivery_late_alert_min?: number
+          delivery_late_remind_min?: number
           customer_absent_wait_min?: number
           commission_rate?: number
           courier_late_release_min?: number
@@ -1953,6 +1963,8 @@ export type Database = {
           updated_at?: string
         }
         Update: {
+          delivery_late_alert_min?: number
+          delivery_late_remind_min?: number
           customer_absent_wait_min?: number
           commission_rate?: number
           courier_late_release_min?: number
@@ -3188,6 +3200,24 @@ export type Database = {
         Returns: string
       }
       customer_order_stats: { Args: { p_customer_id: string }; Returns: Json }
+      deliveries_running_late: {
+        Args: { p_max_late_min?: number; p_min_late_min: number }
+        Returns: {
+          alerted: boolean
+          courier_id: string
+          courier_name: string
+          customer_name: string
+          due_at: string
+          has_open_issue: boolean
+          late_min: number
+          order_id: string
+          picked_up_at: string
+          reminded: boolean
+          total_cad: number
+          vendor_id: string
+          vendor_name: string
+        }[]
+      }
       deliveries_awaiting_pickup: {
         Args: { p_max_late_min?: number; p_min_late_min: number }
         Returns: {

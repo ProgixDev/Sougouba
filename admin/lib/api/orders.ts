@@ -139,3 +139,32 @@ export interface LatePickup {
 export async function listLatePickups(): Promise<{ remindAfterMin: number; releaseAfterMin: number; pickups: LatePickup[] }> {
   return apiGet('/admin/orders/late-pickups');
 }
+
+/** A delivery in progress, past its estimated arrival at the customer. */
+export interface LateDelivery {
+  orderId: ID;
+  courierId: ID;
+  courierName: string;
+  vendorId: ID;
+  vendorName: string;
+  customerName: string | null;
+  totalCad: number;
+  pickedUpAt: string;
+  /** When the courier was expected at the customer's. */
+  dueAt: string;
+  lateMin: number;
+  reminded: boolean;
+  alerted: boolean;
+  /** An incident is open on this order: the timer leaves it alone, and it is already in the incidents queue. */
+  hasOpenIssue: boolean;
+}
+
+/**
+ * Deliveries in progress that are late by more than the delay after which the
+ * team is told (`alertAfterMin`; the reminder's when that step is off). Most
+ * overdue first. Nothing cancels these: the courier has the order. Empty
+ * against an API or a database that does not have the feature yet.
+ */
+export async function listLateDeliveries(): Promise<{ remindAfterMin: number; alertAfterMin: number; deliveries: LateDelivery[] }> {
+  return apiGet('/admin/orders/late-deliveries');
+}

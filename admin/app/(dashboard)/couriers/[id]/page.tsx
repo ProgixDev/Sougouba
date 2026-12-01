@@ -1,7 +1,7 @@
 'use client';
 import { useEffect, useState } from 'react';
 import { useParams } from 'next/navigation';
-import { CheckCircle2, XCircle, Ban, Phone, Car, ShieldCheck, MapPin, ExternalLink, PencilLine } from 'lucide-react';
+import { CheckCircle2, XCircle, Ban, Phone, Car, Clock, ShieldCheck, MapPin, ExternalLink, PencilLine } from 'lucide-react';
 import { Breadcrumbs } from '@/components/layout/Breadcrumbs';
 import { Card } from '@/components/ui/Card';
 import { Text } from '@/components/ui/Text';
@@ -314,6 +314,14 @@ export default function CourierDetailPage() {
               <>
                 <Field label={t('couriers.detail.details.rating')} value={courier.rating.toFixed(1)} icon={ShieldCheck} />
                 <Field label={t('couriers.detail.details.deliveries')} value={String(courier.deliveryCount)} icon={ShieldCheck} />
+                {/* How many of them ran late — said only when the server counts it. */}
+                {courier.stats?.lateDeliveries !== undefined && (
+                  <Field
+                    label={t('couriers.detail.details.lateDeliveries')}
+                    value={t('couriers.detail.details.lateOf', { late: courier.stats.lateDeliveries, total: courier.deliveryCount })}
+                    icon={Clock}
+                  />
+                )}
               </>
             )}
           </dl>

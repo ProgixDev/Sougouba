@@ -136,6 +136,8 @@ export const couriers = {
       area: 'Secteur',
       rating: 'Note',
       deliveries: 'Livraisons effectuées',
+      lateDeliveries: 'Livraisons en retard',
+      lateOf: '{late} sur {total}',
     },
     dialog: {
       rejectTitle: 'Refuser ce livreur ?',

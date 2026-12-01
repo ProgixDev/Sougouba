@@ -57,6 +57,27 @@ export interface LatePickup {
   hasOpenIssue: boolean;
 }
 
+/** A delivery in progress, past its estimated arrival at the customer, as `deliveries_running_late` reports it. */
+export interface LateDelivery {
+  orderId: string;
+  courierId: string;
+  courierName: string;
+  vendorId: string;
+  vendorName: string;
+  customerName: string | null;
+  totalCad: number;
+  pickedUpAt: string;
+  /** When the courier was expected at the customer's: the pickup plus the travel time estimated when they accepted. */
+  dueAt: string;
+  lateMin: number;
+  /** The courier was already reminded. */
+  reminded: boolean;
+  /** The team was already told. */
+  alerted: boolean;
+  /** An incident is open on this order — the timer leaves it to a person. */
+  hasOpenIssue: boolean;
+}
+
 /**
  * The automatic sweep never touches an order that has been waiting longer than
  * this. Past a day it is not a dispatch problem any more, and a timer
@@ -66,12 +87,15 @@ export interface LatePickup {
 const SWEEP_WINDOW_MIN = 24 * 60;
 
 /**
- * The three places an order waits on somebody who may never come: the shop's
+ * The four places an order waits on somebody who may never come: the shop's
  * answer (`sweepUnanswered`), a courier who accepted and has not come
- * (`sweepLatePickups`), and a courier for a packed order nobody took
- * (`sweep`). Each is bounded by a pair of delays set in the back office. The
- * first and the last end in a cancellation, refunded in full, through
- * `OrderCancellationService`; the middle one puts the order back in dispatch.
+ * (`sweepLatePickups`), a courier for a packed order nobody took (`sweep`),
+ * and a courier who has the order and has not arrived (`sweepLateDeliveries`).
+ * Each is bounded by a pair of delays set in the back office. The first and
+ * the third end in a cancellation, refunded in full, through
+ * `OrderCancellationService`; the second puts the order back in dispatch; the
+ * last cancels nothing — the courier is holding the order — and ends with a
+ * person being told.
  *
  * On the second of the two: orders that are packed and that no courier has taken.
  *
@@ -359,6 +383,172 @@ export class StalledOrdersService {
     return (data ?? []).length > 0;
   }
 
+  // ── a courier who has the order and does not arrive ───────────────────────
+
+  /**
+   * Deliveries in progress that are past the delay after which the team is
+   * told — or, with that step off, past the reminder's. What the back office
+   * lists; no age limit, and those with an incident open are in it, marked.
+   */
+  async listLateDeliveries(): Promise<{ remindAfterMin: number; alertAfterMin: number; deliveries: LateDelivery[] }> {
+    const delays = await this.deliveryDelays();
+    if (!delays) return { remindAfterMin: 0, alertAfterMin: 0, deliveries: [] };
+    const threshold = delays.alertAfterMin > 0 ? delays.alertAfterMin : delays.remindAfterMin;
+    // Both steps off: nothing is late as far as the platform is asked to care.
+    if (threshold <= 0) return { ...delays, deliveries: [] };
+    return { ...delays, deliveries: await this.lateDeliveries(threshold, null) };
+  }
+
+  /**
+   * One pass over the deliveries in progress.
+   *
+   * Until this, nothing watched an order once it was picked up: the three
+   * sweeps above all stop at the shop's door. A delivery estimated at twelve
+   * minutes could say « en livraison » for two hours and nobody was told.
+   *
+   * The clock is the estimate the customer was shown: the pickup, plus the
+   * travel time worked out when the courier accepted.
+   *
+   * 1. `deliveryLateRemindMin` past that time, the courier gets one reminder
+   *    (0 = no reminder);
+   * 2. `deliveryLateAlertMin` past it, the team is told, once — an email, and
+   *    the back office's list (0 = no alert).
+   *
+   * Nothing is cancelled or refunded here, ever: the courier has the
+   * customer's order, and what becomes of it is a person's decision. An order
+   * with an incident open is left alone — a courier waiting at a door nobody
+   * answers is not late, and the incident is already in front of the team.
+   *
+   * Each step stamps the delivery. That is what makes it happen once, and what
+   * a courier's file counts as a late delivery. Never throws.
+   */
+  async sweepLateDeliveries(): Promise<{ reminded: number; alerted: number }> {
+    try {
+      const delays = await this.deliveryDelays();
+      if (!delays) return { reminded: 0, alerted: 0 };
+      const { remindAfterMin, alertAfterMin } = delays;
+      if (remindAfterMin === 0 && alertAfterMin === 0) return { reminded: 0, alerted: 0 };
+
+      const from = Math.min(...[remindAfterMin, alertAfterMin].filter((m) => m > 0));
+      const deliveries = await this.lateDeliveries(from, SWEEP_WINDOW_MIN);
+      let reminded = 0;
+      const toAlert: LateDelivery[] = [];
+
+      for (const delivery of deliveries) {
+        if (delivery.hasOpenIssue) continue;
+        if (remindAfterMin > 0 && delivery.lateMin >= remindAfterMin && !delivery.reminded && (await this.claimLateDelivery(delivery, 'delivery_late_reminded_at'))) {
+          await this.notify.courierDeliveryLate(delivery.orderId, delivery.courierId, delivery.lateMin);
+          reminded++;
+        }
+        if (alertAfterMin > 0 && delivery.lateMin >= alertAfterMin && !delivery.alerted && (await this.claimLateDelivery(delivery, 'delivery_late_alerted_at'))) {
+          toAlert.push(delivery);
+        }
+      }
+
+      if (toAlert.length > 0) await this.alertStaffLateDeliveries(toAlert);
+      if (reminded > 0 || toAlert.length > 0) {
+        this.logger.warn(`Delivery running late: ${reminded} courier reminder(s) sent, ${toAlert.length} delivery(ies) flagged to staff`);
+      }
+      return { reminded, alerted: toAlert.length };
+    } catch (error) {
+      this.logger.error(`Late-delivery sweep failed: ${String(error)}`);
+      return { reminded: 0, alerted: 0 };
+    }
+  }
+
+  /** The two delays, or null against a database older than migration 0086 — the sweep then stands down. */
+  private async deliveryDelays(): Promise<{ remindAfterMin: number; alertAfterMin: number } | null> {
+    const { data, error } = await this.db.from('platform_settings').select('*').eq('id', 1).maybeSingle();
+    if (error || !data) return null;
+    const row = data as Record<string, unknown>;
+    const remindAfterMin = Number(row.delivery_late_remind_min ?? Number.NaN);
+    const alertAfterMin = Number(row.delivery_late_alert_min ?? Number.NaN);
+    if (!Number.isFinite(remindAfterMin) || !Number.isFinite(alertAfterMin)) return null;
+    return { remindAfterMin, alertAfterMin };
+  }
+
+  private async lateDeliveries(minLateMin: number, maxLateMin: number | null): Promise<LateDelivery[]> {
+    const { data, error } = await this.db.rpc('deliveries_running_late', {
+      p_min_late_min: minLateMin,
+      p_max_late_min: maxLateMin as number,
+    });
+    if (error) throw new Error(`deliveries_running_late: ${error.code} ${error.message}`);
+    return (data ?? []).map((row) => ({
+      orderId: row.order_id,
+      courierId: row.courier_id,
+      courierName: row.courier_name,
+      vendorId: row.vendor_id,
+      vendorName: row.vendor_name,
+      customerName: row.customer_name,
+      totalCad: Number(row.total_cad),
+      pickedUpAt: row.picked_up_at,
+      dueAt: row.due_at,
+      lateMin: row.late_min,
+      reminded: row.reminded,
+      alerted: row.alerted,
+      hasOpenIssue: row.has_open_issue,
+    }));
+  }
+
+  /**
+   * Stamp one step on the delivery, and say whether this call is the one that
+   * did: two sweeps a moment apart both see the step as not yet taken, and
+   * only the one whose update lands acts on it. Only while the delivery is
+   * still this courier's and still in progress — one completed in the second
+   * this fires is not a late delivery being flagged.
+   */
+  private async claimLateDelivery(delivery: LateDelivery, stamp: 'delivery_late_reminded_at' | 'delivery_late_alerted_at'): Promise<boolean> {
+    const at = new Date().toISOString();
+    const { data, error } = await this.db
+      .from('order_deliveries')
+      .update(stamp === 'delivery_late_reminded_at' ? { delivery_late_reminded_at: at } : { delivery_late_alerted_at: at })
+      .eq('order_id', delivery.orderId)
+      .eq('courier_id', delivery.courierId)
+      .is('delivered_at', null)
+      .is(stamp, null)
+      .select('order_id');
+    if (error) {
+      this.logger.error(`Could not mark ${stamp} on order ${delivery.orderId}: ${error.code} ${error.message}`);
+      return false;
+    }
+    return (data ?? []).length > 0;
+  }
+
+  /**
+   * One email for the whole batch, to whoever watches operations, in French
+   * like the other alerts to the team. With no address configured nothing is
+   * sent — the back office's list is then the only alert.
+   */
+  private async alertStaffLateDeliveries(deliveries: LateDelivery[]): Promise<void> {
+    const to = this.config.get('STAFF_ALERT_EMAIL', { infer: true }) || this.config.get('SUPPORT_EMAIL', { infer: true });
+    if (!to) return;
+
+    const lines = deliveries.map(
+      (d) => `• ${orderReference(d.orderId)} — ${d.vendorName} — ${money(d.totalCad, 'fr')} — livreur : ${d.courierName} — en retard de ${d.lateMin} min`
+    );
+    const single = deliveries.length === 1;
+    try {
+      await this.mail.send({
+        to,
+        subject: single
+          ? `Commande ${orderReference(deliveries[0].orderId)} : livraison en retard de ${deliveries[0].lateMin} min`
+          : `${deliveries.length} livraisons en retard`,
+        text: [
+          single
+            ? 'Un livreur a récupéré cette commande et n’est pas arrivé chez le client à l’heure prévue :'
+            : 'Des livreurs ont récupéré ces commandes et ne sont pas arrivés chez le client à l’heure prévue :',
+          '',
+          ...lines,
+          '',
+          'Rien n’est annulé automatiquement : le livreur a la commande. Appelez-le, ou le client.',
+          'Elles sont listées dans le back-office, page Commandes, avec les coordonnées de chacun.',
+        ].join('\n'),
+      });
+    } catch (error) {
+      this.logger.error(`Late-delivery alert email failed: ${String(error)}`);
+    }
+  }
+
   // ── a packed order no courier takes ───────────────────────────────────────
 
   /** Everything waiting past the alert delay, oldest first — what the back office lists. No age limit. */
@@ -546,6 +736,8 @@ export class StalledOrdersScheduler {
       // Before the no-courier sweep: a run taken back here is an order with no courier from now.
       await this.stalled.sweepLatePickups();
       await this.stalled.sweep();
+      // Last: it cancels nothing and frees nothing, so nothing above depends on it.
+      await this.stalled.sweepLateDeliveries();
     } finally {
       this.running = false;
     }

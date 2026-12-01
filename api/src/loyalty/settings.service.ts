@@ -93,6 +93,12 @@ export class SettingsService {
       // Left out against a database without it: the back office hides the
       // field, and the wait is the default.
       ...(row.customerAbsentWaitMin === undefined ? {} : { customerAbsentWaitMin: Number(row.customerAbsentWaitMin) }),
+      // How late a delivery in progress may be before the courier is reminded
+      // and before the team is told (migration 0086). Left out against a
+      // database without them: the back office hides the section.
+      ...(row.deliveryLateRemindMin === undefined
+        ? {}
+        : { deliveryLateRemindMin: Number(row.deliveryLateRemindMin), deliveryLateAlertMin: Number(row.deliveryLateAlertMin) }),
     };
   }
 
@@ -229,6 +235,22 @@ export class SettingsService {
           'The delay before taking a run back must be longer than the courier’s reminder delay (or 0 to turn it off).'
         )
       );
+    }
+
+    // And for a delivery that is running late: the team is told after the
+    // courier was reminded, not before — unless one of the two steps is off.
+    // Only when the row has these at all (migration 0086).
+    if (patch.deliveryLateRemindMin !== undefined || patch.deliveryLateAlertMin !== undefined) {
+      const deliveryRemindMin = patch.deliveryLateRemindMin ?? Number(before.deliveryLateRemindMin ?? 0);
+      const deliveryAlertMin = patch.deliveryLateAlertMin ?? Number(before.deliveryLateAlertMin ?? 0);
+      if (deliveryRemindMin !== 0 && deliveryAlertMin !== 0 && deliveryAlertMin <= deliveryRemindMin) {
+        throw new BadRequestException(
+          both(
+            'Le délai d’alerte à l’équipe pour une livraison en retard doit être plus long que le délai de rappel du livreur (ou 0 pour désactiver l’un des deux).',
+            'The delay before alerting the team about a late delivery must be longer than the courier’s reminder delay (or 0 to turn either off).'
+          )
+        );
+      }
     }
 
     const updated = await unwrapRpc<Tables<'platform_settings'>>(

@@ -41,7 +41,7 @@ export const orders = {
         one: '{count} commande bloquée attend une décision',
         other: '{count} commandes bloquées attendent une décision',
       },
-      tabs: { waiting: 'Sans livreur', latePickups: 'Livreur absent', unanswered: 'Sans réponse' },
+      tabs: { waiting: 'Sans livreur', lateDeliveries: 'Livraison en retard', latePickups: 'Livreur absent', unanswered: 'Sans réponse' },
       columns: {
         order: 'Commande',
         shop: 'Commerce',
@@ -58,6 +58,14 @@ export const orders = {
       title: { one: '{count} commande sans réponse du commerce', other: '{count} commandes sans réponse du commerce' },
       autoCancel:
         'Une commande sans réponse est annulée et remboursée automatiquement après {minutes} min. Celles-ci attendent depuis plus d’un jour : elles restent à annuler à la main.',
+    },
+    lateDeliveries: {
+      title: {
+        one: '{count} livraison en cours, en retard chez le client',
+        other: '{count} livraisons en cours, en retard chez le client',
+      },
+      explanation:
+        'Le livreur a récupéré la commande et dépasse de plus de {minutes} min l’heure d’arrivée prévue chez le client. Rien n’est annulé automatiquement : il a la commande. Ouvrez-la pour l’appeler, ou appeler le client.',
     },
     latePickups: {
       title: {

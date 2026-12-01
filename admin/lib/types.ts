@@ -561,6 +561,8 @@ export interface AdminCourierDetail {
     avgDistanceKm: number;
     lastDeliveredAt: string | null;
     openIssues: number;
+    /** Deliveries that ran late enough for the courier to be reminded or the team told. Absent from an older API. */
+    lateDeliveries?: number;
   };
 }
 
@@ -698,4 +700,7 @@ export interface PlatformSettings {
   courierLateReleaseMin?: number;
   /** How long a courier waits at a door nobody answers before the order may be left there (1–30). Absent from an older API. */
   customerAbsentWaitMin?: number;
+  /** How late a delivery in progress may be before the courier is reminded, and before the team is told. 0 = that step is off. Absent from an older API. */
+  deliveryLateRemindMin?: number;
+  deliveryLateAlertMin?: number;
 }

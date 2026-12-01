@@ -56,6 +56,7 @@ export const settings = {
     release: 'Course retirée',
     customerTold: 'Client prévenu',
     leftAtDoor: 'Dépôt à la porte possible',
+    dueAtCustomer: 'Arrivée prévue chez le client',
   },
   monetization: {
     title: 'Monétisation',
@@ -248,6 +249,16 @@ export const settings = {
     alertHelper: 'Un courriel à l’équipe, et la commande s’affiche en haut de la page Commandes.',
     cancelAfter: 'Annuler et rembourser après',
     cancelHelper: 'Doit être plus long que le délai d’alerte. 0 = jamais automatiquement : l’équipe décide.',
+  },
+  deliveryLate: {
+    title: 'Livraison qui n’arrive pas',
+    intro:
+      'Le livreur a récupéré la commande et n’est pas arrivé chez le client. Le retard se compte à partir de l’heure d’arrivée estimée quand il a accepté la course. Rien n’est annulé automatiquement : il a la commande, c’est à l’équipe de décider. Une livraison sur laquelle un incident est ouvert — un client absent, par exemple — n’est pas comptée en retard.',
+    remindAfter: 'Rappeler le livreur après un retard de',
+    remindHelper: 'Une notification, une seule fois. 0 = pas de rappel.',
+    alertAfter: 'Prévenir l’équipe après un retard de',
+    alertHelper:
+      'Un courriel à l’équipe, et la commande s’affiche en haut de la page Commandes. Doit être plus long que le délai de rappel. 0 = pas d’alerte.',
   },
   customerAbsent: {
     title: 'Client absent à la livraison',

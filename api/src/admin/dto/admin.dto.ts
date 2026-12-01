@@ -342,6 +342,14 @@ export const updateSettingsSchema = z
     courierLateRemindMin: z.number().int().min(0).max(240).optional(),
     courierLateReleaseMin: z.number().int().min(0).max(1440).optional(),
     /**
+     * How late a delivery in progress may be, in minutes past its estimated
+     * arrival at the customer: before the courier is reminded (0 = no
+     * reminder), and before the team is told (0 = no alert). Nothing is ever
+     * cancelled by these. `SettingsService.update` checks the pair.
+     */
+    deliveryLateRemindMin: z.number().int(bothText('Nombre entier', 'Whole number')).min(0).max(240, bothText('240 minutes au plus', '240 minutes at most')).optional(),
+    deliveryLateAlertMin: z.number().int(bothText('Nombre entier', 'Whole number')).min(0).max(1440, bothText('1440 minutes au plus', '1440 minutes at most')).optional(),
+    /**
      * How long a courier waits at a door nobody answers, once the customer is
      * told, before the order may be left there (migration 0085). Never 0: a
      * customer is always given the time to come down.

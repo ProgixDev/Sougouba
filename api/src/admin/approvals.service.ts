@@ -561,10 +561,11 @@ export class ApprovalsService {
     // no raw bank details by design; Stripe collects them during onboarding.
     const payout = one<any>(row.payout);
 
-    const [accountAuth, stats, documents] = await Promise.all([
+    const [accountAuth, stats, documents, lateDeliveries] = await Promise.all([
       unwrap<{ id: string; email: string | null }[]>(this.db.rpc('admin_auth_users', { p_ids: [row.userId] })),
       unwrap<Record<string, any>>(this.db.rpc('admin_courier_stats', { p_courier_id: id })),
       this.courierDocuments(id),
+      this.lateDeliveryCount(id),
     ]);
 
     const base = {
@@ -638,8 +639,30 @@ export class ApprovalsService {
         avgDistanceKm: stats?.avgDistanceKm ?? 0,
         lastDeliveredAt: stats?.lastDeliveredAt ?? null,
         openIssues: stats?.openIssues ?? 0,
+        // Deliveries that ran past their estimated arrival far enough for the
+        // courier to be reminded or the team told (migration 0086). Left out
+        // when it could not be counted: the page then says nothing rather than 0.
+        ...(lateDeliveries === null ? {} : { lateDeliveries }),
       },
     };
+  }
+
+  /**
+   * How many of this courier's deliveries were late: those the late-delivery
+   * sweep stamped, at either step (`StalledOrdersService.sweepLateDeliveries`).
+   * A delivery with an incident open is never stamped, so a customer who did
+   * not answer the door is not held against the courier. Null — not 0 — when
+   * the count cannot be made, as against a database from before the stamps:
+   * a figure that helps judge someone is not invented.
+   */
+  private async lateDeliveryCount(courierId: string): Promise<number | null> {
+    const { count, error } = await this.db
+      .from('order_deliveries')
+      .select('order_id', { count: 'exact', head: true })
+      .eq('courier_id', courierId)
+      .or('delivery_late_reminded_at.not.is.null,delivery_late_alerted_at.not.is.null');
+    if (error) return null;
+    return count ?? 0;
   }
 
   /**

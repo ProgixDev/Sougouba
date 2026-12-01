@@ -1,6 +1,6 @@
 'use client';
 import { useCallback, useEffect, useState } from 'react';
-import { BadgePercent, Clock, DoorClosed, Gift, Save, Settings, Store, type LucideIcon } from 'lucide-react';
+import { BadgePercent, Clock, DoorClosed, Gift, Hourglass, Save, Settings, Store, type LucideIcon } from 'lucide-react';
 import { Card } from '@/components/ui/Card';
 import { Text } from '@/components/ui/Text';
 import { Button } from '@/components/ui/Button';
@@ -45,6 +45,9 @@ interface FieldState {
   courierLateReleaseMin: string;
   /** Empty when the API does not have it yet: its card is hidden and it is not sent. */
   customerAbsentWaitMin: string;
+  /** Empty when the API does not have the two delays yet: the card is hidden and they are not sent. */
+  deliveryLateRemindMin: string;
+  deliveryLateAlertMin: string;
 }
 
 function toFields(s: PlatformSettings): FieldState {
@@ -64,6 +67,8 @@ function toFields(s: PlatformSettings): FieldState {
     courierLateRemindMin: s.courierLateRemindMin === undefined ? '' : String(s.courierLateRemindMin),
     courierLateReleaseMin: s.courierLateReleaseMin === undefined ? '' : String(s.courierLateReleaseMin),
     customerAbsentWaitMin: s.customerAbsentWaitMin === undefined ? '' : String(s.customerAbsentWaitMin),
+    deliveryLateRemindMin: s.deliveryLateRemindMin === undefined ? '' : String(s.deliveryLateRemindMin),
+    deliveryLateAlertMin: s.deliveryLateAlertMin === undefined ? '' : String(s.deliveryLateAlertMin),
   };
 }
 
@@ -89,6 +94,9 @@ function toPatch(f: FieldState, doublePointsActive: boolean): PlatformSettings {
       ? { courierLateRemindMin: Math.round(num(f.courierLateRemindMin)), courierLateReleaseMin: Math.round(num(f.courierLateReleaseMin)) }
       : {}),
     ...(f.customerAbsentWaitMin !== '' ? { customerAbsentWaitMin: Math.round(num(f.customerAbsentWaitMin)) } : {}),
+    ...(f.deliveryLateRemindMin !== '' && f.deliveryLateAlertMin !== ''
+      ? { deliveryLateRemindMin: Math.round(num(f.deliveryLateRemindMin)), deliveryLateAlertMin: Math.round(num(f.deliveryLateAlertMin)) }
+      : {}),
   };
 }
 
@@ -113,6 +121,8 @@ const SECTIONS: { key: SectionKey; icon: LucideIcon; fields: (keyof FieldState)[
       'courierLateReleaseMin',
       'noCourierAlertMin',
       'noCourierCancelMin',
+      'deliveryLateRemindMin',
+      'deliveryLateAlertMin',
       'customerAbsentWaitMin',
     ],
   },
@@ -405,6 +415,24 @@ export default function SettingsPage() {
                   </SettingRow>
                   <SettingRow label={t('settings.noCourier.cancelAfter')} hint={t('settings.noCourier.cancelHelper')} htmlFor="setting-noCourierCancelMin">
                     <NumberField {...field('noCourierCancelMin')} unit={t('settings.units.minutes')} min={0} max={1440} />
+                  </SettingRow>
+                </SettingsSection>
+              )}
+              {/* The courier has the order and is past the estimated arrival: a reminder, then the team — never a cancellation. */}
+              {fields.deliveryLateRemindMin !== '' && (
+                <SettingsSection icon={Hourglass} title={t('settings.deliveryLate.title')} subtitle={t('settings.deliveryLate.intro')}>
+                  <DelayTimeline
+                    start={t('settings.delays.dueAtCustomer')}
+                    steps={[
+                      { label: t('settings.delays.remind'), minutes: minutesOf(fields.deliveryLateRemindMin) },
+                      { label: t('settings.delays.alert'), minutes: minutesOf(fields.deliveryLateAlertMin) },
+                    ]}
+                  />
+                  <SettingRow label={t('settings.deliveryLate.remindAfter')} hint={t('settings.deliveryLate.remindHelper')} htmlFor="setting-deliveryLateRemindMin">
+                    <NumberField {...field('deliveryLateRemindMin')} unit={t('settings.units.minutes')} min={0} max={240} />
+                  </SettingRow>
+                  <SettingRow label={t('settings.deliveryLate.alertAfter')} hint={t('settings.deliveryLate.alertHelper')} htmlFor="setting-deliveryLateAlertMin">
+                    <NumberField {...field('deliveryLateAlertMin')} unit={t('settings.units.minutes')} min={0} max={1440} />
                   </SettingRow>
                 </SettingsSection>
               )}

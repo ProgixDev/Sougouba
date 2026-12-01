@@ -215,6 +215,17 @@ export class AdminController {
     return this.stalledOrders.listLatePickups();
   }
 
+  /**
+   * Deliveries in progress that are past their estimated arrival at the
+   * customer by more than the delay after which the team is told. Nothing
+   * cancels these: they are listed for someone to call the courier.
+   */
+  @RequirePermission('orders.view')
+  @Get('orders/late-deliveries')
+  ordersLateDeliveries() {
+    return this.stalledOrders.listLateDeliveries();
+  }
+
   @RequirePermission('orders.view')
   @Get('orders/:id')
   order(@Param('id', ParseUUIDPipe) id: string) {

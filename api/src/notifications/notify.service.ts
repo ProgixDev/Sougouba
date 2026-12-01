@@ -201,6 +201,25 @@ export class NotifyService {
     });
   }
 
+  /**
+   * A delivery in progress is past its estimated arrival at the customer
+   * (migration 0086): the courier is reminded, once, and pointed at the run —
+   * where a problem is reported and a customer who is not there is handled.
+   */
+  async courierDeliveryLate(orderId: string, courierId: string, lateMin: number): Promise<void> {
+    await this.guard('courierDeliveryLate', async () => {
+      const courier = await unwrap<{ userId: string } | null>(
+        this.db.from('couriers').select('userId:user_id').eq('id', courierId).maybeSingle(),
+      );
+      if (!courier) return;
+      await this.push.send([courier.userId], {
+        content: (l) => courierCopy.deliveryLate({ ref: orderReference(orderId), lateMin }, l),
+        url: `/(courier)/delivery/${orderId}`,
+        channel: 'orders',
+      });
+    });
+  }
+
   /** A paid order has just landed in the shop's queue. */
   async orderPlaced(orderId: string): Promise<void> {
     await this.guard('orderPlaced', async () => {

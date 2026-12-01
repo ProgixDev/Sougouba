@@ -55,6 +55,7 @@ export const settings: Shape<typeof fr> = {
     release: 'Delivery withdrawn',
     customerTold: 'Customer alerted',
     leftAtDoor: 'Order may be left at the door',
+    dueAtCustomer: 'Expected arrival at the customer’s',
   },
   monetization: {
     title: 'Monetization',
@@ -246,6 +247,15 @@ export const settings: Shape<typeof fr> = {
     alertHelper: 'An email to the team, and the order appears at the top of the Orders page.',
     cancelAfter: 'Cancel and refund after',
     cancelHelper: 'Must be longer than the alert delay. 0 = never automatically: the team decides.',
+  },
+  deliveryLate: {
+    title: 'Delivery that does not arrive',
+    intro:
+      'The courier has picked up the order and has not reached the customer. Lateness is counted from the arrival time estimated when they accepted the run. Nothing is cancelled automatically: they have the order, and the decision is the team’s. A delivery with an incident open on it — a customer who is not there, for instance — is not counted as late.',
+    remindAfter: 'Remind the courier when late by',
+    remindHelper: 'A notification, once only. 0 = no reminder.',
+    alertAfter: 'Alert the team when late by',
+    alertHelper: 'An email to the team, and the order appears at the top of the Orders page. Must be longer than the reminder delay. 0 = no alert.',
   },
   customerAbsent: {
     title: 'Customer not there at delivery',

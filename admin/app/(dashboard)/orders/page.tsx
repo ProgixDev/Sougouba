@@ -12,7 +12,7 @@ import { ExportButton } from '@/components/data/ExportButton';
 import { csvDate, type CsvColumn } from '@/lib/csv';
 import { Avatar, BarSeries, Breakdown, CHART, KpiCard, KpiGrid, PageHeader, SectionCard } from '@/components/insights/Insights';
 import { getOrderInsights, shortDay, type OrderInsights } from '@/lib/api/insights';
-import { listLatePickups, listOrders, listOrdersAwaitingShop, listOrdersWaitingForCourier } from '@/lib/api/orders';
+import { listLateDeliveries, listLatePickups, listOrders, listOrdersAwaitingShop, listOrdersWaitingForCourier } from '@/lib/api/orders';
 import { STAFF_REFRESH_MS, useLiveRefresh } from '@/lib/useLiveRefresh';
 import { useDebounced, usePagedList } from '@/lib/usePagedList';
 import { useToast } from '@/components/Toast';
@@ -43,6 +43,7 @@ export default function OrdersPage() {
   const [waiting, setWaiting] = useState<Awaited<ReturnType<typeof listOrdersWaitingForCourier>> | null>(null);
   const [unanswered, setUnanswered] = useState<Awaited<ReturnType<typeof listOrdersAwaitingShop>> | null>(null);
   const [latePickups, setLatePickups] = useState<Awaited<ReturnType<typeof listLatePickups>> | null>(null);
+  const [lateDeliveries, setLateDeliveries] = useState<Awaited<ReturnType<typeof listLateDeliveries>> | null>(null);
 
   /**
    * The three panels of orders that are stuck — the part of this page that is
@@ -64,6 +65,10 @@ export default function OrdersPage() {
         // And the runs a courier accepted and never came for.
         listLatePickups()
           .then(setLatePickups)
+          .catch(() => undefined),
+        // And the deliveries in progress that are past their estimated arrival.
+        listLateDeliveries()
+          .then(setLateDeliveries)
           .catch(() => undefined),
       ]),
     []
@@ -194,7 +199,7 @@ export default function OrdersPage() {
         }
       />
 
-      <StuckOrders waiting={waiting} latePickups={latePickups} unanswered={unanswered} />
+      <StuckOrders waiting={waiting} lateDeliveries={lateDeliveries} latePickups={latePickups} unanswered={unanswered} />
 
       <KpiGrid>
         <KpiCard
