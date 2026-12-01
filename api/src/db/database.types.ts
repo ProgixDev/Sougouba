@@ -2249,6 +2249,7 @@ export type Database = {
       }
       vendor_issue_messages: {
         Row: {
+          attachments: string[]
           author: Database["public"]["Enums"]["vendor_issue_author"]
           author_id: string | null
           body: string
@@ -2257,6 +2258,7 @@ export type Database = {
           order_id: string
         }
         Insert: {
+          attachments?: string[]
           author: Database["public"]["Enums"]["vendor_issue_author"]
           author_id?: string | null
           body: string
@@ -2265,6 +2267,7 @@ export type Database = {
           order_id: string
         }
         Update: {
+          attachments?: string[]
           author?: Database["public"]["Enums"]["vendor_issue_author"]
           author_id?: string | null
           body?: string
@@ -2292,6 +2295,7 @@ export type Database = {
       vendor_issues: {
         Row: {
           at: string
+          attachments: string[]
           awaiting_shop: boolean
           message: string
           order_id: string
@@ -2303,6 +2307,7 @@ export type Database = {
         }
         Insert: {
           at?: string
+          attachments?: string[]
           awaiting_shop?: boolean
           message: string
           order_id: string
@@ -2314,6 +2319,7 @@ export type Database = {
         }
         Update: {
           at?: string
+          attachments?: string[]
           awaiting_shop?: boolean
           message?: string
           order_id?: string
@@ -2835,6 +2841,7 @@ export type Database = {
         Args: { p_admin_id: string; p_note: string; p_order_id: string }
         Returns: {
           at: string
+          attachments: string[]
           awaiting_shop: boolean
           message: string
           order_id: string
@@ -3440,12 +3447,14 @@ export type Database = {
       }
       vendor_issue_post: {
         Args: {
+          p_attachments?: string[]
           p_author: Database["public"]["Enums"]["vendor_issue_author"]
           p_author_id: string
           p_body: string
           p_order_id: string
         }
         Returns: {
+          attachments: string[]
           author: Database["public"]["Enums"]["vendor_issue_author"]
           author_id: string | null
           body: string

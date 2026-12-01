@@ -12,8 +12,15 @@ import { SelectField, TextArea } from '@/components/merchant/fields';
 import { useToast } from '@/components/Toast';
 import { ApiError } from '@/lib/api/client';
 import { DisputeCase } from '@/components/merchant/DisputeCase';
-import { getMerchantOrder, replyToShopIssue, reportShopIssue } from '@/lib/api/merchantOrders';
-import { ShopIssueComposer, ShopIssueThread, shopIssueThreadOf } from '@/components/orders/ShopIssueThread';
+import { getMerchantOrder, replyToShopIssue, reportShopIssue, uploadShopIssuePhoto } from '@/lib/api/merchantOrders';
+import {
+  ShopIssueComposer,
+  ShopIssuePhotoPicks,
+  ShopIssueThread,
+  shopIssueThreadOf,
+  uploadPickedPhotos,
+  type PickedPhoto,
+} from '@/components/orders/ShopIssueThread';
 import { useMerchantPortal } from '@/lib/merchantPortal';
 import { isDisputeSettled } from '@/lib/disputeThread';
 import {
@@ -191,7 +198,8 @@ export default function MerchantOrderDetailPage() {
                   label={t('shopIssues.thread.shopLabel')}
                   placeholder={t('shopIssues.thread.shopPlaceholder')}
                   hint={order.shopIssue.awaitingShop ? t('shopIssues.thread.shopTurn') : t('shopIssues.thread.shopHint')}
-                  onSend={async (body) => setOrder({ ...order, shopIssue: await replyToShopIssue(order.id, body) })}
+                  upload={(file) => uploadShopIssuePhoto(order.id, file)}
+                  onSend={async (body, attachments) => setOrder({ ...order, shopIssue: await replyToShopIssue(order.id, body, attachments) })}
                 />
               </div>
             ) : (
@@ -214,12 +222,13 @@ export default function MerchantOrderDetailPage() {
 
 const SHOP_ISSUE_REASONS: ShopIssueReason[] = ['courier_late', 'courier_conduct', 'customer', 'payment', 'other'];
 
-/** The shop reports a problem on this order to Sougouba: a reason, a few words, once. */
+/** The shop reports a problem on this order to Sougouba: a reason, a few words, up to three photos, once. */
 function ReportForm({ orderId, onSent }: { orderId: string; onSent: (issue: ShopIssue) => void }) {
   useLocale();
   const toast = useToast();
   const [reason, setReason] = useState<ShopIssueReason | ''>('');
   const [message, setMessage] = useState('');
+  const [photos, setPhotos] = useState<PickedPhoto[]>([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -232,11 +241,14 @@ function ReportForm({ orderId, onSent }: { orderId: string; onSent: (issue: Shop
     setError(null);
     setBusy(true);
     try {
-      onSent(await reportShopIssue(orderId, { reason, message: message.trim() }));
+      // The photos go up first, then the report that names them.
+      const attachments = await uploadPickedPhotos(photos, (file) => uploadShopIssuePhoto(orderId, file));
+      onSent(await reportShopIssue(orderId, { reason, message: message.trim(), ...(attachments.length ? { attachments } : {}) }));
+      photos.forEach((p) => URL.revokeObjectURL(p.preview));
       toast('success', t('portal.orders.detail.shopIssue.sent'));
     } catch (e) {
-      // The server's own sentence when the refusal is ours to fix ("already reported").
-      setError(e instanceof ApiError && e.status >= 400 && e.status < 500 && e.message ? e.message : t('portal.orders.detail.shopIssue.failed'));
+      // The server's own sentence when the refusal is ours to fix ("already reported"); an upload that did not go through says so itself.
+      setError(e instanceof ApiError && (e.status === 0 || (e.status >= 400 && e.status < 500)) && e.message ? e.message : t('portal.orders.detail.shopIssue.failed'));
     } finally {
       setBusy(false);
     }
@@ -272,6 +284,12 @@ function ReportForm({ orderId, onSent }: { orderId: string; onSent: (issue: Shop
           error={error ?? undefined}
           required
         />
+        <div className="flex flex-col gap-1.5">
+          <ShopIssuePhotoPicks photos={photos} onChange={setPhotos} onError={setError} disabled={busy} />
+          <Text variant="caption" tone="muted">
+            {t('shopIssues.thread.photosHint')}
+          </Text>
+        </div>
         <div>
           <Button variant="primary" onClick={send} disabled={!reason || busy}>
             {t('portal.orders.detail.shopIssue.send')}

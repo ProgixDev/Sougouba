@@ -72,10 +72,19 @@ export const DISPUTE_PHOTO_TYPES = ['image/jpeg', 'image/png', 'image/webp'] as 
  * under this order, the bytes go straight to Storage.
  */
 export async function uploadDisputePhoto(orderId: ID, file: File): Promise<string> {
-  const { path, uploadUrl } = await merchantApiPost<{ path: string; uploadUrl: string }>(
-    `/vendors/me/orders/${orderId}/dispute/upload`,
-    { contentType: file.type }
-  );
+  return uploadOrderPhoto(`/vendors/me/orders/${orderId}/dispute/upload`, file);
+}
+
+/**
+ * The same two hops for one photo of the shop's own report to Sougouba — sent
+ * with the report, or with a message added to it.
+ */
+export async function uploadShopIssuePhoto(orderId: ID, file: File): Promise<string> {
+  return uploadOrderPhoto(`/vendors/me/orders/${orderId}/issue/upload`, file);
+}
+
+async function uploadOrderPhoto(endpoint: string, file: File): Promise<string> {
+  const { path, uploadUrl } = await merchantApiPost<{ path: string; uploadUrl: string }>(endpoint, { contentType: file.type });
   let response: Response;
   try {
     response = await fetch(uploadUrl, { method: 'PUT', headers: { 'Content-Type': file.type }, body: file });
@@ -98,7 +107,7 @@ export async function replyToDispute(orderId: ID, message: string, attachments: 
  * The shop reports a problem on one of its orders to Sougouba. One per order:
  * a second is refused, and the refusal throws with the server's sentence.
  */
-export async function reportShopIssue(orderId: ID, input: { reason: ShopIssueReason; message: string }): Promise<ShopIssue> {
+export async function reportShopIssue(orderId: ID, input: { reason: ShopIssueReason; message: string; attachments?: string[] }): Promise<ShopIssue> {
   return merchantApiPost<ShopIssue>(`/vendors/me/orders/${orderId}/issue`, input);
 }
 
@@ -107,8 +116,8 @@ export async function reportShopIssue(orderId: ID, input: { reason: ShopIssueRea
  * Sougouba asked, or something more to say — while the report is open. Answers
  * with the report as it now stands, conversation included.
  */
-export async function replyToShopIssue(orderId: ID, body: string): Promise<ShopIssue> {
-  return merchantApiPost<ShopIssue>(`/vendors/me/orders/${orderId}/issue/messages`, { body });
+export async function replyToShopIssue(orderId: ID, body: string, attachments: string[] = []): Promise<ShopIssue> {
+  return merchantApiPost<ShopIssue>(`/vendors/me/orders/${orderId}/issue/messages`, { body, ...(attachments.length ? { attachments } : {}) });
 }
 
 /** `undefined` for an order that is not this shop's — or not there at all; the API answers both alike. */

@@ -5,11 +5,14 @@ import { KeyboardAvoidingView, Platform, Pressable, ScrollView, View } from 'rea
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { ShopIssueMessages } from '@/components/business';
+import { DisputePhotoPicker } from '@/components/disputes';
 import { BackHeader, Button, EmptyState, Input, Skeleton, Text } from '@/components/ui';
 import { ordersApi } from '@/data/api';
+import { mediaImageType } from '@/data/api/media';
 import { ApiError } from '@/data/http';
-import type { Order, ShopIssueReason } from '@/data/types';
+import type { ID, Order, ShopIssueReason } from '@/data/types';
 import { useThemeColors } from '@/hooks/useColorScheme';
+import type { PickedImage } from '@/hooks/useImagePicker';
 import { canReplyToShopIssue, canReportShopIssue, shopIssueKey, shopIssueReasons } from '@/lib/disputes';
 import { useT } from '@/lib/i18n/useT';
 
@@ -27,7 +30,26 @@ import { useT } from '@/lib/i18n/useT';
  * Once reported, and while Sougouba has not closed the report, the same screen
  * is where the shop writes again: the conversation so far, and a message to
  * add to it — an answer to what was asked, or something it forgot to say.
+ *
+ * Both take up to three photos — the bag as it was left, a receipt, a
+ * screenshot. They go up when the report or the message is sent, first, so
+ * neither is ever in the back office naming photos still on the phone.
  */
+
+/**
+ * Send the photos of a report or of a message to Storage, in order, and return
+ * their paths. A format the API refuses never got this far (`DisputePhotoPicker`).
+ */
+async function uploadPhotos(orderId: ID, photos: PickedImage[]): Promise<string[]> {
+  const paths: string[] = [];
+  for (const photo of photos) {
+    const type = mediaImageType(photo);
+    if (!type) continue;
+    paths.push(await ordersApi.uploadShopIssuePhoto(orderId, photo, type));
+  }
+  return paths;
+}
+
 export default function BusinessOrderReportScreen() {
   const t = useT();
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -37,6 +59,7 @@ export default function BusinessOrderReportScreen() {
   const [loading, setLoading] = useState(true);
   const [reason, setReason] = useState<ShopIssueReason | null>(null);
   const [message, setMessage] = useState('');
+  const [photos, setPhotos] = useState<PickedImage[]>([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -65,7 +88,8 @@ export default function BusinessOrderReportScreen() {
     setError(null);
     setBusy(true);
     try {
-      await ordersApi.reportShopIssue(order.id, { reason, message: message.trim() });
+      const attachments = await uploadPhotos(order.id, photos);
+      await ordersApi.reportShopIssue(order.id, { reason, message: message.trim(), ...(attachments.length ? { attachments } : {}) });
       // Back to the order, which reads itself again on focus and shows the report.
       router.back();
     } catch (e) {
@@ -77,17 +101,17 @@ export default function BusinessOrderReportScreen() {
     }
   }
 
-  /** A message added to the report already made on this order. */
+  /** A message added to the report already made on this order: words, photos, or both. */
   async function reply() {
     if (!order || busy) return;
-    if (message.trim().length === 0) {
+    if (message.trim().length === 0 && photos.length === 0) {
       setError(t('business.orderReport.replyEmpty'));
       return;
     }
     setError(null);
     setBusy(true);
     try {
-      await ordersApi.replyToShopIssue(order.id, message.trim());
+      await ordersApi.replyToShopIssue(order.id, message.trim(), await uploadPhotos(order.id, photos));
       // Back to the order, which reads itself again on focus and shows the message.
       router.back();
     } catch (e) {
@@ -141,8 +165,14 @@ export default function BusinessOrderReportScreen() {
               multiline
               autoCapitalize="sentences"
               error={error ?? undefined}
-              required
             />
+
+            <View className="gap-2">
+              <DisputePhotoPicker photos={photos} onChange={setPhotos} disabled={busy} />
+              <Text variant="caption" tone="muted" className="text-[11px]">
+                {t('business.orderReport.photosHint')}
+              </Text>
+            </View>
 
             <Button label={t('business.orderReport.send')} variant="primary" size="lg" fullWidth loading={busy} onPress={reply} />
           </ScrollView>
@@ -211,6 +241,13 @@ export default function BusinessOrderReportScreen() {
               error={error ?? undefined}
               required
             />
+
+            <View className="gap-2">
+              <DisputePhotoPicker photos={photos} onChange={setPhotos} disabled={busy} />
+              <Text variant="caption" tone="muted" className="text-[11px]">
+                {t('business.orderReport.photosHint')}
+              </Text>
+            </View>
 
             <Button
               label={t('business.orderReport.submit')}

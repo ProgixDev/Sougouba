@@ -204,7 +204,8 @@ export const business = {
     reply: 'Répondre à Sougouba',
     yourMessage: 'Votre message',
     send: 'Envoyer',
-    replyEmpty: 'Écrivez votre message.',
+    replyEmpty: 'Écrivez un message ou joignez une photo.',
+    photosHint: 'Jusqu’à 3 photos. Seule l’équipe Sougouba les voit.',
     replyFailed: 'Message non envoyé. Veuillez réessayer.',
   },
   productDetail: {

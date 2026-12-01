@@ -66,8 +66,17 @@ export interface DisputeMessageView {
  * this order.
  */
 export async function createDisputeUpload(db: Db, orderId: string, input: DisputeUploadInput) {
+  return createOrderPhotoUpload(db, DISPUTE_ATTACHMENTS_BUCKET, orderId, input);
+}
+
+/**
+ * Somewhere to put one photo about an order, in the bucket named — a
+ * dispute's, or a shop's report's (`shop-issue-thread.ts`), which keep their
+ * photos the same way: `<order_id>/<random>.<ext>`, a one-shot signed upload.
+ */
+export async function createOrderPhotoUpload(db: Db, bucket: string, orderId: string, input: DisputeUploadInput) {
   const path = `${orderId}/${randomUUID()}.${MEDIA_IMAGE_TYPES[input.contentType]}`;
-  const { data, error } = await db.storage.from(DISPUTE_ATTACHMENTS_BUCKET).createSignedUploadUrl(path);
+  const { data, error } = await db.storage.from(bucket).createSignedUploadUrl(path);
   if (error || !data) throw new InternalServerErrorException('Could not prepare the upload');
   return { path, uploadUrl: data.signedUrl, contentType: input.contentType };
 }
@@ -85,6 +94,17 @@ export async function assertDisputeAttachments(
   paths: string[] | undefined,
   logger: Logger
 ): Promise<string[]> {
+  return assertOrderPhotos(db, DISPUTE_ATTACHMENTS_BUCKET, orderId, paths, logger);
+}
+
+/** The same two checks, for the photos of the bucket named: this order's, and there. */
+export async function assertOrderPhotos(
+  db: Db,
+  bucket: string,
+  orderId: string,
+  paths: string[] | undefined,
+  logger: Pick<Logger, 'error'>
+): Promise<string[]> {
   if (!paths || paths.length === 0) return [];
   const unique = [...new Set(paths)];
   const prefix = `${orderId}/`;
@@ -96,10 +116,10 @@ export async function assertDisputeAttachments(
   let found: boolean[];
   try {
     found = await Promise.all(
-      unique.map(async (path) => (await db.storage.from(DISPUTE_ATTACHMENTS_BUCKET).exists(path)).data)
+      unique.map(async (path) => (await db.storage.from(bucket).exists(path)).data)
     );
   } catch (error) {
-    logger.error(`Dispute photo lookup failed for order ${orderId}: ${String(error)}`);
+    logger.error(`Photo lookup in ${bucket} failed for order ${orderId}: ${String(error)}`);
     throw new InternalServerErrorException('Could not verify the photos');
   }
   if (found.some((there) => !there)) throw new BadRequestException("Une photo n'a pas été reçue. Réessayez.");

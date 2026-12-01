@@ -10,8 +10,8 @@ import {
 } from '@nestjs/common';
 import type { PostgrestError } from '@supabase/supabase-js';
 
-import type { ReportShopIssueInput, ShopIssueMessageInput } from '../admin/dto/admin.dto.js';
-import { postShopIssueMessage, readShopIssue, shopIssueThread } from './shop-issue-thread.js';
+import type { ReportShopIssueInput, ShopIssueMessageInput, ShopIssueUploadInput } from '../admin/dto/admin.dto.js';
+import { assertShopIssueAttachments, createShopIssueUpload, postShopIssueMessage, readShopIssue } from './shop-issue-thread.js';
 import { camelize } from '../db/case.js';
 import type { Db } from '../db/client.js';
 import { DB } from '../db/db.module.js';
@@ -646,10 +646,14 @@ export class OrdersService {
     // Another shop's order, or none: the same answer, so an id cannot be probed.
     if (!order) throw new NotFoundException('Order not found');
 
-    const { data, error } = await this.db
+    // The photos sent with it: this order's, and received (0083).
+    const attachments = await assertShopIssueAttachments(this.db, orderId, input.attachments, this.logger);
+
+    const { error } = await this.db
       .from('vendor_issues')
-      .insert({ order_id: orderId, reason: input.reason, message: input.message, status: 'open' })
-      .select('order_id, reason, message, at, status, resolution, resolved_at')
+      // Named only when there are some: a database from before the photos does not have the column.
+      .insert({ order_id: orderId, reason: input.reason, message: input.message, status: 'open', ...(attachments.length ? { attachments } : {}) })
+      .select('order_id')
       .maybeSingle();
     if (error) {
       if (error.code === UNIQUE_VIOLATION) throw new ConflictException('Un signalement existe déjà pour cette commande');
@@ -657,9 +661,22 @@ export class OrdersService {
     }
 
     this.logger.warn(`Shop ${vendor.id} reported "${input.reason}" on order ${orderId}`);
-    const { orderId: _orderId, ...issue } = camelize<Record<string, unknown>>(data ?? {});
-    // As the order will show it from now on: the platform's turn, and a thread of one message.
-    return { ...issue, awaitingShop: false, messages: shopIssueThread(issue as { message: string; at: string }) };
+    // As the order will show it from now on: the platform's turn, and a thread of one message — with its photos.
+    return readShopIssue(this.db, orderId, this.logger);
+  }
+
+  /**
+   * Somewhere to put one photo of the shop's report on this order — sent with
+   * the report itself, or with a message added to it. Asked before the report
+   * exists, too: the photos go up first, then the report that names them.
+   */
+  async shopIssueUpload(userId: string, orderId: string, input: ShopIssueUploadInput) {
+    const vendor = await this.vendorOwnedBy(userId);
+    const order = await unwrap<{ id: string } | null>(
+      this.db.from('orders').select('id').eq('id', orderId).eq('vendor_id', vendor.id).maybeSingle()
+    );
+    if (!order) throw new NotFoundException('Order not found');
+    return createShopIssueUpload(this.db, orderId, input);
   }
 
   /**
@@ -680,8 +697,9 @@ export class OrdersService {
     // Another shop's order, or none: the same answer, so an id cannot be probed.
     if (!order) throw new NotFoundException('Order not found');
 
-    await postShopIssueMessage(this.db, { orderId, author: 'shop', authorId: userId, body: input.body });
-    return readShopIssue(this.db, orderId);
+    const attachments = await assertShopIssueAttachments(this.db, orderId, input.attachments, this.logger);
+    await postShopIssueMessage(this.db, { orderId, author: 'shop', authorId: userId, body: input.body, attachments });
+    return readShopIssue(this.db, orderId, this.logger);
   }
 
   /**

@@ -26,6 +26,7 @@ import type {
   ResolveDisputeInput,
   ResolveShopIssueInput,
   ShopIssueMessageInput,
+  ShopIssueUploadInput,
   ShopIssueQuery,
 } from './dto/admin.dto.js';
 import { RefundsService } from './refunds.service.js';
@@ -33,7 +34,14 @@ import { formatReceiptNumber } from '../orders/receipts/receipt.js';
 import { deltaPct, overviewWindow, round2, type OverviewRange } from './stats-window.js';
 import { NotifyService } from '../notifications/notify.service.js';
 import { completeThread, DISPUTE_CLOSED, DISPUTE_FULL, loadDisputeThreads } from '../orders/dispute-thread.js';
-import { postShopIssueMessage, shopIssueMessagesFor, shopIssueThread } from '../orders/shop-issue-thread.js';
+import {
+  assertShopIssueAttachments,
+  createShopIssueUpload,
+  loadShopIssueThreads,
+  postShopIssueMessage,
+  shopIssueThread,
+  type ShopIssueEnds,
+} from '../orders/shop-issue-thread.js';
 import { PayoutRetryService } from '../billing/payout-retry.service.js';
 
 /**
@@ -452,14 +460,28 @@ export class AdminService {
     const page = await this.listShopIssues({ limit: 1, offset: 0, orderId });
     const [row] = page.items as Record<string, unknown>[];
     if (!row) throw new NotFoundException('No shop issue on this order');
-    const [context, contacts, stored] = await Promise.all([
+    // The report's own photos go out in the first line of the thread, signed: not as bare paths.
+    const { attachments, ...report } = row as Record<string, unknown> & ShopIssueEnds;
+    const ends = { ...(report as unknown as ShopIssueEnds), attachments, orderId };
+    const [context, contacts, threads] = await Promise.all([
       this.disputeContext(orderId),
       this.orderContacts(orderId),
-      shopIssueMessagesFor(this.db, [orderId]),
+      loadShopIssueThreads(this.db, [ends], this.logger),
     ]);
-    // The conversation: the shop's first words, what was said since, the closing answer (0082).
-    const messages = shopIssueThread(row as { message: string; at: string; resolution: string | null; resolvedAt: string | null }, stored.get(orderId));
-    return { ...row, messages, context, contacts };
+    // The conversation: the shop's first words, what was said since, the closing answer (0082), photos signed (0083).
+    return { ...report, messages: threads.get(orderId) ?? shopIssueThread(ends), context, contacts };
+  }
+
+  /**
+   * Somewhere to put one photo the back office sends the shop on its report.
+   * Only on an order that has a report: an upload slot is not handed out for
+   * any order id a caller can name.
+   */
+  async shopIssueUpload(orderId: string, input: ShopIssueUploadInput) {
+    const { data, error } = await this.db.from('vendor_issues').select('order_id').eq('order_id', orderId).maybeSingle();
+    if (error) throw unexpectedDbError(error);
+    if (!data) throw new NotFoundException('No shop issue on this order');
+    return createShopIssueUpload(this.db, orderId, input);
   }
 
   /**
@@ -469,7 +491,8 @@ export class AdminService {
    * until the shop answers. Refused once the report is closed.
    */
   async replyToShopIssue(adminId: string, orderId: string, input: ShopIssueMessageInput) {
-    await postShopIssueMessage(this.db, { orderId, author: 'admin', authorId: adminId, body: input.body });
+    const attachments = await assertShopIssueAttachments(this.db, orderId, input.attachments, this.logger);
+    await postShopIssueMessage(this.db, { orderId, author: 'admin', authorId: adminId, body: input.body, attachments });
     await this.notify.shopIssueReplied(orderId);
     return this.shopIssueDetail(orderId);
   }
@@ -537,7 +560,7 @@ export class AdminService {
     let q = this.db
       .from('vendor_issues')
       .select(
-        `orderId:order_id, reason, message, status, at, resolution, resolvedAt:resolved_at, awaitingShop:awaiting_shop,
+        `orderId:order_id, reason, message, status, at, resolution, resolvedAt:resolved_at, awaitingShop:awaiting_shop, attachments,
          orders!inner(
            orderStatus:status,
            customerName:customer_name,
@@ -573,6 +596,8 @@ export class AdminService {
           resolvedAt: r.resolvedAt,
           // On an open report: true when the back office wrote last and the shop is to answer.
           awaitingShop: Boolean(r.awaitingShop),
+          // The paths of the photos sent with the report: the detail turns them into links.
+          attachments: (r.attachments ?? []) as string[],
           orderStatus: order?.orderStatus,
           customerName: order?.customerName ?? null,
           totalCad: order?.totalCad == null ? null : Number(order.totalCad),

@@ -201,7 +201,8 @@ export const business: Widen<typeof reference> = {
     reply: 'Answer Sougouba',
     yourMessage: 'Your message',
     send: 'Send',
-    replyEmpty: 'Write your message.',
+    replyEmpty: 'Write a message or attach a photo.',
+    photosHint: 'Up to 3 photos. Only the Sougouba team sees them.',
     replyFailed: 'Message not sent. Please try again.',
   },
   productDetail: {

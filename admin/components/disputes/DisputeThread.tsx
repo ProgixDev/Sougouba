@@ -94,7 +94,7 @@ function Bubble({ message, viewer }: { message: DisputeMessage; viewer: 'admin' 
       {message.attachments.length > 0 && (
         <div className="mt-2 flex flex-wrap gap-2">
           {message.attachments.map((photo) => (
-            <Photo key={photo.path} photo={photo} />
+            <ThreadPhoto key={photo.path} photo={photo} />
           ))}
         </div>
       )}
@@ -133,7 +133,7 @@ function ChatMessage({ message, viewer }: { message: DisputeMessage; viewer: 'ad
           {message.attachments.length > 0 && (
             <div className="mt-2 flex flex-wrap gap-2">
               {message.attachments.map((photo) => (
-                <Photo key={photo.path} photo={photo} />
+                <ThreadPhoto key={photo.path} photo={photo} />
               ))}
             </div>
           )}
@@ -172,7 +172,7 @@ function ChatMessage({ message, viewer }: { message: DisputeMessage; viewer: 'ad
           {message.attachments.length > 0 && (
             <div className="mt-2 flex flex-wrap gap-2">
               {message.attachments.map((photo) => (
-                <Photo key={photo.path} photo={photo} />
+                <ThreadPhoto key={photo.path} photo={photo} />
               ))}
             </div>
           )}
@@ -183,7 +183,8 @@ function ChatMessage({ message, viewer }: { message: DisputeMessage; viewer: 'ad
 }
 
 /** A thumbnail that opens the full photo in a new tab. No link: the photo was sent and cannot be shown now — said, not hidden. */
-function Photo({ photo }: { photo: DisputeAttachment }) {
+/** One photo of a thread: a tile that opens it, or — when its link could not be signed — a tile that says it is there. */
+export function ThreadPhoto({ photo }: { photo: DisputeAttachment }) {
   useLocale();
   if (!photo.url) {
     return (

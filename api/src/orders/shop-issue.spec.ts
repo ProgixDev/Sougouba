@@ -1,4 +1,4 @@
-import { ConflictException, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ConflictException, NotFoundException } from '@nestjs/common';
 import { describe, expect, it, vi } from 'vitest';
 
 import type { Db } from '../db/client.js';
@@ -23,12 +23,28 @@ function world(
     hasTable?: boolean;
     /** False: a database the conversation's migration (0082) has not reached. */
     hasThreadTable?: boolean;
+    /** The photos Storage holds, by path. */
+    photos?: string[];
+    /** Photos Storage holds and cannot sign a link for right now. */
+    unsignable?: string[];
   } = {}
 ) {
   const orders = new Map(Object.entries(setup.orders ?? { 'order-1': 'shop-1', 'order-2': 'shop-2' }));
   const issues = new Map(Object.entries(setup.issues ?? {}));
   const messages = [...(setup.messages ?? [])];
   const missing = { data: null, error: { code: 'PGRST205', message: 'Could not find the table' } };
+  const photos = new Set([...(setup.photos ?? []), ...(setup.unsignable ?? [])]);
+  /** Storage, as the API uses it: is the photo there, a link to read it, somewhere to put a new one. */
+  const storage = {
+    from: (bucket: string) => ({
+      exists: async (path: string) => ({ data: photos.has(path), error: null }),
+      createSignedUrls: async (paths: string[]) => ({
+        data: paths.map((path) => (setup.unsignable?.includes(path) ? { path, signedUrl: null, error: 'not found' } : { path, signedUrl: `https://storage.test/${bucket}/${path}?signed`, error: null })),
+        error: null,
+      }),
+      createSignedUploadUrl: async (path: string) => ({ data: { signedUrl: `https://storage.test/upload/${bucket}/${path}` }, error: null }),
+    }),
+  };
 
   /** `vendor_issue_post`, as the database decides it: a report, still open, or a refusal with its code. */
   const rpc = vi.fn(async (name: string, args: Record<string, string>) => {
@@ -36,7 +52,14 @@ function world(
     const issue = issues.get(args.p_order_id);
     if (!issue) return { data: null, error: { code: 'SGB05', message: 'No shop issue on this order' } };
     if (issue.status !== 'open') return { data: null, error: { code: 'SGB17', message: 'This report is closed' } };
-    const row = { id: `m${messages.length + 1}`, order_id: args.p_order_id, author: args.p_author as 'shop' | 'admin', body: args.p_body, created_at: `2026-12-01T10:0${messages.length}:00.000Z` };
+    const row = {
+      id: `m${messages.length + 1}`,
+      order_id: args.p_order_id,
+      author: args.p_author as 'shop' | 'admin',
+      body: args.p_body,
+      attachments: (args.p_attachments as unknown as string[] | undefined) ?? [],
+      created_at: `2026-12-01T10:0${messages.length}:00.000Z`,
+    };
     messages.push(row);
     issue.awaiting_shop = args.p_author === 'admin';
     return { data: row, error: null };
@@ -76,7 +99,7 @@ function world(
         if (table === 'vendor_issues' && inserting) {
           const id = inserting.order_id as string;
           if (issues.has(id)) return Promise.resolve({ data: null, error: { code: '23505', message: 'duplicate key' } });
-          const row = { reason: inserting.reason, message: inserting.message, at: '2026-11-29T15:00:00.000Z', status: 'open', resolution: null, resolved_at: null };
+          const row = { reason: inserting.reason, message: inserting.message, at: '2026-11-29T15:00:00.000Z', status: 'open', resolution: null, resolved_at: null, attachments: inserting.attachments ?? [] };
           issues.set(id, row);
           return Promise.resolve({ data: { order_id: id, ...row }, error: null });
         }
@@ -88,11 +111,14 @@ function world(
     void listed;
     return q;
   };
-  const db = { from, rpc } as unknown as Db;
+  const db = { from, rpc, storage } as unknown as Db;
   const unused = {} as never;
   const service = new OrdersService(db, unused, unused, unused, unused, unused, unused, unused, unused, unused);
   return { service, db, issues, messages, rpc };
 }
+
+/** A link Storage signed for a photo of a shop's report. */
+const signed = (path: string) => `https://storage.test/shop-issue-attachments/${path}?signed`;
 
 const report = { reason: 'courier_late' as const, message: 'Le livreur n’est jamais venu chercher la commande.' };
 
@@ -109,7 +135,7 @@ describe('a shop reporting a problem on an order', () => {
       resolvedAt: null,
       // The platform's turn, and a conversation of one message: the report itself.
       awaitingShop: false,
-      messages: [{ id: 'report', author: 'shop', body: report.message, at: '2026-11-29T15:00:00.000Z' }],
+      messages: [{ id: 'report', author: 'shop', body: report.message, at: '2026-11-29T15:00:00.000Z', attachments: [] }],
     });
     expect(w.issues.get('order-1')).toMatchObject({ reason: 'courier_late', status: 'open' });
   });
@@ -164,8 +190,8 @@ describe('who sees a shop’s report on an order', () => {
       awaitingShop: false,
       // The same two, as a conversation: the answer is its closing line.
       messages: [
-        { id: 'report', author: 'shop', body: 'Remboursement contesté.', at: '2026-11-29T15:00:00.000Z' },
-        { id: 'resolution', author: 'admin', body: 'Vérifié : le remboursement est à la charge de Sougouba.', at: '2026-11-29T16:00:00.000Z', closing: true },
+        { id: 'report', author: 'shop', body: 'Remboursement contesté.', at: '2026-11-29T15:00:00.000Z', attachments: [] },
+        { id: 'resolution', author: 'admin', body: 'Vérifié : le remboursement est à la charge de Sougouba.', at: '2026-11-29T16:00:00.000Z', attachments: [], closing: true },
       ],
     });
   });
@@ -266,11 +292,107 @@ describe('a conversation on a shop’s report', () => {
     expect(shopIssueThread({ message: 'Premier', at: 't0', resolution: null, resolvedAt: null })).toHaveLength(1);
   });
 
+  describe('with photos', () => {
+    const MINE = 'order-1/bag.jpg';
+    const MINE_TOO = 'order-1/receipt.png';
+
+    it('hands the shop somewhere to put a photo, under its own order only', async () => {
+      const w = world();
+      const slot = await w.service.shopIssueUpload('owner-1', 'order-1', { contentType: 'image/jpeg' });
+      expect(slot.path).toMatch(/^order-1\/[0-9a-f-]{36}\.jpg$/);
+      expect(slot.uploadUrl).toContain(`/shop-issue-attachments/${slot.path}`);
+      await expect(w.service.shopIssueUpload('owner-1', 'order-2', { contentType: 'image/jpeg' })).rejects.toBeInstanceOf(NotFoundException);
+    });
+
+    it('keeps the photos sent with a report, and shows them in its first line through signed links', async () => {
+      const w = world({ photos: [MINE, MINE_TOO] });
+      vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+      const issue = (await w.service.reportShopIssue('owner-1', 'order-1', { ...report, attachments: [MINE, MINE_TOO] })) as {
+        messages: { attachments: unknown[] }[];
+      };
+      expect(w.issues.get('order-1')).toMatchObject({ attachments: [MINE, MINE_TOO] });
+      expect(issue.messages[0].attachments).toEqual([
+        { path: MINE, url: signed(MINE) },
+        { path: MINE_TOO, url: signed(MINE_TOO) },
+      ]);
+      // The bare paths are not part of what the shop's screens are sent.
+      expect('attachments' in issue).toBe(false);
+    });
+
+    it('refuses a report naming another order’s photo, or one that was never received — and records nothing', async () => {
+      const w = world({ photos: ['order-2/theirs.jpg'] });
+      await expect(w.service.reportShopIssue('owner-1', 'order-1', { ...report, attachments: ['order-2/theirs.jpg'] })).rejects.toBeInstanceOf(BadRequestException);
+      await expect(w.service.reportShopIssue('owner-1', 'order-1', { ...report, attachments: ['order-1/../order-2/theirs.jpg'] })).rejects.toBeInstanceOf(BadRequestException);
+      await expect(w.service.reportShopIssue('owner-1', 'order-1', { ...report, attachments: ['order-1/never-sent.jpg'] })).rejects.toBeInstanceOf(BadRequestException);
+      expect(w.issues.size).toBe(0);
+    });
+
+    it('takes a photo with no words as a message', async () => {
+      const w = world({ issues: { 'order-1': { ...open } }, photos: [MINE] });
+      const issue = (await w.service.replyToShopIssue('owner-1', 'order-1', { body: '', attachments: [MINE] })) as {
+        messages: { body: string; attachments: unknown[] }[];
+      };
+      expect(w.rpc).toHaveBeenCalledWith('vendor_issue_post', { p_order_id: 'order-1', p_author: 'shop', p_author_id: 'owner-1', p_body: '', p_attachments: [MINE] });
+      expect(issue.messages.at(-1)).toMatchObject({ body: '', attachments: [{ path: MINE, url: signed(MINE) }] });
+    });
+
+    it('does not name the photos to the database when a message has none', async () => {
+      const w = world({ issues: { 'order-1': { ...open } } });
+      await w.service.replyToShopIssue('owner-1', 'order-1', { body: 'Bonjour' });
+      // A database from before the photos does not know the argument.
+      expect(w.rpc.mock.calls[0][1]).not.toHaveProperty('p_attachments');
+    });
+
+    it('refuses a message naming a photo that is not this order’s, and writes nothing', async () => {
+      const w = world({ issues: { 'order-1': { ...open } }, photos: ['order-2/theirs.jpg'] });
+      await expect(w.service.replyToShopIssue('owner-1', 'order-1', { body: 'Voyez', attachments: ['order-2/theirs.jpg'] })).rejects.toBeInstanceOf(BadRequestException);
+      expect(w.rpc).not.toHaveBeenCalled();
+    });
+
+    it('shows a photo that cannot be signed as sent, without a link', async () => {
+      const w = world({
+        issues: { 'order-1': { ...open } },
+        messages: [{ id: 'm1', order_id: 'order-1', author: 'admin', body: 'Voici le reçu.', attachments: [MINE, MINE_TOO], created_at: '2026-12-01T09:30:00.000Z' }],
+        photos: [MINE],
+        unsignable: [MINE_TOO],
+      });
+      const [view] = await hydrateOrders(w.db, [{ id: 'order-1', vendor_id: 'shop-1', status: 'ready', subtotal_cad: '20', gst_cad: '1', qst_cad: '2', delivery_fee_cad: '5', total_cad: '28' }], {
+        revealPin: false,
+        courierCard: false,
+        shopIssue: true,
+      });
+      const thread = (view as unknown as { shopIssue: { messages: { attachments: unknown[] }[] } }).shopIssue.messages;
+      expect(thread[1].attachments).toEqual([
+        { path: MINE, url: signed(MINE) },
+        { path: MINE_TOO, url: null },
+      ]);
+    });
+
+    it('takes a message of words, of photos, or of both — three photos at most', () => {
+      expect(shopIssueMessageSchema.safeParse({ attachments: [MINE] }).success).toBe(true);
+      expect(shopIssueMessageSchema.safeParse({ body: 'Voyez', attachments: [MINE] }).success).toBe(true);
+      expect(shopIssueMessageSchema.safeParse({ body: '', attachments: [] }).success).toBe(false);
+      expect(shopIssueMessageSchema.safeParse({ attachments: ['a', 'b', 'c', 'd'] }).success).toBe(false);
+      expect(reportShopIssueSchema.safeParse({ ...report, attachments: [MINE] }).success).toBe(true);
+      expect(reportShopIssueSchema.safeParse({ ...report, attachments: ['a', 'b', 'c', 'd'] }).success).toBe(false);
+    });
+  });
+
   describe('from the back office', () => {
-    function admin(post: { data: unknown; error: { code: string; message: string } | null }) {
+    function admin(post: { data: unknown; error: { code: string; message: string } | null }, setup: { report?: boolean; photos?: string[] } = {}) {
       const rpc = vi.fn(async () => post);
       const shopIssueReplied = vi.fn(async () => undefined);
-      const service = new AdminService({ rpc } as unknown as Db, {} as never, { shopIssueReplied } as unknown as NotifyService);
+      const from = () => {
+        const q = { select: () => q, eq: () => q, maybeSingle: async () => ({ data: setup.report === false ? null : { order_id: 'order-1' }, error: null }) };
+        return q;
+      };
+      const storage = {
+        from: () => ({
+          exists: async (path: string) => ({ data: (setup.photos ?? []).includes(path), error: null }),
+          createSignedUploadUrl: async (path: string) => ({ data: { signedUrl: `https://storage.test/upload/${path}` }, error: null }),
+        }),
+      };
+      const service = new AdminService({ rpc, from, storage } as unknown as Db, {} as never, { shopIssueReplied } as unknown as NotifyService);
       const detail = vi.spyOn(service, 'shopIssueDetail').mockResolvedValue({ orderId: 'order-1', messages: [] } as never);
       return { service, rpc, shopIssueReplied, detail };
     }
@@ -281,6 +403,29 @@ describe('a conversation on a shop’s report', () => {
       expect(h.rpc).toHaveBeenCalledWith('vendor_issue_post', { p_order_id: 'order-1', p_author: 'admin', p_author_id: 'admin-1', p_body: 'Que s’est-il passé ?' });
       expect(h.shopIssueReplied).toHaveBeenCalledWith('order-1');
       expect(h.detail).toHaveBeenCalledWith('order-1');
+    });
+
+    it('sends photos with its message, once it has checked they are this order’s', async () => {
+      const h = admin({ data: { id: 'm1' }, error: null }, { photos: ['order-1/receipt.png'] });
+      await h.service.replyToShopIssue('admin-1', 'order-1', { body: 'Voici le reçu du remboursement.', attachments: ['order-1/receipt.png'] });
+      expect(h.rpc).toHaveBeenCalledWith('vendor_issue_post', {
+        p_order_id: 'order-1',
+        p_author: 'admin',
+        p_author_id: 'admin-1',
+        p_body: 'Voici le reçu du remboursement.',
+        p_attachments: ['order-1/receipt.png'],
+      });
+      const refused = admin({ data: { id: 'm1' }, error: null }, { photos: [] });
+      await expect(refused.service.replyToShopIssue('admin-1', 'order-1', { body: 'Voyez', attachments: ['order-9/other.png'] })).rejects.toBeInstanceOf(BadRequestException);
+      expect(refused.rpc).not.toHaveBeenCalled();
+      expect(refused.shopIssueReplied).not.toHaveBeenCalled();
+    });
+
+    it('is handed somewhere to put a photo only on an order that has a report', async () => {
+      const h = admin({ data: null, error: null });
+      await expect(h.service.shopIssueUpload('order-1', { contentType: 'image/png' })).resolves.toMatchObject({ path: expect.stringMatching(/^order-1\/.+\.png$/) });
+      const none = admin({ data: null, error: null }, { report: false });
+      await expect(none.service.shopIssueUpload('order-1', { contentType: 'image/png' })).rejects.toBeInstanceOf(NotFoundException);
     });
 
     it('tells nobody when the report is closed or is not there', async () => {
@@ -326,7 +471,7 @@ describe('the back office closing a shop’s report', () => {
 describe('the back office reading a shop’s report', () => {
   const report = { orderId: 'order-1', reason: 'customer', message: 'I will explain in a call', status: 'open', at: '2026-12-01T09:00:00.000Z' };
   /** The conversation of a report nobody has added to: its first words. */
-  const messages = [{ id: 'report', author: 'shop', body: 'I will explain in a call', at: '2026-12-01T09:00:00.000Z' }];
+  const messages = [{ id: 'report', author: 'shop', body: 'I will explain in a call', at: '2026-12-01T09:00:00.000Z', attachments: [] }];
 
   /** The order's people as the embedded read returns them, and their accounts as `admin_auth_users` does. */
   function admin(order: Record<string, unknown> | null, accounts: { id: string; email: string | null; phone: string | null }[] = []) {

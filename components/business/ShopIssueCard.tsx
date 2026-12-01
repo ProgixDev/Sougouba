@@ -1,6 +1,8 @@
 import { Flag } from 'lucide-react-native';
+import { useState } from 'react';
 import { View } from 'react-native';
 
+import { DisputePhotoThumb, DisputePhotoViewer } from '@/components/disputes';
 import { Badge, Button, Text } from '@/components/ui';
 import type { ShopIssue } from '@/data/types';
 import { useThemeColors } from '@/hooks/useColorScheme';
@@ -66,35 +68,42 @@ export function ShopIssueCard({ issue, onReply }: { issue: ShopIssue; onReply?: 
 }
 
 /**
- * The conversation itself, oldest first. The shop's own lines are plain, under
- * « Vous »; Sougouba's are set apart, the way its answer always was.
+ * The conversation itself, oldest first, each line with its photos. The shop's
+ * own lines are plain, under « Vous »; Sougouba's are set apart, the way its
+ * answer always was. A photo opens as large as the screen allows.
  */
 export function ShopIssueMessages({ issue }: { issue: ShopIssue }) {
   const t = useT();
+  const [viewing, setViewing] = useState<string | null>(null);
   return (
     <View className="gap-2.5">
-      {shopIssueThread(issue).map((message) =>
-        message.author === 'shop' ? (
-          <View key={message.id} className="gap-1">
-            <Text variant="label" tone="muted" className="text-[10px]">
-              {t('business.orderReport.you')} · {formatDate(message.at)} {formatTime(message.at)}
-            </Text>
-            <Text variant="caption" className="text-[13px] leading-[19px]">
-              {message.body}
-            </Text>
-          </View>
-        ) : (
-          <View key={message.id} className="rounded-2xl bg-muted p-3 gap-1">
+      {shopIssueThread(issue).map((message) => {
+        const fromShop = message.author === 'shop';
+        const photos = message.attachments ?? [];
+        return (
+          <View key={message.id} className={fromShop ? 'gap-1' : 'rounded-2xl bg-muted p-3 gap-1'}>
             <Text variant="label" tone="muted" className="text-[10px]">
               {/* The platform's name is the same in both languages. */}
-              {message.closing ? t('business.orderReport.answer') : 'Sougouba'} · {formatDate(message.at)} {formatTime(message.at)}
+              {fromShop ? t('business.orderReport.you') : message.closing ? t('business.orderReport.answer') : 'Sougouba'} · {formatDate(message.at)}{' '}
+              {formatTime(message.at)}
             </Text>
-            <Text variant="caption" className="text-[13px] leading-[19px]">
-              {message.body}
-            </Text>
+            {/* A photo may come with no words. */}
+            {message.body ? (
+              <Text variant="caption" className="text-[13px] leading-[19px]">
+                {message.body}
+              </Text>
+            ) : null}
+            {photos.length > 0 ? (
+              <View className="flex-row flex-wrap gap-2 pt-0.5">
+                {photos.map((photo) => (
+                  <DisputePhotoThumb key={photo.path} photo={photo} onView={setViewing} />
+                ))}
+              </View>
+            ) : null}
           </View>
-        )
-      )}
+        );
+      })}
+      <DisputePhotoViewer uri={viewing} onClose={() => setViewing(null)} label={t('domain.disputeThread.viewPhoto')} />
     </View>
   );
 }

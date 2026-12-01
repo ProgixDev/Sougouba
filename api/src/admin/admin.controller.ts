@@ -47,6 +47,7 @@ import {
   resolveCourierIssueSchema,
   resolveShopIssueSchema,
   shopIssueMessageSchema,
+  shopIssueUploadSchema,
   shopIssueQuerySchema,
   resolveDisputeSchema,
   reviewDecisionSchema,
@@ -77,6 +78,7 @@ import {
   type ResolveCourierIssueInput,
   type ResolveShopIssueInput,
   type ShopIssueMessageInput,
+  type ShopIssueUploadInput,
   type ShopIssueQuery,
   type ResolveDisputeInput,
   type ReviewDecisionInput,
@@ -309,6 +311,22 @@ export class AdminController {
     @Body(new ZodValidationPipe(resolveShopIssueSchema)) body: ResolveShopIssueInput
   ) {
     return this.admin.resolveShopIssue(adminId, orderId, body);
+  }
+
+  /**
+   * Where to put one photo the back office sends with a message on a report.
+   *
+   * A read, and a `GET`: it signs a one-shot upload URL and writes nothing. The
+   * photo exists only once the bytes are sent, and counts only once a message
+   * names it — and that message is what the audit trail records.
+   */
+  @RequirePermission('courier_issues.resolve')
+  @Get('shop-issues/:orderId/upload-url')
+  shopIssueUpload(
+    @Param('orderId', ParseUUIDPipe) orderId: string,
+    @Query(new ZodValidationPipe(shopIssueUploadSchema)) query: ShopIssueUploadInput
+  ) {
+    return this.admin.shopIssueUpload(orderId, query);
   }
 
   /** A message to the shop on its report, without closing it. Whoever may close a report may write on it. */

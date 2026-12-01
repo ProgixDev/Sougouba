@@ -353,8 +353,11 @@ export type ShopIssueReason = 'courier_late' | 'courier_conduct' | 'customer' | 
 export interface ShopIssueMessage {
   id: string;
   author: 'shop' | 'admin';
+  /** May be empty when the message is photos alone. */
   body: string;
   at: string;
+  /** Up to three photos, each with a short-lived link. Absent from a server older than the photos. */
+  attachments?: DisputeAttachment[];
   closing?: boolean;
 }
 

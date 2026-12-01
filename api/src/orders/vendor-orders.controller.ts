@@ -4,8 +4,10 @@ import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import {
   reportShopIssueSchema,
   shopIssueMessageSchema,
+  shopIssueUploadSchema,
   type ReportShopIssueInput,
   type ShopIssueMessageInput,
+  type ShopIssueUploadInput,
 } from '../admin/dto/admin.dto.js';
 import { CurrentUser } from '../auth/current-user.decorator.js';
 import { SupabaseAuthGuard } from '../auth/supabase-auth.guard.js';
@@ -106,6 +108,16 @@ export class VendorOrdersController {
     @Body(new ZodValidationPipe(reportShopIssueSchema)) body: ReportShopIssueInput
   ) {
     return this.orders.reportShopIssue(userId, id, body);
+  }
+
+  /** A one-shot upload URL for one photo of the shop's report on the order — its first words, or a message after them. */
+  @Post(':id/issue/upload')
+  issueUpload(
+    @CurrentUser() userId: string,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body(new ZodValidationPipe(shopIssueUploadSchema)) body: ShopIssueUploadInput
+  ) {
+    return this.orders.shopIssueUpload(userId, id, body);
   }
 
   /** The shop adds a message to its report on the order, while the back office has not closed it. */

@@ -2,6 +2,7 @@ import { z } from 'zod';
 
 import { isTimeZone } from '../../billing/payout-schedule.js';
 import { paginationSchema } from '../../catalog/dto/query.dto.js';
+import { mediaImageUploadSchema, type MediaImageUploadInput } from '../../catalog/media-paths.js';
 import { PERMISSIONS, type Permission } from '../permissions.js';
 
 /**
@@ -140,6 +141,8 @@ export const reportShopIssueSchema = z.object({
     message: 'Choisissez un motif',
   }),
   message: z.string().trim().min(5, 'Décrivez le problème').max(2000),
+  /** Photos sent with the report (0083): paths the API issued under this order, three at most. */
+  attachments: z.array(z.string().min(1).max(200)).max(3, '3 photos au maximum').optional(),
 });
 
 export type ReportShopIssueInput = z.infer<typeof reportShopIssueSchema>;
@@ -155,13 +158,22 @@ export type ResolveShopIssueInput = ResolveCourierIssueInput;
 /**
  * A message on a shop's report while it is open (`vendor_issue_messages`,
  * 0082) — from the shop that reported, or from the back office. One sentence
- * is a message: « Oui. » answers a question.
+ * is a message: « Oui. » answers a question. So is a photo with no words
+ * (0083): the bag as it arrived says what happened.
  */
-export const shopIssueMessageSchema = z.object({
-  body: z.string().trim().min(1, 'Écrivez votre message').max(2000),
-});
+export const shopIssueMessageSchema = z
+  .object({
+    body: z.string().trim().max(2000).default(''),
+    /** Paths the API issued under this order, three at most. */
+    attachments: z.array(z.string().min(1).max(200)).max(3, '3 photos au maximum').optional(),
+  })
+  .refine((v) => v.body.length > 0 || (v.attachments?.length ?? 0) > 0, { message: 'Écrivez un message ou joignez une photo', path: ['body'] });
 
 export type ShopIssueMessageInput = z.infer<typeof shopIssueMessageSchema>;
+
+/** Asking where to put one photo of a report: its format — what every reader of the thread can draw. */
+export const shopIssueUploadSchema = mediaImageUploadSchema;
+export type ShopIssueUploadInput = MediaImageUploadInput;
 
 // ── approval queues ─────────────────────────────────────────────────────────
 

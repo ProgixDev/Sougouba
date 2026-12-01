@@ -68,6 +68,11 @@ export const shopIssues = {
     send: 'Envoyer',
     sending: 'Envoi…',
     failed: 'Message non envoyé. Veuillez réessayer.',
+    /** Photos on a report or a message — `ShopIssuePhotoPicks`. */
+    addPhotos: 'Ajouter des photos',
+    removePhoto: 'Retirer cette photo',
+    tooMany: '3 photos au maximum.',
+    photosHint: 'Jusqu’à 3 photos (JPEG, PNG ou WebP, 8 Mo chacune). Seuls Sougouba et le commerce les voient.',
     /** The back office's box. */
     adminLabel: 'Répondre au commerce',
     adminPlaceholder: 'Posez une question, ou dites ce qui est en cours…',

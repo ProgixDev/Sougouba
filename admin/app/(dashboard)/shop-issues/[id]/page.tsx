@@ -14,7 +14,7 @@ import { Avatar } from '@/components/insights/Insights';
 import { OrderContextCard } from '@/components/orders/OrderContextCard';
 import { ShopIssueComposer, ShopIssueThread, shopIssueThreadOf } from '@/components/orders/ShopIssueThread';
 import { useToast } from '@/components/Toast';
-import { getShopIssue, replyToShopIssue, resolveShopIssue } from '@/lib/api/shopIssues';
+import { getShopIssue, replyToShopIssue, resolveShopIssue, uploadShopIssuePhoto } from '@/lib/api/shopIssues';
 import { courierIssueStatusMeta, SHOP_ISSUE_REASON_LABELS } from '@/lib/statusMeta';
 import { formatDateTime } from '@/lib/format';
 import { t, useLocale } from '@/lib/i18n';
@@ -86,9 +86,9 @@ export default function ShopIssueDetailPage() {
     }
   }
 
-  /** A message to the shop, the report staying open. The server answers with the report as it then stands. */
-  async function handleReply(body: string) {
-    setIssue(await replyToShopIssue(issue!.orderId, body));
+  /** A message to the shop — words, photos or both — the report staying open. The server answers with the report as it then stands. */
+  async function handleReply(body: string, attachments: string[]) {
+    setIssue(await replyToShopIssue(issue!.orderId, body, attachments));
     toast('success', t('shopIssues.detail.replied'));
   }
 
@@ -138,6 +138,7 @@ export default function ShopIssueDetailPage() {
                   label={t('shopIssues.thread.adminLabel')}
                   placeholder={t('shopIssues.thread.adminPlaceholder')}
                   hint={t('shopIssues.thread.adminHint')}
+                  upload={(file) => uploadShopIssuePhoto(issue.orderId, file)}
                   onSend={handleReply}
                 />
               </div>

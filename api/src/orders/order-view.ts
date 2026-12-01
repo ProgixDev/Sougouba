@@ -3,7 +3,7 @@ import { completeThread, loadDisputeThreads, type DisputeMessageView } from './d
 import { camelize } from '../db/case.js';
 import { unwrap } from '../db/unwrap.js';
 import { roundCad } from './pricing.js';
-import { shopIssueMessagesFor, shopIssueThread } from './shop-issue-thread.js';
+import { loadShopIssueThreads, shopIssueThread, type ShopIssueEnds } from './shop-issue-thread.js';
 import { refundShareOf, splitOrder } from './split.js';
 
 /**
@@ -165,7 +165,7 @@ let warnedMissingShopIssues = false;
 async function shopIssuesFor(db: Db, orderIds: string[]): Promise<Record<string, unknown>[]> {
   const { data, error } = await db
     .from('vendor_issues')
-    .select('order_id, reason, message, at, status, resolution, resolved_at, awaiting_shop')
+    .select('order_id, reason, message, at, status, resolution, resolved_at, awaiting_shop, attachments')
     .in('order_id', orderIds);
   if (error) {
     if (MISSING_TABLE.has(error.code)) {
@@ -259,8 +259,9 @@ export async function hydrateOrders(
     camelize<Record<string, any>[]>(cards).map((c) => [c.id as string, { ...c, rating: Number(c.rating) }])
   );
 
-  // What was said on the shops' reports after their first words (0082) — read only for the orders that have one.
-  const shopThreads = await shopIssueMessagesFor(db, shopIssues.map((i) => i.order_id as string));
+  // The conversations on the shops' reports (0082), photos signed (0083) — read only for the orders that have one.
+  const reports = camelize<(ShopIssueEnds & { orderId: string } & Record<string, any>)[]>(shopIssues);
+  const shopThreads = await loadShopIssueThreads(db, reports);
 
   const parts = new Map<string, Parts>();
   for (const id of ids) {
@@ -308,15 +309,16 @@ export async function hydrateOrders(
     const { orderId, ...rest } = issue;
     parts.get(orderId)!.courierIssue = rest;
   }
-  for (const issue of camelize<Record<string, any>[]>(shopIssues)) {
-    const { orderId, awaitingShop, ...rest } = issue;
+  for (const issue of reports) {
+    // The report's own photos are in the first line of the thread, signed: the bare paths are nobody's to read.
+    const { orderId, awaitingShop, attachments: _paths, ...rest } = issue;
     parts.get(orderId)!.shopIssue = {
       ...rest,
       // Whose turn it is on an open report, and the whole conversation: the
       // first words, what followed, the closing answer. `message` and
       // `resolution` stay beside them for an app from before the conversation.
       awaitingShop: Boolean(awaitingShop),
-      messages: shopIssueThread(rest as { message: string; at: string; resolution: string | null; resolvedAt: string | null }, shopThreads.get(orderId)),
+      messages: shopThreads.get(orderId) ?? shopIssueThread(issue),
     };
   }
   for (const review of reviews) {

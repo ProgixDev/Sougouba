@@ -50,7 +50,7 @@ export function DisputeThread({ dispute, viewer }: DisputeThreadProps) {
         <Decision dispute={dispute} explanation={dispute.resolution ?? ''} at={dispute.resolvedAt ?? null} />
       ) : null}
 
-      <PhotoViewer uri={viewing} onClose={() => setViewing(null)} label={t('domain.disputeThread.viewPhoto')} />
+      <DisputePhotoViewer uri={viewing} onClose={() => setViewing(null)} label={t('domain.disputeThread.viewPhoto')} />
     </View>
   );
 }
@@ -105,7 +105,7 @@ function Bubble({
       {message.attachments.length > 0 ? (
         <View className="flex-row flex-wrap gap-2 pt-0.5">
           {message.attachments.map((photo) => (
-            <Thumb key={photo.path} photo={photo} onView={onView} />
+            <DisputePhotoThumb key={photo.path} photo={photo} onView={onView} />
           ))}
         </View>
       ) : null}
@@ -113,7 +113,8 @@ function Bubble({
   );
 }
 
-function Thumb({ photo, onView }: { photo: DisputeAttachment; onView: (uri: string) => void }) {
+/** One photo of a thread: a tile that opens it — or, with no link, a tile that says a photo is there. Also a shop report's (`ShopIssueCard`). */
+export function DisputePhotoThumb({ photo, onView }: { photo: DisputeAttachment; onView: (uri: string) => void }) {
   const t = useT();
   const colors = useThemeColors();
   const url = photo.url;
@@ -175,7 +176,7 @@ function Decision({ dispute, explanation, at }: { dispute: OrderDispute; explana
 }
 
 /** One photo, as large as the screen allows. A tap anywhere closes it. */
-function PhotoViewer({ uri, onClose, label }: { uri: string | null; onClose: () => void; label: string }) {
+export function DisputePhotoViewer({ uri, onClose, label }: { uri: string | null; onClose: () => void; label: string }) {
   const insets = useSafeAreaInsets();
   return (
     <Modal visible={uri !== null} transparent animationType="fade" onRequestClose={onClose}>

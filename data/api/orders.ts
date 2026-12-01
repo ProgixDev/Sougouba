@@ -323,9 +323,19 @@ export async function replyToDispute(orderId: ID, message: string, attachments?:
  */
 export async function reportShopIssue(
   orderId: ID,
-  input: { reason: ShopIssueReason; message: string }
+  input: { reason: ShopIssueReason; message: string; attachments?: string[] }
 ): Promise<ShopIssue> {
   return api<ShopIssue>(`/vendors/me/orders/${orderId}/issue`, { method: 'POST', body: input });
+}
+
+/**
+ * Send one photo of the shop's report to Storage and return the path the
+ * report, or a message added to it, then carries. The same two hops as a
+ * dispute's photo: the API signs a one-shot upload URL under this order, the
+ * bytes go straight to Storage.
+ */
+export async function uploadShopIssuePhoto(orderId: ID, image: PickedImage, contentType: MediaImageType): Promise<string> {
+  return uploadMediaImage(`/vendors/me/orders/${orderId}/issue/upload`, image, contentType);
 }
 
 /**
@@ -334,8 +344,11 @@ export async function reportShopIssue(
  * with the report as it then stands, conversation included. A closed report
  * refuses (409), and that refusal throws with the server's sentence.
  */
-export async function replyToShopIssue(orderId: ID, body: string): Promise<ShopIssue> {
-  return api<ShopIssue>(`/vendors/me/orders/${orderId}/issue/messages`, { method: 'POST', body: { body } });
+export async function replyToShopIssue(orderId: ID, body: string, attachments: string[] = []): Promise<ShopIssue> {
+  return api<ShopIssue>(`/vendors/me/orders/${orderId}/issue/messages`, {
+    method: 'POST',
+    body: { body, ...(attachments.length ? { attachments } : {}) },
+  });
 }
 
 async function tryPost<T>(path: string, body: unknown, method: 'POST' | 'PATCH' = 'POST'): Promise<T | undefined> {
