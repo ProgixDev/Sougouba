@@ -70,18 +70,36 @@ describe('when a closed shop opens next', () => {
 
 describe('what a shopper is told', () => {
   it('says when they can order, the way an hour is written in Quebec', () => {
-    expect(closedShopMessage('Marché Teranga', { daysAhead: 0, day: 2, open: '09:00' })).toBe(
+    expect(closedShopMessage('Marché Teranga', { daysAhead: 0, day: 2, open: '09:00' }).message).toBe(
       'Marché Teranga est fermé pour le moment : vous pourrez commander aujourd’hui à 9 h.'
     );
-    expect(closedShopMessage('Marché Teranga', { daysAhead: 1, day: 3, open: '09:30' })).toBe(
+    expect(closedShopMessage('Marché Teranga', { daysAhead: 1, day: 3, open: '09:30' }).message).toBe(
       'Marché Teranga est fermé pour le moment : vous pourrez commander demain à 9 h 30.'
     );
-    expect(closedShopMessage('Marché Teranga', { daysAhead: 2, day: 1, open: '10:00' })).toBe(
+    expect(closedShopMessage('Marché Teranga', { daysAhead: 2, day: 1, open: '10:00' }).message).toBe(
       'Marché Teranga est fermé pour le moment : vous pourrez commander lundi à 10 h.'
     );
   });
 
+  it('says it in English too, the way an hour is written there', () => {
+    expect(closedShopMessage('Marché Teranga', { daysAhead: 0, day: 2, open: '09:00' }).en).toBe(
+      'Marché Teranga is closed for now: you can order today at 9 a.m.'
+    );
+    expect(closedShopMessage('Marché Teranga', { daysAhead: 1, day: 3, open: '13:30' }).en).toBe(
+      'Marché Teranga is closed for now: you can order tomorrow at 1:30 p.m.'
+    );
+    expect(closedShopMessage('Marché Teranga', { daysAhead: 2, day: 1, open: '12:00' }).en).toBe(
+      'Marché Teranga is closed for now: you can order on Monday at 12 p.m.'
+    );
+    expect(closedShopMessage('Marché Teranga', { daysAhead: 3, day: 4, open: '00:15' }).en).toBe(
+      'Marché Teranga is closed for now: you can order on Thursday at 12:15 a.m.'
+    );
+  });
+
   it('does not invent a time for a shop that lists none', () => {
-    expect(closedShopMessage('Marché Teranga', null)).toBe('Marché Teranga est fermé pour le moment. Vous ne pouvez pas commander.');
+    expect(closedShopMessage('Marché Teranga', null)).toEqual({
+      message: 'Marché Teranga est fermé pour le moment. Vous ne pouvez pas commander.',
+      en: 'Marché Teranga is closed for now. You cannot order.',
+    });
   });
 });

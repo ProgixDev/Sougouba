@@ -12,6 +12,7 @@ import { camelize } from '../db/case.js';
 import { DB } from '../db/db.module.js';
 import { unwrap, unwrapRpc } from '../db/unwrap.js';
 import type { CreateSpecialtyInput, UpdateSpecialtyInput } from './dto/admin.dto.js';
+import { both } from '../common/i18n/bilingual.js';
 
 export interface AdminSpecialty {
   id: string;
@@ -90,7 +91,7 @@ export class SpecialtiesAdminService {
     const current = await unwrap<Record<string, unknown> | null>(
       this.db.from('specialties').select('*').eq('id', id).maybeSingle()
     );
-    if (!current) throw new NotFoundException('Specialty not found');
+    if (!current) throw new NotFoundException(both('Spécialité introuvable', 'Specialty not found'));
     const before = camelize<AdminSpecialty>(current);
     await this.save(adminId, {
       p_id: id,
@@ -108,18 +109,21 @@ export class SpecialtiesAdminService {
     return unwrapRpc<Record<string, unknown>>(
       this.db.rpc('admin_specialty_save', { p_admin_id: adminId, ...args } as never),
       (error) => {
-        if (error.code === NOT_FOUND) throw new NotFoundException('Specialty not found');
+        if (error.code === NOT_FOUND) throw new NotFoundException(both('Spécialité introuvable', 'Specialty not found'));
         if (error.code === UNIQUE_VIOLATION) {
-          throw new ConflictException('Une spécialité porte déjà ce nom. Choisissez-en un autre.');
+          throw new ConflictException(both(
+            'Une spécialité porte déjà ce nom. Choisissez-en un autre.',
+            'A specialty already has this name. Choose another.'
+          ));
         }
-        throw new InternalServerErrorException('Database request failed');
+        throw new InternalServerErrorException(both('La requête à la base de données a échoué', 'Database request failed'));
       }
     );
   }
 
   private async one(id: string): Promise<AdminSpecialty> {
     const found = (await this.list()).find((s) => s.id === id);
-    if (!found) throw new NotFoundException('Specialty not found');
+    if (!found) throw new NotFoundException(both('Spécialité introuvable', 'Specialty not found'));
     return found;
   }
 }

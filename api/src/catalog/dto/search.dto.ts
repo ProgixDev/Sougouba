@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { bothText } from '../../common/i18n/bilingual.js';
 
 /**
  * `GET /search/suggestions?q=` — what the search panel asks as the shopper
@@ -13,7 +14,7 @@ import { z } from 'zod';
  * raise to walk the catalogue through an endpoint built for eight rows.
  */
 export const searchSuggestSchema = z.object({
-  q: z.string().trim().min(2, 'Tapez au moins 2 lettres').max(60, 'Recherche trop longue'),
+  q: z.string().trim().min(2, bothText('Tapez au moins 2 lettres', 'Type at least 2 letters')).max(60, bothText('Recherche trop longue', 'Search too long')),
 });
 
 export type SearchSuggestQuery = z.infer<typeof searchSuggestSchema>;

@@ -7,6 +7,7 @@ import { camelize, snakeize } from '../db/case.js';
 import { DB } from '../db/db.module.js';
 import { unwrap } from '../db/unwrap.js';
 import type { UpdateMeInput } from './dto/update-me.dto.js';
+import { both } from '../common/i18n/bilingual.js';
 
 /** Public bucket, one folder per account (`0006_avatars_bucket_and_policies.sql`). */
 export const AVATARS_BUCKET = 'avatars';
@@ -26,7 +27,7 @@ export class MeService {
     // transaction Supabase Auth creates the account in — but a caller with a
     // valid token and no matching profile is a real, if impossible-in-theory,
     // state worth a clear error over a null-shaped 200.
-    if (!profile) throw new NotFoundException('No profile for this account');
+    if (!profile) throw new NotFoundException(both('Aucun profil pour ce compte', 'No profile for this account'));
     return camelize<Profile>(profile);
   }
 
@@ -58,7 +59,10 @@ export class MeService {
   async setRole(userId: string, role: 'customer' | 'business' | 'courier') {
     const profile = await this.getMe(userId);
     if (profile.role !== null) {
-      throw new ConflictException(`Role is already set to "${profile.role}" and cannot be changed here.`);
+      throw new ConflictException(both(
+        `Le rôle de ce compte est déjà « ${profile.role} » et ne peut pas être changé ici.`,
+        `Role is already set to "${profile.role}" and cannot be changed here.`
+      ));
     }
     const updated = await unwrap<Tables<'profiles'>>(
       this.db

@@ -14,6 +14,7 @@ import {
   type LedgerMovement,
 } from './loyalty-rules.js';
 import { SettingsService } from './settings.service.js';
+import { both } from '../common/i18n/bilingual.js';
 
 /**
  * The Points Sougouba ledger.
@@ -67,7 +68,7 @@ export class LoyaltyService {
       .order('created_at', { ascending: false })
       .order('id', { ascending: false })
       .range(offset, offset + limit - 1);
-    if (error) throw new InternalServerErrorException('Database request failed');
+    if (error) throw new InternalServerErrorException(both('La requête à la base de données a échoué', 'Database request failed'));
     const items = camelize<unknown[]>(data ?? []);
     // The bare array is what builds already installed expect; `paged` opts in.
     return paged ? { items, total: count ?? 0, limit, offset } : items;
@@ -259,5 +260,5 @@ const UNIQUE_VIOLATION = '23505';
  */
 function unexpectedDbError(error: PostgrestError): Error {
   console.error('[postgrest]', error.code, error.message, error.details ?? '', error.hint ?? '');
-  return new InternalServerErrorException('Database request failed');
+  return new InternalServerErrorException(both('La requête à la base de données a échoué', 'Database request failed'));
 }

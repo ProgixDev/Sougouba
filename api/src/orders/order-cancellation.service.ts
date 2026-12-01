@@ -13,10 +13,11 @@ import type { Db } from '../db/client.js';
 import { DB } from '../db/db.module.js';
 import { unwrap, unwrapRpc } from '../db/unwrap.js';
 import { NotifyService } from '../notifications/notify.service.js';
-import { canCancelAs, SYSTEM_CANCEL_FROM, type CancelActor, type OrderStatus, type SystemCancelReason } from './order-status.js';
+import { canCancelAs, statusWords, SYSTEM_CANCEL_FROM, type CancelActor, type OrderStatus, type SystemCancelReason } from './order-status.js';
 import { PaymentsService } from './payments.service.js';
 import { toStripeAmount } from './pricing.js';
 import { ReceiptsService } from './receipts/receipts.service.js';
+import { both } from '../common/i18n/bilingual.js';
 
 /** What a cancellation did, for whoever asked for it. */
 export interface CancellationOutcome {
@@ -83,8 +84,11 @@ export class OrderCancellationService {
       // shopper reads, and they read it on the button they just pressed.
       throw new ForbiddenException(
         order.status === 'cancelled'
-          ? 'Cette commande est déjà annulée.'
-          : 'La boutique a déjà accepté cette commande : elle ne peut plus être annulée ici. Contactez l’assistance.'
+          ? both('Cette commande est déjà annulée.', 'This order is already cancelled.')
+          : both(
+            'La boutique a déjà accepté cette commande : elle ne peut plus être annulée ici. Contactez l’assistance.',
+            'The shop has already accepted this order: it can no longer be cancelled here. Contact support.'
+          )
       );
     }
     return this.cancel(order, { by: 'customer', byId: customerId, reason: input.reason, note: input.note ?? null });
@@ -94,7 +98,10 @@ export class OrderCancellationService {
   async byMerchant(ownerId: string, vendorId: string, orderId: string): Promise<CancellationOutcome> {
     const order = await this.find(orderId, { column: 'vendor_id', value: vendorId });
     if (!canCancelAs(order.status, 'merchant')) {
-      throw new ForbiddenException(`An order that is "${order.status}" can no longer be cancelled here`);
+      const [fr, en] = statusWords(order.status);
+      throw new ForbiddenException(
+        both(`Une commande « ${fr} » ne peut plus être annulée ici`, `An order that is "${en}" can no longer be cancelled here`)
+      );
     }
     return this.cancel(order, { by: 'merchant', byId: ownerId, reason: null, note: null });
   }
@@ -105,8 +112,8 @@ export class OrderCancellationService {
     if (!canCancelAs(order.status, 'admin')) {
       throw new ConflictException(
         order.status === 'cancelled'
-          ? 'This order is already cancelled'
-          : 'A delivered order cannot be cancelled — refund it instead'
+          ? both('Cette commande est déjà annulée', 'This order is already cancelled')
+          : both('Une commande livrée ne peut pas être annulée — remboursez-la plutôt', 'A delivered order cannot be cancelled — refund it instead')
       );
     }
     return this.cancel(order, { by: 'admin', byId: adminId, reason: null, note: reason });
@@ -138,7 +145,7 @@ export class OrderCancellationService {
     // Scoped in the query, so somebody else's order id answers exactly like one that does not exist.
     if (owner) query = query.eq(owner.column, owner.value);
     const order = await unwrap<OrderRow | null>(query.maybeSingle() as never);
-    if (!order) throw new NotFoundException('Order not found');
+    if (!order) throw new NotFoundException(both('Commande introuvable', 'Order not found'));
     return order;
   }
 
@@ -148,7 +155,10 @@ export class OrderCancellationService {
   ): Promise<CancellationOutcome> {
     const moved = (error: PostgrestError): never => {
       if (error.code === STATUS_MOVED) {
-        throw new ConflictException('Cette commande vient de changer d’état. Rechargez-la avant de réessayer.');
+        throw new ConflictException(both(
+          'Cette commande vient de changer d’état. Rechargez-la avant de réessayer.',
+          'This order has just changed status. Reload it before trying again.'
+        ));
       }
       throw unexpectedDbError(error);
     };
@@ -268,5 +278,5 @@ const STATUS_MOVED = 'SGB04';
  */
 function unexpectedDbError(error: PostgrestError): Error {
   console.error('[postgrest]', error.code, error.message, error.details ?? '', error.hint ?? '');
-  return new InternalServerErrorException('Database request failed');
+  return new InternalServerErrorException(both('La requête à la base de données a échoué', 'Database request failed'));
 }

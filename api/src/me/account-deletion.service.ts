@@ -13,6 +13,7 @@ import { COURIER_DOCUMENTS_BUCKET, MERCHANT_DOCUMENTS_BUCKET } from '../catalog/
 import type { Db } from '../db/client.js';
 import { DB } from '../db/db.module.js';
 import { unwrap, unwrapVoid } from '../db/unwrap.js';
+import { both } from '../common/i18n/bilingual.js';
 
 /** PostgREST's "no such table in the schema cache", and Postgres's own "undefined table". */
 function isMissingTable(error: { code?: string }): boolean {
@@ -74,11 +75,14 @@ export class AccountDeletionService {
     const profile = await unwrap<{ role: string | null } | null>(
       this.db.from('profiles').select('role').eq('id', userId).maybeSingle()
     );
-    if (!profile) throw new NotFoundException('No profile for this account');
+    if (!profile) throw new NotFoundException(both('Aucun profil pour ce compte', 'No profile for this account'));
     // An administrator leaving is an offboarding decision, not a button in a
     // phone app — and the last one deleting themselves would lock the back office.
     if (profile.role === 'admin') {
-      throw new ForbiddenException('Un compte administrateur ne peut pas être supprimé depuis l’application.');
+      throw new ForbiddenException(both(
+        'Un compte administrateur ne peut pas être supprimé depuis l’application.',
+        'An administrator account cannot be deleted from the app.'
+      ));
     }
 
     // Looked up by ownership rather than through `profiles.vendor_id` /
@@ -123,7 +127,10 @@ export class AccountDeletionService {
     const { error } = await this.db.auth.admin.deleteUser(userId, true);
     if (error) {
       this.logger.error(`Auth soft-delete failed for ${userId}: ${error.message}`);
-      throw new InternalServerErrorException('La suppression n’a pas pu être finalisée. Réessayez.');
+      throw new InternalServerErrorException(both(
+        'La suppression n’a pas pu être finalisée. Réessayez.',
+        'The deletion could not be completed. Try again.'
+      ));
     }
 
     this.logger.log(`Account ${userId} deleted at its holder's request`);
@@ -140,7 +147,10 @@ export class AccountDeletionService {
     );
     if (asCustomer.length > 0) {
       throw new ConflictException(
-        'Vous avez une commande en cours. Attendez sa livraison ou son annulation avant de supprimer votre compte.'
+        both(
+          'Vous avez une commande en cours. Attendez sa livraison ou son annulation avant de supprimer votre compte.',
+          'You have an order in progress. Wait for it to be delivered or cancelled before deleting your account.'
+        )
       );
     }
 
@@ -150,7 +160,10 @@ export class AccountDeletionService {
       );
       if (asVendor.length > 0) {
         throw new ConflictException(
-          'Votre commerce a des commandes en cours. Terminez-les avant de supprimer votre compte.'
+          both(
+            'Votre commerce a des commandes en cours. Terminez-les avant de supprimer votre compte.',
+            'Your shop has orders in progress. Finish them before deleting your account.'
+          )
         );
       }
     }
@@ -169,7 +182,10 @@ export class AccountDeletionService {
             .limit(1)
         );
         if (open.length > 0) {
-          throw new ConflictException('Terminez votre livraison en cours avant de supprimer votre compte.');
+          throw new ConflictException(both(
+            'Terminez votre livraison en cours avant de supprimer votre compte.',
+            'Finish your current delivery before deleting your account.'
+          ));
         }
       }
     }
@@ -214,7 +230,10 @@ export class AccountDeletionService {
     const papers = await this.db.from('courier_documents').delete().eq('courier_id', courierId);
     if (papers.error && !isMissingTable(papers.error)) {
       this.logger.error(`Could not erase the documents of courier ${courierId}: ${papers.error.message}`);
-      throw new InternalServerErrorException('La suppression n’a pas pu être finalisée. Réessayez.');
+      throw new InternalServerErrorException(both(
+        'La suppression n’a pas pu être finalisée. Réessayez.',
+        'The deletion could not be completed. Try again.'
+      ));
     }
     await this.removeFolder(COURIER_DOCUMENTS_BUCKET, `applications/${userId}`);
   }

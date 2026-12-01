@@ -31,6 +31,7 @@ import {
   type ReceiptRegistrationRow,
   type ReceiptVendorRow,
 } from './receipt.js';
+import { both } from '../../common/i18n/bilingual.js';
 
 /** What `orders` gives a receipt beyond the columns it prints. */
 type OrderRow = ReceiptOrderRow & {
@@ -107,14 +108,14 @@ export class ReceiptsService {
     const owned = await unwrap<{ id: string } | null>(
       this.db.from('orders').select('id').eq('id', orderId).eq('customer_id', customerId).maybeSingle()
     );
-    if (!owned) throw new NotFoundException('Order not found');
+    if (!owned) throw new NotFoundException(both('Commande introuvable', 'Order not found'));
     return this.link(orderId, locale);
   }
 
   /** The back office reads any order's receipt — the route's permission is the gate. */
   async linkForAdmin(orderId: string, locale: Locale): Promise<ReceiptLink> {
     const found = await unwrap<{ id: string } | null>(this.db.from('orders').select('id').eq('id', orderId).maybeSingle());
-    if (!found) throw new NotFoundException('Order not found');
+    if (!found) throw new NotFoundException(both('Commande introuvable', 'Order not found'));
     return this.link(orderId, locale);
   }
 
@@ -126,9 +127,12 @@ export class ReceiptsService {
   /** The PDF a link points at. A link that is expired, forged or about a vanished order is simply not found. */
   async pdfForLink(token: string): Promise<{ pdf: Buffer; fileName: string }> {
     const claims = await verifyReceiptLink(token, this.linkKey);
-    if (!claims) throw new NotFoundException('Ce lien a expiré. Rouvrez le reçu depuis votre commande.');
+    if (!claims) throw new NotFoundException(both(
+      'Ce lien a expiré. Rouvrez le reçu depuis votre commande.',
+      'This link has expired. Open the receipt again from your order.'
+    ));
     const loaded = await this.load(claims.orderId);
-    if (!loaded) throw new NotFoundException('Order not found');
+    if (!loaded) throw new NotFoundException(both('Commande introuvable', 'Order not found'));
     return {
       pdf: await renderReceiptPdf(loaded.receipt, claims.locale),
       fileName: receiptFileName(loaded.receipt, claims.locale),
@@ -164,15 +168,24 @@ export class ReceiptsService {
       // The mail server refused or could not be reached. Said as that, rather
       // than as the bare 500 an SMTP error would otherwise surface as.
       this.logger.warn(`Receipt of order ${orderId} could not be resent by admin ${adminId}: ${String(error)}`);
-      throw new ServiceUnavailableException('Le courriel n’a pas pu être envoyé. Réessayez dans un instant.');
+      throw new ServiceUnavailableException(both(
+        'Le courriel n’a pas pu être envoyé. Réessayez dans un instant.',
+        'The email could not be sent. Try again in a moment.'
+      ));
     });
-    if (sent === 'no-order') throw new NotFoundException('Order not found');
+    if (sent === 'no-order') throw new NotFoundException(both('Commande introuvable', 'Order not found'));
     if (sent === 'no-email') {
-      throw new ServiceUnavailableException('Ce compte n’a plus d’adresse courriel : le reçu ne peut pas être envoyé');
+      throw new ServiceUnavailableException(both(
+        'Ce compte n’a plus d’adresse courriel : le reçu ne peut pas être envoyé',
+        'This account no longer has an email address: the receipt cannot be sent'
+      ));
     }
     if (sent === 'too-soon') {
       throw new HttpException(
-        { message: 'Ce reçu vient d’être envoyé. Patientez une minute avant de le renvoyer.' },
+        both(
+          'Ce reçu vient d’être envoyé. Patientez une minute avant de le renvoyer.',
+          'This receipt was just sent. Wait a minute before sending it again.'
+        ),
         HttpStatus.TOO_MANY_REQUESTS
       );
     }
@@ -186,7 +199,10 @@ export class ReceiptsService {
       this.logger.error(
         `Admin ${adminId} resent the receipt of order ${orderId} at ${sent.sentAt}, but it was NOT recorded: ${error.code} ${error.message}`
       );
-      throw new InternalServerErrorException('Le reçu a été envoyé, mais l’envoi n’a pas pu être consigné');
+      throw new InternalServerErrorException(both(
+        'Le reçu a été envoyé, mais l’envoi n’a pas pu être consigné',
+        'The receipt was sent, but the sending could not be recorded'
+      ));
     }
     return sent;
   }

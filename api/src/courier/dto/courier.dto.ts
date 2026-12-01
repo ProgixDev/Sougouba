@@ -3,8 +3,9 @@ import { z } from 'zod';
 import { REGISTRATION_DOCUMENT_TYPES } from '../../catalog/dto/vendor.dto.js';
 import { citySchema, postalCodeSchema, refinePostalCodeCity } from '../../geo/address-validation.js';
 import { isInsuranceExpired } from '../insurance.js';
+import { bothText } from '../../common/i18n/bilingual.js';
 
-const vehicleSchema = z.enum(['bike', 'scooter', 'car'], { message: 'Choisissez un véhicule' });
+const vehicleSchema = z.enum(['bike', 'scooter', 'car'], { message: bothText('Choisissez un véhicule', 'Choose a vehicle') });
 
 /**
  * What a motor vehicle must come with: a plate, a licence, and insurance that
@@ -18,22 +19,22 @@ function refineMotorVehicle(
 ): void {
   if (values.vehicle === 'bike') return;
   if (!values.plate || values.plate.length < 4) {
-    ctx.addIssue({ code: 'custom', path: ['plate'], message: 'Plaque requise' });
+    ctx.addIssue({ code: 'custom', path: ['plate'], message: bothText('Plaque requise', 'Plate required') });
   }
   if (!values.licenceNumber || values.licenceNumber.length < 5) {
-    ctx.addIssue({ code: 'custom', path: ['licenceNumber'], message: 'Numéro de permis requis' });
+    ctx.addIssue({ code: 'custom', path: ['licenceNumber'], message: bothText('Numéro de permis requis', 'Licence number required') });
   }
   if (!values.insurerName || values.insurerName.length < 2) {
-    ctx.addIssue({ code: 'custom', path: ['insurerName'], message: 'Assureur requis' });
+    ctx.addIssue({ code: 'custom', path: ['insurerName'], message: bothText('Assureur requis', 'Insurer required') });
   }
   if (!values.insurancePolicy || values.insurancePolicy.length < 4) {
-    ctx.addIssue({ code: 'custom', path: ['insurancePolicy'], message: 'Numéro de police requis' });
+    ctx.addIssue({ code: 'custom', path: ['insurancePolicy'], message: bothText('Numéro de police requis', 'Policy number required') });
   }
   if (!values.insuranceExpiry || !/^(0[1-9]|1[0-2])\/\d{4}$/.test(values.insuranceExpiry)) {
-    ctx.addIssue({ code: 'custom', path: ['insuranceExpiry'], message: 'Échéance au format MM/AAAA' });
+    ctx.addIssue({ code: 'custom', path: ['insuranceExpiry'], message: bothText('Échéance au format MM/AAAA', 'Expiry as MM/YYYY') });
   } else if (isInsuranceExpired(values.insuranceExpiry)) {
     // A policy that lapsed last month is not cover: "03/2027" means the end of March.
-    ctx.addIssue({ code: 'custom', path: ['insuranceExpiry'], message: 'Cette police est échue' });
+    ctx.addIssue({ code: 'custom', path: ['insuranceExpiry'], message: bothText('Cette police est échue', 'This policy has expired') });
   }
 }
 
@@ -51,7 +52,7 @@ export type CourierDocumentKind = (typeof COURIER_DOCUMENT_KINDS)[number];
 export const courierDocumentUploadSchema = z.object({
   kind: z.enum(COURIER_DOCUMENT_KINDS),
   contentType: z.enum(Object.keys(REGISTRATION_DOCUMENT_TYPES) as [keyof typeof REGISTRATION_DOCUMENT_TYPES], {
-    message: 'Format accepté : PDF, JPEG, PNG ou HEIC',
+    message: bothText('Format accepté : PDF, JPEG, PNG ou HEIC', 'Accepted formats: PDF, JPEG, PNG or HEIC'),
   }),
 });
 
@@ -72,15 +73,15 @@ export type CourierDocumentUploadInput = z.infer<typeof courierDocumentUploadSch
  */
 export const applyCourierSchema = z
   .object({
-    fullName: z.string().trim().min(2, 'Nom complet requis'),
+    fullName: z.string().trim().min(2, bothText('Nom complet requis', 'Full name required')),
     phone: z
       .string()
       .trim()
-      .min(10, 'Numéro de téléphone requis')
+      .min(10, bothText('Numéro de téléphone requis', 'Phone number required'))
       // Deliberately loose: Québec numbers get written +1 514…, (514) …, 514-…
       // and all three are the same number. Rejecting a real number over its
       // spacing is a worse failure than accepting a badly formatted one.
-      .regex(/^[\d\s()+.-]+$/, 'Numéro de téléphone invalide'),
+      .regex(/^[\d\s()+.-]+$/, bothText('Numéro de téléphone invalide', 'Invalid phone number')),
     city: citySchema,
     postalCode: postalCodeSchema,
 
@@ -123,10 +124,10 @@ export const updateCourierSchema = z
     // on file says, so it changes only through a request an administrator
     // approves (`courierChangeRequestSchema`, migration 0084). A name sent
     // here is dropped, as any field this schema does not know is.
-    phone: z.string().trim().min(10).regex(/^[\d\s()+.-]+$/, 'Numéro de téléphone invalide').optional(),
+    phone: z.string().trim().min(10).regex(/^[\d\s()+.-]+$/, bothText('Numéro de téléphone invalide', 'Invalid phone number')).optional(),
     photoUrl: z.string().trim().optional(),
   })
-  .refine((v) => Object.keys(v).length > 0, 'Aucun champ à modifier');
+  .refine((v) => Object.keys(v).length > 0, bothText('Aucun champ à modifier', 'No field to change'));
 
 export type UpdateCourierInput = z.infer<typeof updateCourierSchema>;
 
@@ -142,7 +143,7 @@ export type UpdateCourierInput = z.infer<typeof updateCourierSchema>;
  */
 export const courierChangeRequestSchema = z
   .object({
-    fullName: z.string().trim().min(2, 'Nom complet requis').max(120),
+    fullName: z.string().trim().min(2, bothText('Nom complet requis', 'Full name required')).max(120),
     vehicle: vehicleSchema,
     plate: z.string().trim().max(20).optional(),
     licenceNumber: z.string().trim().max(40).optional(),
@@ -175,7 +176,7 @@ export const setShiftSchema = z
   .superRefine((values, ctx) => {
     if (!values.isOnline) return;
     if (values.lat === undefined || values.lng === undefined) {
-      ctx.addIssue({ code: 'custom', path: ['lat'], message: 'Position requise pour passer en ligne' });
+      ctx.addIssue({ code: 'custom', path: ['lat'], message: bothText('Position requise pour passer en ligne', 'Location required to go online') });
     }
   });
 
@@ -193,9 +194,9 @@ export type LocationPingInput = z.infer<typeof locationPingSchema>;
 
 export const completeDeliverySchema = z
   .object({
-    method: z.enum(['photo', 'signature', 'pin'], { message: 'Méthode de preuve requise' }),
+    method: z.enum(['photo', 'signature', 'pin'], { message: bothText('Méthode de preuve requise', 'Proof method required') }),
     /** Required for `pin` — the four digits the shopper reads out. */
-    pin: z.string().trim().regex(/^\d{4}$/, 'NIP à 4 chiffres').optional(),
+    pin: z.string().trim().regex(/^\d{4}$/, bothText('NIP à 4 chiffres', '4-digit PIN')).optional(),
     /**
      * Storage path for `photo` and `signature`. The mock captured both and
      * persisted neither — `ProofCapture`'s own comment says the drawn strokes
@@ -207,13 +208,13 @@ export const completeDeliverySchema = z
   })
   .superRefine((values, ctx) => {
     if (values.method === 'pin' && !values.pin) {
-      ctx.addIssue({ code: 'custom', path: ['pin'], message: 'NIP requis' });
+      ctx.addIssue({ code: 'custom', path: ['pin'], message: bothText('NIP requis', 'PIN required') });
     }
     // Photo and signature both mean "there is an image"; completing with
     // neither an image nor a PIN would be a delivery with no proof at all,
     // which is exactly the state a dispute turns on.
     if (values.method !== 'pin' && !values.imagePath) {
-      ctx.addIssue({ code: 'custom', path: ['imagePath'], message: 'Preuve requise' });
+      ctx.addIssue({ code: 'custom', path: ['imagePath'], message: bothText('Preuve requise', 'Proof required') });
     }
   });
 
@@ -229,7 +230,7 @@ export const PROOF_PHOTO_TYPES = {
 /** A signed upload URL for the photo proof — asked for once the courier has taken the picture. */
 export const proofUploadSchema = z.object({
   contentType: z.enum(Object.keys(PROOF_PHOTO_TYPES) as [keyof typeof PROOF_PHOTO_TYPES], {
-    message: 'Format accepté : JPEG, PNG ou HEIC',
+    message: bothText('Format accepté : JPEG, PNG ou HEIC', 'Accepted formats: JPEG, PNG or HEIC'),
   }),
 });
 
@@ -251,8 +252,8 @@ export const signatureSchema = z.object({
   width: z.number().positive().max(4000),
   height: z.number().positive().max(4000),
   paths: z
-    .array(z.string().max(20_000).regex(SIGNATURE_PATH, 'Tracé invalide'))
-    .min(1, 'Signature requise')
+    .array(z.string().max(20_000).regex(SIGNATURE_PATH, bothText('Tracé invalide', 'Invalid signature drawing')))
+    .min(1, bothText('Signature requise', 'Signature required'))
     .max(200),
 });
 
@@ -271,12 +272,12 @@ export const RELEASE_REASONS = ['vehicle_problem', 'too_far', 'shop_delay', 'per
 
 export const releaseRunSchema = z
   .object({
-    reason: z.enum(RELEASE_REASONS, { message: 'Choisissez un motif' }),
-    note: z.string().trim().max(500, 'Trop long').optional(),
+    reason: z.enum(RELEASE_REASONS, { message: bothText('Choisissez un motif', 'Choose a reason') }),
+    note: z.string().trim().max(500, bothText('Trop long', 'Too long')).optional(),
   })
   .superRefine((value, ctx) => {
     if (value.reason === 'other' && (value.note ?? '').length < 5) {
-      ctx.addIssue({ code: 'custom', path: ['note'], message: 'Précisez le motif en quelques mots' });
+      ctx.addIssue({ code: 'custom', path: ['note'], message: bothText('Précisez le motif en quelques mots', 'Give the reason in a few words') });
     }
   });
 

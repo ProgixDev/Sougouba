@@ -4,6 +4,7 @@ import { isTimeZone } from '../../billing/payout-schedule.js';
 import { paginationSchema } from '../../catalog/dto/query.dto.js';
 import { mediaImageUploadSchema, type MediaImageUploadInput } from '../../catalog/media-paths.js';
 import { PERMISSIONS, type Permission } from '../permissions.js';
+import { bothText } from '../../common/i18n/bilingual.js';
 
 /**
  * `GET /admin/orders`.
@@ -71,8 +72,8 @@ export type DisputeQuery = z.infer<typeof disputeQuerySchema>;
  */
 export const resolveDisputeSchema = z
   .object({
-    outcome: z.enum(['resolved', 'rejected'], { message: 'Issue requise' }),
-    note: z.string().trim().min(5, 'Expliquez la décision').max(2000),
+    outcome: z.enum(['resolved', 'rejected'], { message: bothText('Issue requise', 'Outcome required') }),
+    note: z.string().trim().min(5, bothText('Expliquez la décision', 'Explain the decision')).max(2000),
     /**
      * Optional refund, in dollars. Absent means "decision recorded, no money
      * moves" — which is a real outcome: a merchant may make it right directly,
@@ -85,7 +86,7 @@ export const resolveDisputeSchema = z
       ctx.addIssue({
         code: 'custom',
         path: ['refundAmountCad'],
-        message: 'Un litige rejeté ne peut pas être remboursé',
+        message: bothText('Un litige rejeté ne peut pas être remboursé', 'A rejected dispute cannot be refunded'),
       });
     }
   });
@@ -98,8 +99,8 @@ export type ResolveDisputeInput = z.infer<typeof resolveDisputeSchema>;
  * question in the thread.
  */
 export const askDisputeSchema = z.object({
-  to: z.enum(['customer', 'merchant'], { message: 'Choisissez à qui poser la question' }),
-  message: z.string().trim().min(5, 'Écrivez votre question').max(2000),
+  to: z.enum(['customer', 'merchant'], { message: bothText('Choisissez à qui poser la question', 'Choose who to ask') }),
+  message: z.string().trim().min(5, bothText('Écrivez votre question', 'Write your question')).max(2000),
 });
 
 export type AskDisputeInput = z.infer<typeof askDisputeSchema>;
@@ -115,7 +116,7 @@ export const courierIssueQuerySchema = paginationSchema.extend({
 export type CourierIssueQuery = z.infer<typeof courierIssueQuerySchema>;
 
 export const resolveCourierIssueSchema = z.object({
-  note: z.string().trim().min(5, 'Expliquez la résolution').max(2000),
+  note: z.string().trim().min(5, bothText('Expliquez la résolution', 'Explain the resolution')).max(2000),
 });
 
 export type ResolveCourierIssueInput = z.infer<typeof resolveCourierIssueSchema>;
@@ -123,9 +124,9 @@ export type ResolveCourierIssueInput = z.infer<typeof resolveCourierIssueSchema>
 /** A courier reports what stopped a delivery. Ported from the mock's `reportCourierIssue`. */
 export const reportCourierIssueSchema = z.object({
   reason: z.enum(['customer_absent', 'wrong_address', 'access_problem', 'shop_not_ready', 'order_incomplete', 'other'], {
-    message: 'Choisissez un motif',
+    message: bothText('Choisissez un motif', 'Choose a reason'),
   }),
-  message: z.string().trim().min(5, 'Décrivez le problème').max(2000),
+  message: z.string().trim().min(5, bothText('Décrivez le problème', 'Describe the problem')).max(2000),
 });
 
 export type ReportCourierIssueInput = z.infer<typeof reportCourierIssueSchema>;
@@ -138,11 +139,11 @@ export type ReportCourierIssueInput = z.infer<typeof reportCourierIssueSchema>;
  */
 export const reportShopIssueSchema = z.object({
   reason: z.enum(['courier_late', 'courier_conduct', 'customer', 'payment', 'other'], {
-    message: 'Choisissez un motif',
+    message: bothText('Choisissez un motif', 'Choose a reason'),
   }),
-  message: z.string().trim().min(5, 'Décrivez le problème').max(2000),
+  message: z.string().trim().min(5, bothText('Décrivez le problème', 'Describe the problem')).max(2000),
   /** Photos sent with the report (0083): paths the API issued under this order, three at most. */
-  attachments: z.array(z.string().min(1).max(200)).max(3, '3 photos au maximum').optional(),
+  attachments: z.array(z.string().min(1).max(200)).max(3, bothText('3 photos au maximum', '3 photos at most')).optional(),
 });
 
 export type ReportShopIssueInput = z.infer<typeof reportShopIssueSchema>;
@@ -165,9 +166,12 @@ export const shopIssueMessageSchema = z
   .object({
     body: z.string().trim().max(2000).default(''),
     /** Paths the API issued under this order, three at most. */
-    attachments: z.array(z.string().min(1).max(200)).max(3, '3 photos au maximum').optional(),
+    attachments: z.array(z.string().min(1).max(200)).max(3, bothText('3 photos au maximum', '3 photos at most')).optional(),
   })
-  .refine((v) => v.body.length > 0 || (v.attachments?.length ?? 0) > 0, { message: 'Écrivez un message ou joignez une photo', path: ['body'] });
+  .refine((v) => v.body.length > 0 || (v.attachments?.length ?? 0) > 0, { message: bothText(
+    'Écrivez un message ou joignez une photo',
+    'Write a message or attach a photo'
+  ), path: ['body'] });
 
 export type ShopIssueMessageInput = z.infer<typeof shopIssueMessageSchema>;
 
@@ -206,7 +210,7 @@ export type VendorReviewQuery = z.infer<typeof vendorReviewQuerySchema>;
  * told only "rejected" has nothing to fix and nothing to appeal.
  */
 export const reviewDecisionSchema = z.object({
-  reason: z.string().trim().min(5, 'Expliquez la décision').max(2000).optional(),
+  reason: z.string().trim().min(5, bothText('Expliquez la décision', 'Explain the decision')).max(2000).optional(),
 });
 
 export type ReviewDecisionInput = z.infer<typeof reviewDecisionSchema>;
@@ -233,7 +237,7 @@ export const userQuerySchema = paginationSchema.extend({
  * guard: a one-character query scans four tables to return noise.
  */
 export const adminSearchQuerySchema = z.object({
-  q: z.string().trim().min(2, 'Au moins 2 caractères').max(100),
+  q: z.string().trim().min(2, bothText('Au moins 2 caractères', 'At least 2 characters')).max(100),
   perType: z.coerce.number().int().positive().max(10).default(5),
 });
 
@@ -255,8 +259,8 @@ export type UserQuery = z.infer<typeof userQuerySchema>;
 export const updateSettingsSchema = z
   .object({
     pointsPerCad: z.number().min(0).max(9999.99).optional(),
-    pointsPerCadRedeemed: z.number().min(1, 'Au moins 1 point par dollar').max(9999.99).optional(),
-    maxRedemptionShare: z.number().min(0).max(1, 'Une part, entre 0 et 1').optional(),
+    pointsPerCadRedeemed: z.number().min(1, bothText('Au moins 1 point par dollar', 'At least 1 point per dollar')).max(9999.99).optional(),
+    maxRedemptionShare: z.number().min(0).max(1, bothText('Une part, entre 0 et 1', 'A share, between 0 and 1')).optional(),
     pointsExpiryMonths: z.number().int().min(1).max(120).optional(),
     referralRewardPoints: z.number().int().min(0).max(1_000_000).optional(),
     referralMinFirstOrderCad: z.number().min(0).max(99_999_999.99).optional(),
@@ -265,7 +269,7 @@ export const updateSettingsSchema = z
     doublePointsStartsAt: z.coerce.date().nullable().optional(),
     doublePointsEndsAt: z.coerce.date().nullable().optional(),
     /** CDC §05: 12 % commission + 70 $/month, cumulative. */
-    commissionRate: z.number().min(0).max(1, 'Un taux, entre 0 et 1').optional(),
+    commissionRate: z.number().min(0).max(1, bothText('Un taux, entre 0 et 1', 'A rate, between 0 and 1')).optional(),
     monthlySubscriptionCad: z.number().min(0).max(99_999_999.99).optional(),
     /**
      * Whether a shop must have its subscription in order to sell, and how many
@@ -275,13 +279,13 @@ export const updateSettingsSchema = z
      * says how many before anyone does.
      */
     subscriptionRequired: z.boolean().optional(),
-    subscriptionGraceDays: z.number().int().min(0).max(60, '60 jours au plus').optional(),
+    subscriptionGraceDays: z.number().int().min(0).max(60, bothText('60 jours au plus', '60 days at most')).optional(),
     /**
      * The free period: how many days a shop sells before it must be
      * subscribed, counted from its approval. 0 gives none. Changing it applies
      * to shops approved from then on — a date a shop was already told stays.
      */
-    subscriptionTrialDays: z.number().int().min(0).max(365, '365 jours au plus').optional(),
+    subscriptionTrialDays: z.number().int().min(0).max(365, bothText('365 jours au plus', '365 days at most')).optional(),
     /**
      * Whether a shop must have an active Stripe payout account to sell, and a
      * courier to go on shift. Turning it on takes every shop without one
@@ -308,7 +312,7 @@ export const updateSettingsSchema = z
      * cancellation delay that is not longer than the alert delay; the check
      * below only catches the case where both arrive in the same request.
      */
-    noCourierAlertMin: z.number().int().min(1, 'Au moins 1 minute').max(1440).optional(),
+    noCourierAlertMin: z.number().int().min(1, bothText('Au moins 1 minute', 'At least 1 minute')).max(1440).optional(),
     noCourierCancelMin: z.number().int().min(0).max(1440).optional(),
     /**
      * How long an order may wait for the shop to accept it, in minutes: before
@@ -333,10 +337,10 @@ export const updateSettingsSchema = z
     payoutWeekday: z.number().int().min(0).max(6).optional(),
     payoutTime: z
       .string()
-      .regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'Heure au format HH:MM')
+      .regex(/^([01]\d|2[0-3]):[0-5]\d$/, bothText('Heure au format HH:MM', 'Time as HH:MM'))
       .optional(),
     /** An IANA zone name the server knows — `America/Montreal`, `Africa/Algiers`. */
-    payoutTimeZone: z.string().refine(isTimeZone, 'Fuseau horaire inconnu').optional(),
+    payoutTimeZone: z.string().refine(isTimeZone, bothText('Fuseau horaire inconnu', 'Unknown time zone')).optional(),
     /**
      * The delivery fee bands (migration 0076), nearest first: each up to `maxKm`
      * inclusive, the last open-ended (`maxKm: null`).
@@ -348,13 +352,13 @@ export const updateSettingsSchema = z
           feeCad: z.number().min(0).max(100),
         })
       )
-      .min(1, 'Au moins une tranche')
-      .max(10, 'Au plus 10 tranches')
+      .min(1, bothText('Au moins une tranche', 'At least one band'))
+      .max(10, bothText('Au plus 10 tranches', 'At most 10 bands'))
       .refine((tiers) => tiers.every((t, i) => (i === tiers.length - 1) === (t.maxKm === null)), {
-        message: 'Seule la dernière tranche est sans limite, et elle doit l’être',
+        message: bothText('Seule la dernière tranche est sans limite, et elle doit l’être', 'Only the last band has no limit, and it must have none'),
       })
       .refine((tiers) => tiers.every((t, i) => i === 0 || t.maxKm === null || t.maxKm > (tiers[i - 1].maxKm ?? Infinity)), {
-        message: 'Les distances doivent aller en croissant',
+        message: bothText('Les distances doivent aller en croissant', 'Distances must go up'),
       })
       .optional(),
     /**
@@ -373,10 +377,10 @@ export const updateSettingsSchema = z
      */
     courierPickupMaxKm: z.number().min(0).max(100).optional(),
   })
-  .refine((v) => Object.keys(v).length > 0, 'Aucun champ à modifier')
+  .refine((v) => Object.keys(v).length > 0, bothText('Aucun champ à modifier', 'No field to change'))
   .refine(
     (v) => !(v.doublePointsStartsAt && v.doublePointsEndsAt) || v.doublePointsStartsAt < v.doublePointsEndsAt,
-    { message: 'La fin doit suivre le début', path: ['doublePointsEndsAt'] }
+    { message: bothText('La fin doit suivre le début', 'The end must come after the start'), path: ['doublePointsEndsAt'] }
   );
 
 export type UpdateSettingsInput = z.infer<typeof updateSettingsSchema>;
@@ -389,7 +393,7 @@ export type UpdateSettingsInput = z.infer<typeof updateSettingsSchema>;
 export const refundOrderSchema = z.object({
   /** Absent refunds the whole order total. */
   amountCad: z.number().positive().max(99_999_999.99).optional(),
-  reason: z.string().trim().min(5, 'Motif requis').max(500),
+  reason: z.string().trim().min(5, bothText('Motif requis', 'Reason required')).max(500),
 });
 
 export type RefundOrderInput = z.infer<typeof refundOrderSchema>;
@@ -400,7 +404,7 @@ export type RefundOrderInput = z.infer<typeof refundOrderSchema>;
  * what the next person reading the order needs in order not to ask again.
  */
 export const cancelOrderAdminSchema = z.object({
-  reason: z.string().trim().min(5, 'Motif requis').max(500),
+  reason: z.string().trim().min(5, bothText('Motif requis', 'Reason required')).max(500),
 });
 
 export type CancelOrderAdminInput = z.infer<typeof cancelOrderAdminSchema>;
@@ -432,7 +436,7 @@ export type AuditQuery = z.infer<typeof auditQuerySchema>;
 // ── shop specialties ────────────────────────────────────────────────────────
 
 /** 40: one line under a shop's name — the table's own check (`0033`). */
-const specialtyName = z.string().trim().min(2, 'Au moins 2 caractères').max(40, '40 caractères maximum');
+const specialtyName = z.string().trim().min(2, bothText('Au moins 2 caractères', 'At least 2 characters')).max(40, bothText('40 caractères maximum', '40 characters at most'));
 
 export const createSpecialtySchema = z.object({
   vendorType: z.enum(['grocery', 'restaurant']),
@@ -451,7 +455,7 @@ export const updateSpecialtySchema = z
     position: z.number().int().min(0).max(10_000).optional(),
     isActive: z.boolean().optional(),
   })
-  .refine((v) => Object.keys(v).length > 0, 'Aucun champ à modifier');
+  .refine((v) => Object.keys(v).length > 0, bothText('Aucun champ à modifier', 'No field to change'));
 
 export type UpdateSpecialtyInput = z.infer<typeof updateSpecialtySchema>;
 
@@ -465,7 +469,10 @@ export const supportQuerySchema = paginationSchema.extend({
 export type SupportQuery = z.infer<typeof supportQuerySchema>;
 
 export const supportReplySchema = z.object({
-  content: z.string().trim().min(1, 'Message vide').max(2000, 'Message trop long (2000 caractères au plus)'),
+  content: z.string().trim().min(1, bothText('Message vide', 'Empty message')).max(2000, bothText(
+    'Message trop long (2000 caractères au plus)',
+    'Message too long (2000 characters at most)'
+  )),
 });
 
 export type SupportReplyInput = z.infer<typeof supportReplySchema>;
@@ -504,24 +511,24 @@ export type AdminProductQuery = z.infer<typeof adminProductQuerySchema>;
 
 export const createAdminSchema = z.object({
   // Trimmed and lowered before the format check — a pasted address often carries a space.
-  email: z.string().trim().toLowerCase().pipe(z.email('Courriel invalide')),
-  fullName: z.string().trim().min(2, 'Nom requis').max(80, 'Nom trop long'),
-  roleId: z.uuid('Choisissez un rôle'),
+  email: z.string().trim().toLowerCase().pipe(z.email(bothText('Courriel invalide', 'Invalid email'))),
+  fullName: z.string().trim().min(2, bothText('Nom requis', 'Name required')).max(80, bothText('Nom trop long', 'Name too long')),
+  roleId: z.uuid(bothText('Choisissez un rôle', 'Choose a role')),
 });
 
 export type CreateAdminInput = z.infer<typeof createAdminSchema>;
 
-export const setAdminRoleSchema = z.object({ roleId: z.uuid('Choisissez un rôle') });
+export const setAdminRoleSchema = z.object({ roleId: z.uuid(bothText('Choisissez un rôle', 'Choose a role')) });
 
 export type SetAdminRoleInput = z.infer<typeof setAdminRoleSchema>;
 
 /** A custom role. Its permissions must come from the catalogue — anything else is refused, not stored. */
 export const adminRoleSchema = z.object({
-  name: z.string().trim().min(2, 'Nom requis').max(40, 'Nom trop long'),
-  description: z.string().trim().max(300, 'Description trop longue').optional(),
+  name: z.string().trim().min(2, bothText('Nom requis', 'Name required')).max(40, bothText('Nom trop long', 'Name too long')),
+  description: z.string().trim().max(300, bothText('Description trop longue', 'Description too long')).optional(),
   permissions: z
-    .array(z.enum(PERMISSIONS as [Permission, ...Permission[]], { message: 'Permission inconnue' }))
-    .min(1, 'Cochez au moins une permission'),
+    .array(z.enum(PERMISSIONS as [Permission, ...Permission[]], { message: bothText('Permission inconnue', 'Unknown permission') }))
+    .min(1, bothText('Cochez au moins une permission', 'Tick at least one permission')),
 });
 
 export type AdminRoleInput = z.infer<typeof adminRoleSchema>;

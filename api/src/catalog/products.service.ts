@@ -15,6 +15,7 @@ import type { Page } from './dto/query.dto.js';
 import { containsPattern } from '../common/sql/like.js';
 import { assertMediaPath, createMediaUpload, PRODUCT_MEDIA_BUCKET, type MediaImageUploadInput } from './media-paths.js';
 import { toProduct, type ProductResponse, type ProductRow } from './mappers.js';
+import { both } from '../common/i18n/bilingual.js';
 
 const PRODUCT_COLUMNS = `id, vendorId:vendor_id, categoryId:category_id, sectionId:section_id,
   name, description, priceCad:price_cad, compareAtPriceCad:compare_at_price_cad,
@@ -178,7 +179,7 @@ export class ProductsService {
         .is('hidden_at', null)
         .maybeSingle()
     );
-    if (!row) throw new NotFoundException('Product not found');
+    if (!row) throw new NotFoundException(both('Produit introuvable', 'Product not found'));
     return toProduct(row);
   }
 
@@ -186,7 +187,7 @@ export class ProductsService {
     const vendor = await unwrap<{ id: string } | null>(
       this.db.from('vendors').select('id').eq('id', vendorId).eq('status', 'approved').maybeSingle()
     );
-    if (!vendor) throw new NotFoundException('Vendor not found');
+    if (!vendor) throw new NotFoundException(both('Boutique introuvable', 'Vendor not found'));
   }
 
   // ── merchant writes ───────────────────────────────────────────────────────
@@ -195,7 +196,7 @@ export class ProductsService {
     const row = await unwrap<{ id: string } | null>(
       this.db.from('vendors').select('id').eq('owner_id', userId).maybeSingle()
     );
-    if (!row) throw new NotFoundException('This account has no shop');
+    if (!row) throw new NotFoundException(both('Ce compte n’a pas de boutique', 'This account has no shop'));
     return row.id;
   }
 
@@ -219,7 +220,7 @@ export class ProductsService {
     const row = await unwrap<ProductRow | null>(
       this.db.from('products').select(PRODUCT_COLUMNS).eq('id', id).eq('vendor_id', vendorId).maybeSingle()
     );
-    if (!row) throw new NotFoundException('Product not found');
+    if (!row) throw new NotFoundException(both('Produit introuvable', 'Product not found'));
     return toProduct(row);
   }
 
@@ -233,12 +234,12 @@ export class ProductsService {
     const section = await unwrap<{ id: string } | null>(
       this.db.from('vendor_sections').select('id').eq('id', sectionId).eq('vendor_id', vendorId).maybeSingle()
     );
-    if (!section) throw new NotFoundException('Section not found in this shop');
+    if (!section) throw new NotFoundException(both('Rayon introuvable dans cette boutique', 'Section not found in this shop'));
 
     const category = await unwrap<{ id: string } | null>(
       this.db.from('categories').select('id').eq('id', categoryId).maybeSingle()
     );
-    if (!category) throw new NotFoundException('Category not found');
+    if (!category) throw new NotFoundException(both('Catégorie introuvable', 'Category not found'));
   }
 
   async create(userId: string, input: CreateProductInput): Promise<ProductResponse> {
@@ -280,7 +281,7 @@ export class ProductsService {
     );
     // A 404, not a 403, so an id you don't own doesn't confirm it exists —
     // same rule as `AddressesService.findOwned`.
-    if (!current) throw new NotFoundException('Product not found');
+    if (!current) throw new NotFoundException(both('Produit introuvable', 'Product not found'));
 
     if (patch.sectionId !== undefined || patch.categoryId !== undefined) {
       await this.assertOwnedRefs(vendorId, patch.categoryId ?? current.categoryId, patch.sectionId ?? current.sectionId);
@@ -298,7 +299,10 @@ export class ProductsService {
           : Number(current.compareAtPriceCad)
         : patch.compareAtPriceCad;
     if (nextCompare !== null && nextCompare <= nextPrice) {
-      throw new BadRequestException('Le prix barré doit être supérieur au prix de vente');
+      throw new BadRequestException(both(
+        'Le prix barré doit être supérieur au prix de vente',
+        'The crossed-out price must be higher than the selling price'
+      ));
     }
 
     const updated = await unwrap<ProductRow | null>(
@@ -344,7 +348,7 @@ export class ProductsService {
     // row can be deleted in between (the merchant's own second device, say).
     // Without this guard `toProduct(undefined)` throws a TypeError and the
     // caller gets a 500 instead of the 404 that actually describes it.
-    if (!updated) throw new NotFoundException('Product not found');
+    if (!updated) throw new NotFoundException(both('Produit introuvable', 'Product not found'));
     return toProduct(updated);
   }
 
@@ -353,7 +357,7 @@ export class ProductsService {
     const deleted = await unwrap<{ id: string }[]>(
       this.db.from('products').delete().eq('id', id).eq('vendor_id', vendorId).select('id')
     );
-    if (deleted.length === 0) throw new NotFoundException('Product not found');
+    if (deleted.length === 0) throw new NotFoundException(both('Produit introuvable', 'Product not found'));
   }
 
   /**

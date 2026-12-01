@@ -102,6 +102,7 @@ import { SpecialtiesAdminService } from './specialties-admin.service.js';
 import { SupportAdminService } from './support-admin.service.js';
 import { ModerationService } from './moderation.service.js';
 import { AdminAccountsService } from './admin-accounts.service.js';
+import { both } from '../common/i18n/bilingual.js';
 
 /**
  * A rejection or suspension without a stated reason is refused.
@@ -111,7 +112,7 @@ import { AdminAccountsService } from './admin-accounts.service.js';
  * approval genuinely needs no explanation, the other two always do.
  */
 function requireReason(body: ReviewDecisionInput): ReviewDecisionInput {
-  if (!body.reason) throw new BadRequestException('Un motif est requis pour cette décision');
+  if (!body.reason) throw new BadRequestException(both('Un motif est requis pour cette décision', 'A reason is required for this decision'));
   return body;
 }
 

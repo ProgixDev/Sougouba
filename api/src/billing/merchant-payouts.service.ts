@@ -11,6 +11,7 @@ import { SettlementsService } from '../orders/settlements.service.js';
 import { payoutsStart } from './payouts-start.js';
 import { DEFAULT_PAYOUT_SCHEDULE, nextPayoutDue, payoutDay, type PayoutSchedule } from './payout-schedule.js';
 import { PayoutScheduleService } from './payout-schedule.service.js';
+import { both } from '../common/i18n/bilingual.js';
 
 /** Why a shop with money owed was not paid this time. */
 export type MerchantPayoutBlock = 'no_account' | 'not_ready';
@@ -144,7 +145,7 @@ export class MerchantPayoutsService {
    */
   async summaryFor(userId: string) {
     const vendor = await unwrap<{ id: string } | null>(this.db.from('vendors').select('id').eq('owner_id', userId).maybeSingle());
-    if (!vendor) throw new NotFoundException('This account has no shop');
+    if (!vendor) throw new NotFoundException(both('Ce compte n’a pas de boutique', 'This account has no shop'));
 
     const from = this.from;
     let pendingCad = 0;

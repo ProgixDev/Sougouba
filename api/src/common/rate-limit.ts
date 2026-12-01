@@ -4,6 +4,8 @@ import { HttpException, HttpStatus } from '@nestjs/common';
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import { createRemoteJWKSet, jwtVerify } from 'jose';
 
+import { both } from './i18n/bilingual.js';
+
 /**
  * Rate limits, as one table rather than a decorator per controller.
  *
@@ -296,11 +298,24 @@ export function proxyWarning(forwardedFor: string | string[] | undefined, hops: 
  * message below comes through — the same body shape as every other error,
  * without this module having to duplicate it.
  */
-export function tooManyRequests(request: FastifyRequest, context: { after: string }): HttpException {
+export function tooManyRequests(request: FastifyRequest, context: { after: string; ttl?: number }): HttpException {
   return new HttpException(
-    { message: `Trop de requêtes. Réessayez dans ${context.after}.` },
+    both(`Trop de requêtes. Réessayez dans ${waitInFrench(context)}.`, `Too many requests. Try again in ${context.after}.`),
     HttpStatus.TOO_MANY_REQUESTS
   );
+}
+
+/**
+ * `@fastify/rate-limit` words the wait in English only (`after`: "32 seconds").
+ * The French is counted from `ttl`, the same wait in milliseconds; without it,
+ * the library's own words are better than no figure.
+ */
+function waitInFrench(context: { after: string; ttl?: number }): string {
+  if (typeof context.ttl !== 'number' || !Number.isFinite(context.ttl)) return context.after;
+  const seconds = Math.max(1, Math.ceil(context.ttl / 1000));
+  if (seconds < 60) return `${seconds} seconde${seconds > 1 ? 's' : ''}`;
+  const minutes = Math.ceil(seconds / 60);
+  return `${minutes} minute${minutes > 1 ? 's' : ''}`;
 }
 
 export type RateLimitReply = FastifyReply;

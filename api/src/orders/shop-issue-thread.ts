@@ -2,6 +2,7 @@ import { ConflictException, InternalServerErrorException, NotFoundException, typ
 import type { MediaImageUploadInput } from '../catalog/media-paths.js';
 import type { Db } from '../db/client.js';
 import { assertOrderPhotos, createOrderPhotoUpload } from './dispute-thread.js';
+import { both } from '../common/i18n/bilingual.js';
 
 /**
  * A shop's report as a conversation (migrations 0082, 0083).
@@ -100,7 +101,7 @@ export async function shopIssueMessagesFor(db: Db, orderIds: string[]): Promise<
       return byOrder;
     }
     console.error('[postgrest]', error.code, error.message, error.details ?? '', error.hint ?? '');
-    throw new InternalServerErrorException('Database request failed');
+    throw new InternalServerErrorException(both('La requête à la base de données a échoué', 'Database request failed'));
   }
   for (const row of (data ?? []) as StoredShopIssueMessage[]) {
     const list = byOrder.get(row.order_id) ?? [];
@@ -184,11 +185,14 @@ export async function postShopIssueMessage(
     ...(input.attachments?.length ? { p_attachments: input.attachments } : {}),
   });
   if (!error) return;
-  if (error.code === NO_REPORT) throw new NotFoundException('Aucun signalement sur cette commande');
-  if (error.code === REPORT_CLOSED) throw new ConflictException('Ce signalement est clos : il ne reçoit plus de messages.');
+  if (error.code === NO_REPORT) throw new NotFoundException(both('Aucun signalement sur cette commande', 'No report on this order'));
+  if (error.code === REPORT_CLOSED) throw new ConflictException(both(
+    'Ce signalement est clos : il ne reçoit plus de messages.',
+    'This report is closed: it no longer takes messages.'
+  ));
   // Never the database's own words to the client: they name columns and constraints.
   console.error('[postgrest]', error.code, error.message, error.details ?? '', error.hint ?? '');
-  throw new InternalServerErrorException('Database request failed');
+  throw new InternalServerErrorException(both('La requête à la base de données a échoué', 'Database request failed'));
 }
 
 /**
@@ -203,7 +207,7 @@ export async function readShopIssue(db: Db, orderId: string, logger?: Pick<Logge
     .maybeSingle();
   if (error) {
     console.error('[postgrest]', error.code, error.message, error.details ?? '', error.hint ?? '');
-    throw new InternalServerErrorException('Database request failed');
+    throw new InternalServerErrorException(both('La requête à la base de données a échoué', 'Database request failed'));
   }
   if (!data) return null;
   const row = data as {

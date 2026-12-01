@@ -4,6 +4,7 @@ import type { FastifyRequest } from 'fastify';
 import { createRemoteJWKSet, jwtVerify } from 'jose';
 
 import type { Env } from '../config/env.js';
+import { both } from '../common/i18n/bilingual.js';
 
 /**
  * Authentication, not authorization: this guard only proves *who* is
@@ -31,7 +32,7 @@ export class SupabaseAuthGuard implements CanActivate {
   async canActivate(context: ExecutionContext): Promise<boolean> {
     const request = context.switchToHttp().getRequest<FastifyRequest>();
     const token = bearerToken(request.headers.authorization);
-    if (!token) throw new UnauthorizedException('Missing bearer token');
+    if (!token) throw new UnauthorizedException(both('Jeton d’accès manquant', 'Missing bearer token'));
 
     try {
       const { payload } = await jwtVerify(token, this.jwks, { issuer: this.issuer });
@@ -41,7 +42,7 @@ export class SupabaseAuthGuard implements CanActivate {
     } catch {
       // Never echo the underlying `jose` error (algorithm/claim detail) back
       // to the caller — "unauthorized" is the whole answer a client needs.
-      throw new UnauthorizedException('Invalid or expired token');
+      throw new UnauthorizedException(both('Session invalide ou expirée', 'Invalid or expired token'));
     }
   }
 }

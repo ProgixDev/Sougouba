@@ -20,6 +20,7 @@ import { HEARTBEAT_TTL_MS, MAX_PICKUP_DISTANCE_KM, offerExpiryFrom, ROAD_RANKED_
 import { GeoService } from '../geo/geo.service.js';
 import { ROAD_FACTOR } from '../geo/route.js';
 import { NotifyService } from '../notifications/notify.service.js';
+import { type Bilingual, both } from '../common/i18n/bilingual.js';
 
 /** A courier `dispatch_next_courier` proposes: who, on what, how far from the shop, and from where. */
 interface Candidate {
@@ -360,12 +361,12 @@ export class DispatchService {
         .eq('courier_id', courierId)
         .maybeSingle()
     );
-    if (!offer) throw new NotFoundException('Offer not found');
-    if (offer.outcome) throw new ConflictException(`This offer was already ${offer.outcome}`);
+    if (!offer) throw new NotFoundException(both('Offre introuvable', 'Offer not found'));
+    if (offer.outcome) throw new ConflictException(ALREADY_ANSWERED[offer.outcome] ?? ALREADY_ANSWERED.expired);
     // ⚠️ `expiresAt` is an ISO string here, not a Date — PostgREST returns
     // JSON. `offer.expiresAt <= new Date()` would compare a string to a Date
     // and silently coerce.
-    if (Date.parse(offer.expiresAt) <= Date.now()) throw new ConflictException('This offer has expired');
+    if (Date.parse(offer.expiresAt) <= Date.now()) throw new ConflictException(both('Cette offre a expiré', 'This offer has expired'));
 
     const courier = await unwrap<{ vehicle: string }>(
       this.db.from('couriers').select('vehicle').eq('id', courierId).single()
@@ -399,11 +400,16 @@ export class DispatchService {
         p_earnings_cad: round2((await this.fareFor(route.fareCad, toDropoff, minutes)) + Number(offer.pickupPayCad ?? 0)),
       }),
       (error) => {
-        if (error.code === ALREADY_TAKEN) throw new ConflictException(error.message);
+        if (error.code === ALREADY_TAKEN) {
+          throw new ConflictException(both('Un autre livreur a déjà pris cette course', 'Another courier has already taken this run'));
+        }
         // Checked again by the database, under the order's lock: what this
         // method read a moment ago may have changed since (migration 0072).
-        if (error.code === ORDER_NOT_WAITING) throw new ConflictException('Cette commande n’est plus disponible.');
-        if (error.code === OFFER_GONE) throw new ConflictException('Cette offre n’est plus disponible.');
+        if (error.code === ORDER_NOT_WAITING) throw new ConflictException(both(
+          'Cette commande n’est plus disponible.',
+          'This order is no longer available.'
+        ));
+        if (error.code === OFFER_GONE) throw new ConflictException(both('Cette offre n’est plus disponible.', 'This offer is no longer available.'));
         throw unexpectedDbError(error);
       }
     );
@@ -422,7 +428,7 @@ export class DispatchService {
         .is('outcome', null)
         .select('id')
     );
-    if (declined.length === 0) throw new NotFoundException('No pending offer to decline');
+    if (declined.length === 0) throw new NotFoundException(both('Aucune offre en attente à refuser', 'No pending offer to decline'));
     return { declined: true as const };
   }
 
@@ -466,7 +472,14 @@ const OFFER_GONE = 'SGB16';
  * ⚠️ Never let `error.message` reach the client: PostgREST echoes constraint
  * names, columns and sometimes offending values. The detail goes to the log.
  */
+/** What a courier is told about an offer that already has its answer. */
+const ALREADY_ANSWERED: Record<string, Bilingual> = {
+  accepted: both('Cette offre a déjà été acceptée', 'This offer was already accepted'),
+  declined: both('Cette offre a déjà été refusée', 'This offer was already declined'),
+  expired: both('Cette offre a déjà expiré', 'This offer has already expired'),
+};
+
 function unexpectedDbError(error: PostgrestError): Error {
   console.error('[postgrest]', error.code, error.message, error.details ?? '', error.hint ?? '');
-  return new InternalServerErrorException('Database request failed');
+  return new InternalServerErrorException(both('La requête à la base de données a échoué', 'Database request failed'));
 }

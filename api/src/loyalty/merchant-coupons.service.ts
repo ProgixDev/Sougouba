@@ -5,6 +5,7 @@ import { DB } from '../db/db.module.js';
 import { unwrap } from '../db/unwrap.js';
 import { roundCad } from '../orders/pricing.js';
 import type { CreateCouponInput } from './dto/coupon.dto.js';
+import { both } from '../common/i18n/bilingual.js';
 
 /** Postgres's own "unique violation" — here, `coupons_code_unique`. */
 const UNIQUE_VIOLATION = '23505';
@@ -80,7 +81,7 @@ export class MerchantCouponsService {
       .order('created_at', { ascending: false })
       .order('id', { ascending: false })
       .range(offset, offset + limit - 1);
-    if (error) throw new InternalServerErrorException('Database request failed');
+    if (error) throw new InternalServerErrorException(both('La requête à la base de données a échoué', 'Database request failed'));
     const now = Date.now();
     const items = await this.withStats(vendor.id, (data ?? []).map((row) => toResponse(row as Tables<'coupons'>, now)));
     return { items, total: count ?? 0, limit, offset };
@@ -130,7 +131,10 @@ export class MerchantCouponsService {
     // A pending or suspended shop takes no orders, so a code for it could only
     // ever be advertised and then refused.
     if (vendor.status !== 'approved') {
-      throw new ForbiddenException('Votre boutique doit être approuvée pour créer un code promo.');
+      throw new ForbiddenException(both(
+        'Votre boutique doit être approuvée pour créer un code promo.',
+        'Your shop must be approved to create a promo code.'
+      ));
     }
 
     // Codes are matched case-insensitively at checkout (`CouponsService.resolve`
@@ -175,7 +179,7 @@ export class MerchantCouponsService {
     const existing = await unwrap<Tables<'coupons'> | null>(
       this.db.from('coupons').select('*').eq('id', couponId).eq('vendor_id', vendor.id).maybeSingle()
     );
-    if (!existing) throw new NotFoundException('Code promo introuvable');
+    if (!existing) throw new NotFoundException(both('Code promo introuvable', 'Promo code not found'));
 
     const now = new Date();
     if (existing.ends_at && Date.parse(existing.ends_at) <= now.getTime()) {
@@ -200,13 +204,13 @@ export class MerchantCouponsService {
     const row = await unwrap<{ id: string; status: string } | null>(
       this.db.from('vendors').select('id, status').eq('owner_id', userId).maybeSingle()
     );
-    if (!row) throw new NotFoundException('This account has no shop');
+    if (!row) throw new NotFoundException(both('Ce compte n’a pas de boutique', 'This account has no shop'));
     return row;
   }
 }
 
 const DAY_MS = 24 * 60 * 60 * 1000;
-const CODE_TAKEN = 'Ce code est déjà utilisé. Choisissez-en un autre.';
+const CODE_TAKEN = both('Ce code est déjà utilisé. Choisissez-en un autre.', 'This code is already in use. Choose another.');
 
 /** Same three conditions `CouponsService.resolve` refuses on, so the list never calls a dead code live. */
 export function isCouponActive(

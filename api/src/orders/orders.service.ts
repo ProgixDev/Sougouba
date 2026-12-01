@@ -37,7 +37,7 @@ import {
 } from './dispute-thread.js';
 import { hydrateOrders } from './order-view.js';
 import { ordersPulse, type OrdersPulse, type PulseRow } from './orders-pulse.js';
-import { assertTransition, isActiveStatus, type OrderStatus, type StatusActor } from './order-status.js';
+import { assertTransition, isActiveStatus, type OrderStatus, STATUS_MOVED_MEANWHILE, type StatusActor } from './order-status.js';
 import { priceDelivery, priceOrder, roundCad, toStripeAmount, type PricedLine, type PricedOrder } from './pricing.js';
 import { PaymentsService } from './payments.service.js';
 import { ReceiptsService } from './receipts/receipts.service.js';
@@ -52,6 +52,7 @@ import { containsPattern } from '../common/sql/like.js';
 import { orIlike } from '../common/sql/postgrest.js';
 import { GeoService } from '../geo/geo.service.js';
 import type { DeliveryRoute } from '../geo/route.js';
+import { type Bilingual, both } from '../common/i18n/bilingual.js';
 
 /**
  * A cart line the shop cannot sell as asked — withdrawn (`available` 0), or
@@ -121,11 +122,14 @@ export class OrdersService {
         .eq('id', cart.vendorId)
         .maybeSingle() as never
     );
-    if (!vendor) throw new NotFoundException('Vendor not found');
+    if (!vendor) throw new NotFoundException(both('Boutique introuvable', 'Vendor not found'));
     // A shop the platform has not vouched for, or has taken offline, cannot
     // take orders — the same rule the catalogue browse applies, restated here
     // because a client could hold a vendor id from before a suspension.
-    if (vendor.status !== 'approved') throw new ForbiddenException('This shop is not currently accepting orders');
+    if (vendor.status !== 'approved') throw new ForbiddenException(both(
+      'Cette boutique ne prend pas de commandes pour le moment',
+      'This shop is not currently accepting orders'
+    ));
 
     if (opts.requireOpen && !vendor.isOpen) {
       // Only read once the answer is no: the hours are for the sentence, not for the decision.
@@ -145,13 +149,16 @@ export class OrdersService {
     );
     // A 404 rather than a 403: an address id you don't own should not be
     // confirmed to exist. Same rule as `AddressesService.findOwned`.
-    if (!address) throw new NotFoundException('Address not found');
+    if (!address) throw new NotFoundException(both('Adresse introuvable', 'Address not found'));
 
     const productIds = cart.items.map((i) => i.productId);
     if (new Set(productIds).size !== productIds.length) {
       // Two lines for one product would price correctly but write a duplicate
       // order line, and the merchant's picking list would read as two items.
-      throw new BadRequestException('The same product appears more than once in the cart');
+      throw new BadRequestException(both(
+        'Le même produit figure plusieurs fois dans le panier',
+        'The same product appears more than once in the cart'
+      ));
     }
 
     const rows = await unwrap<ProductRow[]>(
@@ -171,12 +178,12 @@ export class OrdersService {
     const lines: PricedLine[] = [];
     for (const item of cart.items) {
       const product = byId.get(item.productId);
-      if (!product) throw new NotFoundException(`Product ${item.productId} not found`);
+      if (!product) throw new NotFoundException(both(`Produit ${item.productId} introuvable`, `Product ${item.productId} not found`));
       // One vendor per order (resolved 2026-09-03, see the plan doc). A cart
       // spanning two shops is refused here rather than silently priced against
       // one shop's delivery distance.
       if (product.vendorId !== cart.vendorId) {
-        throw new BadRequestException(`"${product.name}" is not sold by this shop`);
+        throw new BadRequestException(both(`« ${product.name} » n’est pas vendu par cette boutique`, `"${product.name}" is not sold by this shop`));
       }
       // Hidden by the back office reads, to the shopper, exactly like withdrawn.
       const withdrawn = !product.isAvailable || Boolean(product.hiddenAt);
@@ -199,9 +206,14 @@ export class OrdersService {
     }
     if (refused.length > 0) {
       throw new ConflictException({
-        message: `Not available as asked: ${refused
-          .map((r) => (r.withdrawn ? `"${r.name}" (withdrawn)` : `"${r.name}" (${r.available} left)`))
-          .join(', ')}`,
+        ...both(
+          `Indisponible tel que demandé : ${refused
+            .map((r) => (r.withdrawn ? `« ${r.name} » (retiré)` : `« ${r.name} » (${r.available} en stock)`))
+            .join(', ')}`,
+          `Not available as asked: ${refused
+            .map((r) => (r.withdrawn ? `"${r.name}" (withdrawn)` : `"${r.name}" (${r.available} left)`))
+            .join(', ')}`
+        ),
         code: 'items_unavailable',
         details: { items: refused },
       });
@@ -257,9 +269,9 @@ export class OrdersService {
         this.db.from('addresses').select('lat, lng').eq('id', input.addressId).eq('profile_id', customerId).maybeSingle()
       ),
     ]);
-    if (!vendor) throw new NotFoundException('Vendor not found');
+    if (!vendor) throw new NotFoundException(both('Boutique introuvable', 'Vendor not found'));
     // As in `quote`: an address that is not yours is not confirmed to exist.
-    if (!address) throw new NotFoundException('Address not found');
+    if (!address) throw new NotFoundException(both('Adresse introuvable', 'Address not found'));
     const [route, pricing] = await Promise.all([
       this.geo.routeBetween({ lat: Number(vendor.lat), lng: Number(vendor.lng) }, { lat: Number(address.lat), lng: Number(address.lng) }),
       this.settings.deliveryPricing(),
@@ -290,7 +302,10 @@ export class OrdersService {
     // ban; this is the step that takes money, so it asks Auth directly.
     const { data: account } = await this.db.auth.admin.getUserById(customerId);
     if (isBanned(account.user?.banned_until)) {
-      throw new ForbiddenException('Ce compte a été bloqué. Contactez le support Sougouba.');
+      throw new ForbiddenException(both(
+        'Ce compte a été bloqué. Contactez le support Sougouba.',
+        'This account has been blocked. Contact Sougouba support.'
+      ));
     }
 
     // The last check before money moves: a closed shop is refused here.
@@ -439,10 +454,15 @@ export class OrdersService {
         if (error.code === SOLD_OUT) {
           // The whole order rolled back after the shopper was charged; `place`
           // refunds it on the way out.
-          throw new ConflictException(error.message);
+          throw new ConflictException(soldOutWhilePaying(error.message));
         }
-        if (error.code === COUPON_EXHAUSTED || error.code === COUPON_ALREADY_USED) {
-          throw new BadRequestException(error.message);
+        if (error.code === COUPON_EXHAUSTED) {
+          throw new BadRequestException(both('Ce code promo a atteint sa limite', 'This promo code has reached its limit'));
+        }
+        if (error.code === COUPON_ALREADY_USED) {
+          throw new BadRequestException(
+            both('Ce code promo a déjà été utilisé sur cette commande', 'This promo code has already been used on this order')
+          );
         }
         throw unexpectedDbError(error);
       }
@@ -570,7 +590,7 @@ export class OrdersService {
     }
 
     const raw = await unwrap<Record<string, unknown> | null>(query.maybeSingle());
-    if (!raw) throw new NotFoundException('Order not found');
+    if (!raw) throw new NotFoundException(both('Commande introuvable', 'Order not found'));
 
     const [order] = await hydrateOrders(this.db, [raw], {
       revealPin: scope === 'customer',
@@ -593,7 +613,7 @@ export class OrdersService {
     const owned = await unwrap<{ id: string } | null>(
       this.db.from('orders').select('id').eq('id', orderId).eq('customer_id', customerId).maybeSingle()
     );
-    if (!owned) throw new NotFoundException('Order not found');
+    if (!owned) throw new NotFoundException(both('Commande introuvable', 'Order not found'));
     const ping = await unwrap<{ lat: number; lng: number; heading: number | null; recordedAt: string } | null>(
       this.db
         .from('courier_locations')
@@ -644,7 +664,7 @@ export class OrdersService {
       this.db.from('orders').select('id').eq('id', orderId).eq('vendor_id', vendor.id).maybeSingle()
     );
     // Another shop's order, or none: the same answer, so an id cannot be probed.
-    if (!order) throw new NotFoundException('Order not found');
+    if (!order) throw new NotFoundException(both('Commande introuvable', 'Order not found'));
 
     // The photos sent with it: this order's, and received (0083).
     const attachments = await assertShopIssueAttachments(this.db, orderId, input.attachments, this.logger);
@@ -656,7 +676,10 @@ export class OrdersService {
       .select('order_id')
       .maybeSingle();
     if (error) {
-      if (error.code === UNIQUE_VIOLATION) throw new ConflictException('Un signalement existe déjà pour cette commande');
+      if (error.code === UNIQUE_VIOLATION) throw new ConflictException(both(
+        'Un signalement existe déjà pour cette commande',
+        'A report already exists for this order'
+      ));
       throw unexpectedDbError(error);
     }
 
@@ -675,7 +698,7 @@ export class OrdersService {
     const order = await unwrap<{ id: string } | null>(
       this.db.from('orders').select('id').eq('id', orderId).eq('vendor_id', vendor.id).maybeSingle()
     );
-    if (!order) throw new NotFoundException('Order not found');
+    if (!order) throw new NotFoundException(both('Commande introuvable', 'Order not found'));
     return createShopIssueUpload(this.db, orderId, input);
   }
 
@@ -695,7 +718,7 @@ export class OrdersService {
       this.db.from('orders').select('id').eq('id', orderId).eq('vendor_id', vendor.id).maybeSingle()
     );
     // Another shop's order, or none: the same answer, so an id cannot be probed.
-    if (!order) throw new NotFoundException('Order not found');
+    if (!order) throw new NotFoundException(both('Commande introuvable', 'Order not found'));
 
     const attachments = await assertShopIssueAttachments(this.db, orderId, input.attachments, this.logger);
     await postShopIssueMessage(this.db, { orderId, author: 'shop', authorId: userId, body: input.body, attachments });
@@ -719,7 +742,7 @@ export class OrdersService {
         .not('orders.status', 'in', '("delivered","cancelled")')
         .maybeSingle()
     );
-    if (!shop) throw new NotFoundException('This account has no shop');
+    if (!shop) throw new NotFoundException(both('Ce compte n’a pas de boutique', 'This account has no shop'));
     return ordersPulse(shop.orders ?? []);
   }
 
@@ -799,7 +822,7 @@ export class OrdersService {
     const order = await unwrap<{ id: string; status: OrderStatus } | null>(
       this.db.from('orders').select('id, status').eq('id', orderId).eq('vendor_id', vendor.id).maybeSingle()
     );
-    if (!order) throw new NotFoundException('Order not found');
+    if (!order) throw new NotFoundException(both('Commande introuvable', 'Order not found'));
 
     assertTransition(order.status, to, actor);
 
@@ -818,7 +841,7 @@ export class OrdersService {
     await unwrapRpc<void>(
       this.db.rpc('order_advance_status', { p_order_id: orderId, p_from: order.status, p_to: to }),
       (error) => {
-        if (error.code === STATUS_MOVED) throw new ConflictException(error.message);
+        if (error.code === STATUS_MOVED) throw new ConflictException(STATUS_MOVED_MEANWHILE);
         throw unexpectedDbError(error);
       }
     );
@@ -863,7 +886,10 @@ export class OrdersService {
         p_attachments: attachments,
       }),
       (error) => {
-        if (error.code === UNIQUE_VIOLATION) throw new ConflictException('A dispute is already open on this order');
+        if (error.code === UNIQUE_VIOLATION) throw new ConflictException(both(
+          'Un litige est déjà ouvert sur cette commande',
+          'A dispute is already open on this order'
+        ));
         throw unexpectedDbError(error);
       }
     );
@@ -918,7 +944,7 @@ export class OrdersService {
       this.db.from('disputes').select('orderId:order_id').eq('order_id', orderId).maybeSingle()
     );
     // A shop has nothing to attach a photo to until a shopper has complained.
-    if (!dispute) throw new NotFoundException('No dispute on this order');
+    if (!dispute) throw new NotFoundException(both('Aucun litige sur cette commande', 'No dispute on this order'));
     return createDisputeUpload(this.db, orderId, input);
   }
 
@@ -927,9 +953,12 @@ export class OrdersService {
     const order = await unwrap<{ id: string; status: OrderStatus } | null>(
       this.db.from('orders').select('id, status').eq('id', orderId).eq('customer_id', customerId).maybeSingle()
     );
-    if (!order) throw new NotFoundException('Order not found');
+    if (!order) throw new NotFoundException(both('Commande introuvable', 'Order not found'));
     if (order.status !== 'delivered') {
-      throw new BadRequestException('A dispute can only be opened on a delivered order');
+      throw new BadRequestException(both(
+        'Un litige ne peut être ouvert que sur une commande livrée',
+        'A dispute can only be opened on a delivered order'
+      ));
     }
   }
 
@@ -939,7 +968,7 @@ export class OrdersService {
     const order = await unwrap<{ id: string } | null>(
       this.db.from('orders').select('id').eq('id', orderId).eq('vendor_id', vendor.id).maybeSingle()
     );
-    if (!order) throw new NotFoundException('Order not found');
+    if (!order) throw new NotFoundException(both('Commande introuvable', 'Order not found'));
   }
 
   /** One more message in a thread (`dispute_post_message`), with its refusals said in words. */
@@ -959,11 +988,14 @@ export class OrdersService {
         p_attachments: attachments,
       }),
       (error) => {
-        if (error.code === NOT_FOUND) throw new NotFoundException('No open dispute on this order');
+        if (error.code === NOT_FOUND) throw new NotFoundException(both('Aucun litige ouvert sur cette commande', 'No open dispute on this order'));
         // Decided: what is said after the decision would be read by nobody.
-        if (error.code === DISPUTE_CLOSED) throw new ConflictException('Ce litige est clos.');
+        if (error.code === DISPUTE_CLOSED) throw new ConflictException(both('Ce litige est clos.', 'This dispute is closed.'));
         if (error.code === DISPUTE_FULL) {
-          throw new ConflictException('Ce litige a atteint son nombre maximal de messages. Écrivez au soutien.');
+          throw new ConflictException(both(
+            'Ce litige a atteint son nombre maximal de messages. Écrivez au soutien.',
+            'This dispute has reached its maximum number of messages. Write to support.'
+          ));
         }
         throw unexpectedDbError(error);
       }
@@ -991,11 +1023,14 @@ export class OrdersService {
         p_comment: input.comment || undefined,
       }),
       (error) => {
-        if (error.code === NOT_FOUND) throw new NotFoundException('Order not found');
+        if (error.code === NOT_FOUND) throw new NotFoundException(both('Commande introuvable', 'Order not found'));
         if (error.code === NOT_DELIVERED) {
-          throw new BadRequestException('Vous pourrez noter cette commande une fois livrée.');
+          throw new BadRequestException(both('Vous pourrez noter cette commande une fois livrée.', 'You can rate this order once it is delivered.'));
         }
-        if (error.code === UNIQUE_VIOLATION) throw new ConflictException('Vous avez déjà noté cette commande.');
+        if (error.code === UNIQUE_VIOLATION) throw new ConflictException(both(
+          'Vous avez déjà noté cette commande.',
+          'You have already rated this order.'
+        ));
         throw unexpectedDbError(error);
       }
     );
@@ -1018,7 +1053,7 @@ export class OrdersService {
     const vendor = await unwrap<{ id: string } | null>(
       this.db.from('vendors').select('id').eq('owner_id', userId).maybeSingle()
     );
-    if (!vendor) throw new NotFoundException('This account has no shop');
+    if (!vendor) throw new NotFoundException(both('Ce compte n’a pas de boutique', 'This account has no shop'));
     return vendor;
   }
 }
@@ -1026,6 +1061,24 @@ export class OrdersService {
 // ── the refusals `order_place` and `order_advance_status` raise ──────────────
 // Custom SQLSTATEs, so each maps to the status it always had rather than to a
 // blanket 500. See the two `rpc_order_*` migrations.
+/**
+ * `order_place` names the product that ran out — `"Riz jasmin" sold out while
+ * you were paying…` — and that name is the one part of its message worth
+ * keeping. The sentence itself is said here, in both languages.
+ */
+function soldOutWhilePaying(raised: string): Bilingual {
+  const name = /^"(.+)" sold out/.exec(raised)?.[1];
+  return name
+    ? both(
+        `« ${name} » vient d’être épuisé pendant votre paiement — cette commande ne vous est pas facturée`,
+        `"${name}" sold out while you were paying — you have not been charged for an order`
+      )
+    : both(
+        'Un produit vient d’être épuisé pendant votre paiement — cette commande ne vous est pas facturée',
+        'A product sold out while you were paying — you have not been charged for an order'
+      );
+}
+
 const SOLD_OUT = 'SGB01';
 const COUPON_EXHAUSTED = 'SGB02';
 const COUPON_ALREADY_USED = 'SGB03';
@@ -1042,7 +1095,7 @@ const UNIQUE_VIOLATION = '23505';
  */
 function unexpectedDbError(error: PostgrestError): Error {
   console.error('[postgrest]', error.code, error.message, error.details ?? '', error.hint ?? '');
-  return new InternalServerErrorException('Database request failed');
+  return new InternalServerErrorException(both('La requête à la base de données a échoué', 'Database request failed'));
 }
 
 type VendorRow = { id: string; name: string; status: string; lat: number; lng: number; isOpen: boolean };

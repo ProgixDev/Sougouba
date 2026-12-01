@@ -9,6 +9,7 @@ import { DB } from '../db/db.module.js';
 import { unwrap, unwrapRpc } from '../db/unwrap.js';
 import { DEFAULT_DELIVERY_PRICING, deliveryPricingOf, deliveryTiersJson, deliveryTiersOf, type DeliveryPricing } from '../orders/pricing.js';
 import { DEFAULT_LOYALTY_RATES, type LoyaltyRates } from './loyalty-rules.js';
+import { both } from '../common/i18n/bilingual.js';
 
 /** The camelCase shape `camelize` produces from a `platform_settings` row. */
 type SettingsRow = Record<string, any>;
@@ -129,7 +130,7 @@ export class SettingsService {
   /** The whole settings row, for the back office. Includes the monetization figures `loyaltyRates` leaves out. */
   async all() {
     const row = await this.readRow();
-    if (!row) throw new NotFoundException('Platform settings row is missing');
+    if (!row) throw new NotFoundException(both('Les réglages de la plateforme sont introuvables', 'Platform settings row is missing'));
     return this.rowToSettings(row);
   }
 
@@ -158,7 +159,7 @@ export class SettingsService {
     // narrower than losing the entry altogether, but it is a real regression
     // and worth knowing when reading the log.
     const before = await this.readRow();
-    if (!before) throw new NotFoundException('Platform settings row is missing');
+    if (!before) throw new NotFoundException(both('Les réglages de la plateforme sont introuvables', 'Platform settings row is missing'));
 
     // The two no-courier delays are checked as a pair, against the row as it
     // will be: either can arrive alone, and the database's own check would
@@ -171,7 +172,10 @@ export class SettingsService {
       cancelMin <= alertMin
     ) {
       throw new BadRequestException(
-        'Le délai d’annulation automatique doit être plus long que le délai d’alerte (ou 0 pour le désactiver).'
+        both(
+          'Le délai d’annulation automatique doit être plus long que le délai d’alerte (ou 0 pour le désactiver).',
+          'The automatic cancellation delay must be longer than the alert delay (or 0 to turn it off).'
+        )
       );
     }
 
@@ -184,7 +188,10 @@ export class SettingsService {
       shopCancelMin <= remindMin
     ) {
       throw new BadRequestException(
-        'Le délai d’annulation d’une commande sans réponse doit être plus long que le délai de rappel (ou 0 pour le désactiver).'
+        both(
+          'Le délai d’annulation d’une commande sans réponse doit être plus long que le délai de rappel (ou 0 pour le désactiver).',
+          'The delay before cancelling an unanswered order must be longer than the reminder delay (or 0 to turn it off).'
+        )
       );
     }
 
@@ -197,7 +204,10 @@ export class SettingsService {
       lateReleaseMin <= lateRemindMin
     ) {
       throw new BadRequestException(
-        'Le délai avant de retirer une course doit être plus long que le délai de rappel du livreur (ou 0 pour le désactiver).'
+        both(
+          'Le délai avant de retirer une course doit être plus long que le délai de rappel du livreur (ou 0 pour le désactiver).',
+          'The delay before taking a run back must be longer than the courier’s reminder delay (or 0 to turn it off).'
+        )
       );
     }
 
@@ -214,7 +224,9 @@ export class SettingsService {
         p_changes: diffSettings(before as Record<string, unknown>, patch as Record<string, unknown>) as never,
       }),
       (error) => {
-        if (error.code === 'SGB05') throw new NotFoundException(error.message);
+        if (error.code === 'SGB05') {
+          throw new NotFoundException(both('Les réglages de la plateforme sont introuvables', 'Platform settings row is missing'));
+        }
         throw unexpectedDbError(error);
       }
     );
@@ -237,5 +249,5 @@ export class SettingsService {
  */
 function unexpectedDbError(error: PostgrestError): Error {
   console.error('[postgrest]', error.code, error.message, error.details ?? '', error.hint ?? '');
-  return new InternalServerErrorException('Database request failed');
+  return new InternalServerErrorException(both('La requête à la base de données a échoué', 'Database request failed'));
 }

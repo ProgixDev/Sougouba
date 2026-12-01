@@ -18,6 +18,7 @@ import { one } from '../db/embed.js';
 import { unwrap, unwrapRpc } from '../db/unwrap.js';
 import type { AdminRoleInput, CreateAdminInput } from './dto/admin.dto.js';
 import { PERMISSION_GROUPS } from './permissions.js';
+import { type Bilingual, both } from '../common/i18n/bilingual.js';
 
 export interface AdminRoleSummary {
   id: string;
@@ -94,7 +95,7 @@ export class AdminAccountsService {
         this.db.rpc('admin_auth_users', { p_ids: [userId] })
       ),
     ]);
-    if (!row) throw new NotFoundException('Profile not found');
+    if (!row) throw new NotFoundException(both('Profil introuvable', 'Profile not found'));
     const role = one<AdminRoleSummary & { description: string; permissions: string[] }>(row.adminRole as never);
     return {
       id: row.id,
@@ -150,11 +151,14 @@ export class AdminAccountsService {
     if (created.error || !created.data.user) {
       if (created.error?.code === 'email_exists') {
         throw new ConflictException(
-          'Ce courriel a déjà un compte Sougouba. Utilisez une adresse réservée à l’administration.'
+          both(
+            'Ce courriel a déjà un compte Sougouba. Utilisez une adresse réservée à l’administration.',
+            'This email already has a Sougouba account. Use an address kept for administration.'
+          )
         );
       }
       this.logger.error(`createUser failed: ${created.error?.code} ${created.error?.message}`);
-      throw new InternalServerErrorException('Impossible de créer le compte');
+      throw new InternalServerErrorException(both('Impossible de créer le compte', 'Could not create the account'));
     }
     const userId = created.data.user.id;
 
@@ -166,7 +170,7 @@ export class AdminAccountsService {
           p_full_name: input.fullName,
           p_role_id: input.roleId,
         }),
-        (error) => refusal(error, 'Ce rôle n’existe pas', 'Ce compte a déjà un rôle')
+        (error) => refusal(error, both('Ce rôle n’existe pas', 'This role does not exist'), both('Ce compte a déjà un rôle', 'This account already has a role'))
       );
     } catch (error) {
       // No half-made administrator: an Auth account with no role and a
@@ -178,17 +182,17 @@ export class AdminAccountsService {
     }
 
     const admin = (await this.list()).find((a) => a.id === userId);
-    if (!admin) throw new InternalServerErrorException('Account created but not found');
+    if (!admin) throw new InternalServerErrorException(both('Compte créé, mais introuvable', 'Account created but not found'));
     return { admin, temporaryPassword };
   }
 
   async setRole(actorId: string, userId: string, roleId: string): Promise<AdminAccount> {
     await unwrapRpc<void>(
       this.db.rpc('admin_set_admin_role', { p_actor_id: actorId, p_user_id: userId, p_role_id: roleId }),
-      (error) => refusal(error, 'Administrateur ou rôle introuvable', 'Changement impossible')
+      (error) => refusal(error, both('Administrateur ou rôle introuvable', 'Administrator or role not found'), both('Changement impossible', 'This change is not possible'))
     );
     const admin = (await this.list()).find((a) => a.id === userId);
-    if (!admin) throw new NotFoundException('Administrateur introuvable');
+    if (!admin) throw new NotFoundException(both('Administrateur introuvable', 'Administrator not found'));
     return admin;
   }
 
@@ -201,7 +205,11 @@ export class AdminAccountsService {
   async revoke(actorId: string, userId: string, reason: string | undefined): Promise<void> {
     await unwrapRpc<void>(
       this.db.rpc('admin_revoke_admin', { p_actor_id: actorId, p_user_id: userId, p_reason: reason ?? '' }),
-      (error) => refusal(error, 'Cet administrateur est introuvable', 'Vous ne pouvez pas retirer votre propre accès.')
+      (error) => refusal(
+          error,
+          both('Cet administrateur est introuvable', 'This administrator cannot be found'),
+          both('Vous ne pouvez pas retirer votre propre accès.', 'You cannot remove your own access.')
+        )
     );
     const { error } = await this.db.auth.admin.updateUserById(userId, { ban_duration: '876000h' });
     if (error) this.logger.error(`Could not ban former admin ${userId}: ${error.message}`);
@@ -239,8 +247,11 @@ export class AdminAccountsService {
       (error) =>
         refusal(
           error,
-          'Ce rôle n’existe pas',
-          'Ce rôle ne peut pas être supprimé : il est prédéfini, ou encore attribué à un administrateur.'
+          both('Ce rôle n’existe pas', 'This role does not exist'),
+          both(
+            'Ce rôle ne peut pas être supprimé : il est prédéfini, ou encore attribué à un administrateur.',
+            'This role cannot be deleted: it is built in, or still given to an administrator.'
+          )
         )
     );
   }
@@ -256,26 +267,33 @@ export class AdminAccountsService {
         p_permissions: [...new Set(input.permissions)],
       }),
       (error) => {
-        if (error.code === UNIQUE_VIOLATION) throw new ConflictException('Un rôle porte déjà ce nom.');
-        refusal(error, 'Ce rôle n’existe pas', 'Les rôles prédéfinis ne peuvent pas être modifiés.');
+        if (error.code === UNIQUE_VIOLATION) throw new ConflictException(both('Un rôle porte déjà ce nom.', 'A role already has this name.'));
+        refusal(
+          error,
+          both('Ce rôle n’existe pas', 'This role does not exist'),
+          both('Les rôles prédéfinis ne peuvent pas être modifiés.', 'Built-in roles cannot be changed.')
+        );
       }
     );
   }
 
   private async role(id: string): Promise<AdminRole> {
     const found = (await this.listRoles()).find((r) => r.id === id);
-    if (!found) throw new NotFoundException('Ce rôle n’existe pas');
+    if (!found) throw new NotFoundException(both('Ce rôle n’existe pas', 'This role does not exist'));
     return found;
   }
 }
 
-function refusal(error: PostgrestError, notFound: string, refused: string): never {
+function refusal(error: PostgrestError, notFound: Bilingual, refused: Bilingual): never {
   if (error.code === NOT_FOUND) throw new NotFoundException(notFound);
   if (error.code === REFUSED) throw new BadRequestException(refused);
   if (error.code === NO_MANAGER_LEFT) {
     throw new BadRequestException(
-      'Au moins un administrateur doit garder le droit de gérer les administrateurs. Donnez-le d’abord à quelqu’un d’autre.'
+      both(
+        'Au moins un administrateur doit garder le droit de gérer les administrateurs. Donnez-le d’abord à quelqu’un d’autre.',
+        'At least one administrator must keep the right to manage administrators. Give it to someone else first.'
+      )
     );
   }
-  throw new InternalServerErrorException('Database request failed');
+  throw new InternalServerErrorException(both('La requête à la base de données a échoué', 'Database request failed'));
 }

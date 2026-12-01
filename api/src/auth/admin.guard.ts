@@ -14,6 +14,7 @@ import { ANY_ADMIN, PERMISSION_KEY } from '../admin/permissions.js';
 import type { Db } from '../db/client.js';
 import { DB } from '../db/db.module.js';
 import { unwrap } from '../db/unwrap.js';
+import { both } from '../common/i18n/bilingual.js';
 
 /**
  * Authorization for the back office. Pairs with `SupabaseAuthGuard`, never
@@ -48,7 +49,7 @@ export class AdminGuard implements CanActivate {
   async canActivate(context: ExecutionContext): Promise<boolean> {
     const request = context.switchToHttp().getRequest<FastifyRequest>();
     const userId = request.userId;
-    if (!userId) throw new UnauthorizedException('Missing bearer token');
+    if (!userId) throw new UnauthorizedException(both('Jeton d’accès manquant', 'Missing bearer token'));
 
     const profile = await unwrap<{ role: string; adminRole: { permissions: string[] } | null } | null>(
       this.db
@@ -61,7 +62,7 @@ export class AdminGuard implements CanActivate {
       // Deliberately the same answer whether the account is a shopper, a
       // merchant, or does not exist: "not an admin" is the whole reply, and
       // distinguishing the cases would confirm which accounts are real.
-      throw new ForbiddenException('Administrator access required');
+      throw new ForbiddenException(both('Accès réservé aux administrateurs', 'Administrator access required'));
     }
 
     const required = this.reflector.getAllAndOverride<string | undefined>(PERMISSION_KEY, [
@@ -70,13 +71,13 @@ export class AdminGuard implements CanActivate {
     ]);
     if (!required) {
       this.logger.error(`Admin route without a permission refused: ${request.method} ${request.url}`);
-      throw new ForbiddenException('Administrator access required');
+      throw new ForbiddenException(both('Accès réservé aux administrateurs', 'Administrator access required'));
     }
 
     const permissions = profile.adminRole?.permissions ?? [];
     request.adminPermissions = permissions;
     if (required !== ANY_ADMIN && !permissions.includes(required)) {
-      throw new ForbiddenException('Votre rôle ne permet pas cette action.');
+      throw new ForbiddenException(both('Votre rôle ne permet pas cette action.', 'Your role does not allow this action.'));
     }
     return true;
   }

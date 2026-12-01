@@ -4,6 +4,7 @@ import Stripe from 'stripe';
 
 import type { Env } from '../config/env.js';
 import type { DeliveryRoute } from '../geo/route.js';
+import { both } from '../common/i18n/bilingual.js';
 
 /**
  * Stripe, and the one rule that matters: **the client never tells this API that
@@ -38,7 +39,10 @@ export class PaymentsService {
   private client(): Stripe {
     if (!this.stripe) {
       throw new ServiceUnavailableException(
-        'Payments are not configured — STRIPE_SECRET_KEY is unset (see docs/BACKEND-BUILD-PHASES.md, Phase 3).'
+        both(
+          'Les paiements ne sont pas configurés — STRIPE_SECRET_KEY est absent (voir docs/BACKEND-BUILD-PHASES.md, phase 3).',
+          'Payments are not configured — STRIPE_SECRET_KEY is unset (see docs/BACKEND-BUILD-PHASES.md, Phase 3).'
+        )
       );
     }
     return this.stripe;
@@ -122,7 +126,10 @@ export class PaymentsService {
     if (!intent.client_secret) {
       // Should not happen on a freshly created intent, but a null here would
       // otherwise reach the app as a payment sheet that cannot open.
-      throw new ServiceUnavailableException('Stripe returned an intent with no client secret');
+      throw new ServiceUnavailableException(both(
+        'Stripe a renvoyé un paiement sans secret client',
+        'Stripe returned an intent with no client secret'
+      ));
     }
 
     return { paymentIntentId: intent.id, clientSecret: intent.client_secret, amountCents: intent.amount };
@@ -193,31 +200,37 @@ export class PaymentsService {
       // Never echo Stripe's message back — it distinguishes "no such intent"
       // from "belongs to another account", which is an id-probing oracle.
       this.logger.warn(`PaymentIntent ${paymentIntentId} could not be retrieved: ${String(error)}`);
-      throw new BadRequestException('Payment could not be verified');
+      throw new BadRequestException(both('Le paiement n’a pas pu être vérifié', 'Payment could not be verified'));
     }
 
     if (intent.status !== 'succeeded') {
-      throw new BadRequestException(`Payment has not completed (status: ${intent.status})`);
+      throw new BadRequestException(both(
+        `Le paiement n’est pas terminé (état : ${intent.status})`,
+        `Payment has not completed (status: ${intent.status})`
+      ));
     }
     if (intent.amount_received !== expected.amountCents) {
       this.logger.warn(
         `PaymentIntent ${paymentIntentId} paid ${intent.amount_received} but the order prices at ${expected.amountCents}`
       );
-      throw new BadRequestException('Payment amount does not match the order total');
+      throw new BadRequestException(both(
+        'Le montant payé ne correspond pas au total de la commande',
+        'Payment amount does not match the order total'
+      ));
     }
     if (intent.currency !== 'cad') {
-      throw new BadRequestException(`Payment is in ${intent.currency}, not CAD`);
+      throw new BadRequestException(both(`Le paiement est en ${intent.currency}, pas en CAD`, `Payment is in ${intent.currency}, not CAD`));
     }
     if (intent.metadata?.customerId !== expected.customerId) {
       this.logger.warn(`PaymentIntent ${paymentIntentId} belongs to another customer`);
-      throw new BadRequestException('Payment could not be verified');
+      throw new BadRequestException(both('Le paiement n’a pas pu être vérifié', 'Payment could not be verified'));
     }
     // A refunded payment still reads `succeeded` with its full `amount_received`.
     // Without this, a checkout that was refunded by `refundUnplacedOrder` could
     // be retried into an order nobody paid for.
     const charge = intent.latest_charge;
     if (charge && typeof charge !== 'string' && charge.amount_refunded > 0) {
-      throw new BadRequestException('This payment has been refunded');
+      throw new BadRequestException(both('Ce paiement a été remboursé', 'This payment has been refunded'));
     }
 
     // How the money was divided, for the order's own record (and, months later,
@@ -593,7 +606,10 @@ export class PaymentsService {
         ...(input.firstChargeAt ? { trial_end: Math.floor(new Date(input.firstChargeAt).getTime() / 1000) } : {}),
       },
     });
-    if (!session.url) throw new ServiceUnavailableException('Stripe returned a checkout session with no URL');
+    if (!session.url) throw new ServiceUnavailableException(both(
+      'Stripe a renvoyé une session de paiement sans adresse',
+      'Stripe returned a checkout session with no URL'
+    ));
     return session.url;
   }
 
@@ -667,16 +683,19 @@ export class PaymentsService {
   constructEvent(rawBody: Buffer | string, signature: string | undefined): Stripe.Event {
     const secret = this.config.get('STRIPE_WEBHOOK_SECRET', { infer: true });
     if (!secret) {
-      throw new ServiceUnavailableException('Webhooks are not configured — STRIPE_WEBHOOK_SECRET is unset.');
+      throw new ServiceUnavailableException(both(
+        'Les webhooks ne sont pas configurés — STRIPE_WEBHOOK_SECRET est absent.',
+        'Webhooks are not configured — STRIPE_WEBHOOK_SECRET is unset.'
+      ));
     }
     if (!signature) {
-      throw new BadRequestException('Missing Stripe-Signature header');
+      throw new BadRequestException(both('En-tête Stripe-Signature manquant', 'Missing Stripe-Signature header'));
     }
     try {
       return this.client().webhooks.constructEvent(rawBody, signature, secret);
     } catch (error) {
       this.logger.warn(`Rejected a webhook with a bad signature: ${String(error)}`);
-      throw new BadRequestException('Invalid webhook signature');
+      throw new BadRequestException(both('Signature du webhook invalide', 'Invalid webhook signature'));
     }
   }
 }

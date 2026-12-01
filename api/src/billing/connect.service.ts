@@ -6,6 +6,7 @@ import { unwrap, unwrapVoid } from '../db/unwrap.js';
 import { SettingsService } from '../loyalty/settings.service.js';
 import { PaymentsService } from '../orders/payments.service.js';
 import { SubscriptionEnforcementService } from './subscription-enforcement.service.js';
+import { both } from '../common/i18n/bilingual.js';
 
 /**
  * Stripe Connect onboarding, for merchants and couriers alike.
@@ -59,7 +60,10 @@ export class ConnectService {
   private async emailOf(userId: string): Promise<string> {
     const { data } = await this.db.auth.admin.getUserById(userId);
     const email = data?.user?.email;
-    if (!email) throw new ConflictException('Ajoutez une adresse courriel à votre compte pour configurer les versements');
+    if (!email) throw new ConflictException(both(
+      'Ajoutez une adresse courriel à votre compte pour configurer les versements',
+      'Add an email address to your account to set up payouts'
+    ));
     return email;
   }
 
@@ -77,13 +81,16 @@ export class ConnectService {
     const vendor = await unwrap<{ id: string; name: string; status: string } | null>(
       this.db.from('vendors').select('id, name, status').eq('owner_id', userId).maybeSingle()
     );
-    if (!vendor) throw new NotFoundException('This account has no shop');
+    if (!vendor) throw new NotFoundException(both('Ce compte n’a pas de boutique', 'This account has no shop'));
     // An unapproved shop cannot take money, so there is nothing for a Connect
     // account to receive — and creating one would leave a real Stripe account
     // attached to a file that may yet be rejected. A shop offline for its
     // subscription was approved, and is still owed what it sold.
     if (vendor.status !== 'approved' && vendor.status !== 'subscription_hold') {
-      throw new ConflictException('Votre boutique doit être approuvée avant la configuration des paiements');
+      throw new ConflictException(both(
+        'Votre boutique doit être approuvée avant la configuration des paiements',
+        'Your shop must be approved before payments can be set up'
+      ));
     }
 
     const existing = await unwrap<{ stripe_connect_account_id: string | null } | null>(
@@ -137,7 +144,7 @@ export class ConnectService {
     const vendor = await unwrap<{ id: string } | null>(
       this.db.from('vendors').select('id').eq('owner_id', userId).maybeSingle()
     );
-    if (!vendor) throw new NotFoundException('This account has no shop');
+    if (!vendor) throw new NotFoundException(both('Ce compte n’a pas de boutique', 'This account has no shop'));
 
     const row = await unwrap<{ stripe_connect_account_id: string | null; status: string; payouts_ready?: boolean | null } | null>(
       this.db.from('merchant_subscriptions').select('*').eq('vendor_id', vendor.id).maybeSingle()
@@ -251,9 +258,12 @@ export class ConnectService {
     const courier = await unwrap<{ id: string; fullName: string; status: string } | null>(
       this.db.from('couriers').select('id, fullName:full_name, status').eq('user_id', userId).maybeSingle()
     );
-    if (!courier) throw new NotFoundException('This account has no courier file');
+    if (!courier) throw new NotFoundException(both('Ce compte n’a pas de dossier livreur', 'This account has no courier file'));
     if (courier.status !== 'approved') {
-      throw new ConflictException('Votre dossier doit être approuvé avant la configuration des paiements');
+      throw new ConflictException(both(
+        'Votre dossier doit être approuvé avant la configuration des paiements',
+        'Your file must be approved before payments can be set up'
+      ));
     }
 
     const existing = await unwrap<{ stripe_connect_account_id: string | null } | null>(
@@ -294,7 +304,7 @@ export class ConnectService {
     const courier = await unwrap<{ id: string } | null>(
       this.db.from('couriers').select('id').eq('user_id', userId).maybeSingle()
     );
-    if (!courier) throw new NotFoundException('This account has no courier file');
+    if (!courier) throw new NotFoundException(both('Ce compte n’a pas de dossier livreur', 'This account has no courier file'));
 
     const row = await unwrap<{ stripe_connect_account_id: string | null; status: string } | null>(
       this.db.from('courier_payouts').select('*').eq('courier_id', courier.id).maybeSingle()

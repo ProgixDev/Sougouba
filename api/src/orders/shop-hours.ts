@@ -10,6 +10,7 @@
  * timezone the server or the shopper's phone is in — the same reason the app's
  * `lib/shopHours.ts` gives.
  */
+import { both, type Bilingual } from '../common/i18n/bilingual.js';
 
 export interface ShopHours {
   /** 0 = Sunday, as `Date.getDay()` and Postgres's `dow`. */
@@ -31,6 +32,7 @@ export interface NextOpening {
 const SHOP_TIME_ZONE = 'America/Montreal';
 const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 const DAY_NAMES_FR = ['dimanche', 'lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi'];
+const DAY_NAMES_EN = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 
 /** The weekday and the minutes since midnight in Montréal at `at`. */
 export function montrealClock(at: Date): { day: number; minutes: number } {
@@ -80,19 +82,34 @@ function hourFr(clock: string): string {
   return minutes === '00' ? `${Number(hours)} h` : `${Number(hours)} h ${minutes}`;
 }
 
+/** `09:00` → `9 a.m.`, `13:30` → `1:30 p.m.` — how an hour is written in Canadian English. */
+function hourEn(clock: string): string {
+  const [hours, minutes] = clock.split(':');
+  const hour = Number(hours);
+  const twelve = hour % 12 === 0 ? 12 : hour % 12;
+  return `${twelve}${minutes === '00' ? '' : `:${minutes}`} ${hour < 12 ? 'a.m.' : 'p.m.'}`;
+}
+
 /**
- * The sentence a shopper reads when they try to order from a closed shop. In
- * French, like the other refusals a shopper sees at checkout; the app shows it
- * as it is.
+ * The sentence a shopper reads when they try to order from a closed shop, in
+ * both languages: the app shows it as it is, in the one it is set to.
  */
-export function closedShopMessage(vendorName: string, next: NextOpening | null): string {
-  const closed = `${vendorName} est fermé pour le moment`;
-  if (!next) return `${closed}. Vous ne pouvez pas commander.`;
-  const when =
+export function closedShopMessage(vendorName: string, next: NextOpening | null): Bilingual {
+  const closedFr = `${vendorName} est fermé pour le moment`;
+  const closedEn = `${vendorName} is closed for now`;
+  if (!next) return both(`${closedFr}. Vous ne pouvez pas commander.`, `${closedEn}. You cannot order.`);
+  const whenFr =
     next.daysAhead === 0
       ? `aujourd’hui à ${hourFr(next.open)}`
       : next.daysAhead === 1
         ? `demain à ${hourFr(next.open)}`
         : `${DAY_NAMES_FR[next.day]} à ${hourFr(next.open)}`;
-  return `${closed} : vous pourrez commander ${when}.`;
+  const whenEn =
+    next.daysAhead === 0
+      ? `today at ${hourEn(next.open)}`
+      : next.daysAhead === 1
+        ? `tomorrow at ${hourEn(next.open)}`
+        : `on ${DAY_NAMES_EN[next.day]} at ${hourEn(next.open)}`;
+  // No full stop after the English: it ends on the hour's own — "9 a.m.".
+  return both(`${closedFr} : vous pourrez commander ${whenFr}.`, `${closedEn}: you can order ${whenEn}`);
 }

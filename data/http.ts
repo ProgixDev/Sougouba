@@ -1,4 +1,4 @@
-import { t } from '../lib/i18n';
+import { currentLocale, t } from '../lib/i18n';
 import { currentAccessToken, knownAccessToken } from '../lib/supabase';
 
 /**
@@ -85,7 +85,9 @@ export async function api<T>(path: string, options: Options = {}): Promise<T> {
     }
   }
 
-  const headers: Record<string, string> = { Accept: 'application/json' };
+  // The language the app is showing — not the phone's, which iOS would send by
+  // itself. The API answers a refusal in it (`api/src/common/i18n/bilingual.ts`).
+  const headers: Record<string, string> = { Accept: 'application/json', 'Accept-Language': currentLocale() };
   if (body !== undefined) headers['Content-Type'] = 'application/json';
 
   // No token is not an error in either case: signed-out browsing is a real

@@ -9,6 +9,7 @@ import { DispatchScheduler } from '../courier/dispatch.scheduler.js';
 import { InsuranceRemindersScheduler } from '../courier/insurance-reminders.scheduler.js';
 import { StalledOrdersScheduler } from '../orders/stalled-orders.service.js';
 import { CronGuard } from './cron.guard.js';
+import { both } from '../common/i18n/bilingual.js';
 
 /**
  * The background jobs, exposed as HTTP so a serverless host can run them.
@@ -173,7 +174,7 @@ export class CronController {
 
   private async monthlyStatements(period?: string, email?: string): Promise<{ ok: true }> {
     if (period !== undefined && !/^\d{4}-(0[1-9]|1[0-2])$/.test(period)) {
-      throw new BadRequestException('period must be YYYY-MM');
+      throw new BadRequestException(both('La période doit être au format AAAA-MM', 'period must be YYYY-MM'));
     }
     await this.statements.monthly(period, email !== '0' && email !== 'false');
     return { ok: true };

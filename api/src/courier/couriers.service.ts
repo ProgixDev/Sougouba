@@ -19,6 +19,7 @@ import type {
   UpdateCourierInput,
 } from './dto/courier.dto.js';
 import { insuranceDaysLeft, insuranceStanding, isInsuranceExpired } from './insurance.js';
+import { both } from '../common/i18n/bilingual.js';
 
 /** Postgres's own code for "unique violation". */
 const UNIQUE_VIOLATION = '23505';
@@ -80,13 +81,13 @@ export class CouriersService {
       this.db.from('couriers').select('id, status').eq('user_id', userId).maybeSingle()
     );
     if (existing && existing.status !== 'changes_requested') {
-      throw new ConflictException('This account already has a courier file');
+      throw new ConflictException(both('Ce compte a déjà un dossier livreur', 'This account already has a courier file'));
     }
 
     const ext = REGISTRATION_DOCUMENT_TYPES[input.contentType];
     const path = `applications/${userId}/${input.kind}-${randomUUID()}.${ext}`;
     const { data, error } = await this.db.storage.from(COURIER_DOCUMENTS_BUCKET).createSignedUploadUrl(path);
-    if (error || !data) throw new InternalServerErrorException('Could not prepare the upload');
+    if (error || !data) throw new InternalServerErrorException(both('Impossible de préparer l’envoi du fichier', 'Could not prepare the upload'));
     return { path, uploadUrl: data.signedUrl, contentType: input.contentType };
   }
 
@@ -104,7 +105,7 @@ export class CouriersService {
     const existing = await unwrap<{ id: string } | null>(
       this.db.from('couriers').select('id').eq('user_id', userId).maybeSingle()
     );
-    if (existing) throw new ConflictException('This account already has a courier file');
+    if (existing) throw new ConflictException(both('Ce compte a déjà un dossier livreur', 'This account already has a courier file'));
     // Refused before anything is written: a portrait that is not this
     // account's own upload must not cost them a file that then exists without it.
     if (input.photoUrl) assertMediaPath(input.photoUrl, AVATARS_BUCKET, userId, 'photoUrl');
@@ -138,12 +139,15 @@ export class CouriersService {
         // taps a moment apart both pass it. `couriers_user_id_unique` is what
         // holds the rule.
         if (isUniqueViolation(error, 'couriers_user_id_unique')) {
-          throw new ConflictException('This account already has a courier file');
+          throw new ConflictException(both('Ce compte a déjà un dossier livreur', 'This account already has a courier file'));
         }
         // `courier_apply`'s own check: a document path outside this account's
         // folder, or with nothing uploaded behind it.
         if (error.code === '22023' && error.message.startsWith('document_not_found:')) {
-          throw new BadRequestException('Un document joint est introuvable — ajoutez-le de nouveau');
+          throw new BadRequestException(both(
+            'Un document joint est introuvable — ajoutez-le de nouveau',
+            'An attached document could not be found — add it again'
+          ));
         }
         throw unexpectedDbError(error);
       }
@@ -204,7 +208,7 @@ export class CouriersService {
         .eq('user_id', userId)
         .maybeSingle()
     );
-    if (!courier) throw new NotFoundException('This account has no courier file');
+    if (!courier) throw new NotFoundException(both('Ce compte n’a pas de dossier livreur', 'This account has no courier file'));
 
     const [insurance, documents] = await Promise.all([
       unwrap<{ insurerName: string; policyNumber: string; expiry: string } | null>(
@@ -270,11 +274,17 @@ export class CouriersService {
         p_insurance_document_path: input.insuranceDocumentPath,
       }),
       (error) => {
-        if (error.code === 'SGB05') throw new NotFoundException('This account has no courier file');
+        if (error.code === 'SGB05') throw new NotFoundException(both('Ce compte n’a pas de dossier livreur', 'This account has no courier file'));
         // Sent twice, or sent after an administrator closed the file meanwhile.
-        if (error.code === 'SGB06') throw new ConflictException('Ce dossier n’attend pas de correction');
+        if (error.code === 'SGB06') throw new ConflictException(both(
+          'Ce dossier n’attend pas de correction',
+          'This file is not waiting for a correction'
+        ));
         if (error.code === '22023' && error.message.startsWith('document_not_found:')) {
-          throw new BadRequestException('Un document joint est introuvable — ajoutez-le de nouveau');
+          throw new BadRequestException(both(
+            'Un document joint est introuvable — ajoutez-le de nouveau',
+            'An attached document could not be found — add it again'
+          ));
         }
         throw unexpectedDbError(error);
       }
@@ -291,7 +301,7 @@ export class CouriersService {
     const row = await unwrap<{ id: string } | null>(
       this.db.from('couriers').select('id').eq('user_id', userId).maybeSingle()
     );
-    if (!row) throw new NotFoundException('This account has no courier file');
+    if (!row) throw new NotFoundException(both('Ce compte n’a pas de dossier livreur', 'This account has no courier file'));
     return this.byId(row.id);
   }
 
@@ -299,7 +309,7 @@ export class CouriersService {
     const courier = await unwrap<Record<string, unknown> | null>(
       this.db.from('couriers').select('*').eq('id', courierId).maybeSingle()
     );
-    if (!courier) throw new NotFoundException('Courier not found');
+    if (!courier) throw new NotFoundException(both('Livreur introuvable', 'Courier not found'));
 
     // The policy as the file states it — not what the reminders noted beside it.
     const insurance = await unwrap<{ courierId: string; insurerName: string; policyNumber: string; expiry: string } | null>(
@@ -327,7 +337,7 @@ export class CouriersService {
     const row = await unwrap<{ id: string } | null>(
       this.db.from('couriers').select('id').eq('user_id', userId).maybeSingle()
     );
-    if (!row) throw new NotFoundException('This account has no courier file');
+    if (!row) throw new NotFoundException(both('Ce compte n’a pas de dossier livreur', 'This account has no courier file'));
     return row.id;
   }
 
@@ -371,8 +381,8 @@ export class CouriersService {
     if (input.isOnline && courier.status !== 'approved') {
       throw new ConflictException(
         courier.status === 'pending'
-          ? 'Votre dossier est encore en cours de validation'
-          : 'Votre compte livreur est suspendu'
+          ? both('Votre dossier est encore en cours de validation', 'Your file is still being reviewed')
+          : both('Votre compte livreur est suspendu', 'Your courier account is suspended')
       );
     }
 
@@ -386,7 +396,10 @@ export class CouriersService {
         this.db.from('courier_insurance').select('expiry').eq('courier_id', courierId).maybeSingle()
       );
       if (isInsuranceExpired(insurance?.expiry)) {
-        throw new ConflictException('Votre assurance est échue. Envoyez la nouvelle depuis votre profil pour vous remettre en service.');
+        throw new ConflictException(both(
+          'Votre assurance est échue. Envoyez la nouvelle depuis votre profil pour vous remettre en service.',
+          'Your insurance has expired. Send the new one from your profile to go back on shift.'
+        ));
       }
     }
 
@@ -395,7 +408,10 @@ export class CouriersService {
     // Its own status, so the app can tell this refusal from the others and
     // open Stripe's form rather than show a sentence.
     if (input.isOnline && (await this.payoutAccountMissing(courierId))) {
-      throw new HttpException('Configurez vos versements avant de vous mettre en service', HttpStatus.PRECONDITION_REQUIRED);
+      throw new HttpException(both(
+        'Configurez vos versements avant de vous mettre en service',
+        'Set up your payouts before going on shift'
+      ), HttpStatus.PRECONDITION_REQUIRED);
     }
 
     await unwrap(
@@ -517,7 +533,7 @@ export class CouriersService {
       // requests, and a page boundary would repeat one and drop the other.
       .order('order_id', { ascending: false })
       .range(offset, offset + limit - 1);
-    if (error) throw new InternalServerErrorException('Database request failed');
+    if (error) throw new InternalServerErrorException(both('La requête à la base de données a échoué', 'Database request failed'));
     const runs = data ?? [];
 
     let items: Awaited<ReturnType<typeof hydrateOrders>> = [];
@@ -560,5 +576,5 @@ export class CouriersService {
  */
 function unexpectedDbError(error: PostgrestError): Error {
   console.error('[postgrest]', error.code, error.message, error.details ?? '', error.hint ?? '');
-  return new InternalServerErrorException('Database request failed');
+  return new InternalServerErrorException(both('La requête à la base de données a échoué', 'Database request failed'));
 }

@@ -6,6 +6,7 @@ import { DB } from '../db/db.module.js';
 import { unwrap, unwrapRpc } from '../db/unwrap.js';
 import { GeoService } from '../geo/geo.service.js';
 import type { CreateAddressInput, DeliveryDetailsInput, UpdateAddressInput } from './dto/address.dto.js';
+import { both } from '../common/i18n/bilingual.js';
 
 /** The camelCase shape this service has always returned, now derived from the generated row type. */
 type Address = {
@@ -54,7 +55,7 @@ export class AddressesService {
     const row = await unwrap<Tables<'addresses'> | null>(
       this.db.from('addresses').select('*').eq('id', id).eq('profile_id', profileId).maybeSingle()
     );
-    if (!row) throw new NotFoundException('Address not found');
+    if (!row) throw new NotFoundException(both('Adresse introuvable', 'Address not found'));
     return camelize<Address>(row);
   }
 
@@ -120,7 +121,7 @@ export class AddressesService {
         p_is_default: patch.isDefault,
       })
     );
-    if (!updated) throw new NotFoundException('Address not found');
+    if (!updated) throw new NotFoundException(both('Adresse introuvable', 'Address not found'));
     return camelize<Address>(updated);
   }
 
@@ -130,6 +131,6 @@ export class AddressesService {
     const deleted = await unwrapRpc<boolean>(
       this.db.rpc('address_delete', { p_profile_id: profileId, p_address_id: id })
     );
-    if (!deleted) throw new NotFoundException('Address not found');
+    if (!deleted) throw new NotFoundException(both('Adresse introuvable', 'Address not found'));
   }
 }

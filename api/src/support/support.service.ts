@@ -6,6 +6,7 @@ import { unwrap } from '../db/unwrap.js';
 import { SettingsService } from '../loyalty/settings.service.js';
 import { supportInstructions, type OrderFact } from './knowledge.js';
 import { OpenAiClient, type ChatTurn } from './openai.client.js';
+import { both } from '../common/i18n/bilingual.js';
 
 /** How many of the asker's orders the assistant can see — enough for "where is my order" and "that one last week". */
 const RECENT_ORDERS = 5;
@@ -132,7 +133,7 @@ export class SupportService {
 
     if (history.filter((m) => m.role === 'user').length >= MAX_USER_MESSAGES) {
       throw new ConflictException(
-        'Cette conversation est terminée. Commencez-en une nouvelle.',
+        both('Cette conversation est terminée. Commencez-en une nouvelle.', 'This conversation is over. Start a new one.'),
       );
     }
 

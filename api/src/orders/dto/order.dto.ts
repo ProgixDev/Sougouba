@@ -4,6 +4,7 @@ import { deliveryDetailsSchema } from '../../addresses/dto/address.dto.js';
 import { paginationSchema } from '../../catalog/dto/query.dto.js';
 import { disputeAttachmentsSchema } from '../dispute-thread.js';
 import { ORDER_STATUSES } from '../order-status.js';
+import { bothText } from '../../common/i18n/bilingual.js';
 
 /**
  * A cart, as the client describes it — **product ids and quantities only**.
@@ -21,11 +22,11 @@ export const cartSchema = z.object({
     .array(
       z.object({
         productId: z.uuid(),
-        qty: z.number().int().min(1, 'Quantité minimale 1').max(99, 'Quantité maximale 99'),
+        qty: z.number().int().min(1, bothText('Quantité minimale 1', 'Minimum quantity 1')).max(99, bothText('Quantité maximale 99', 'Maximum quantity 99')),
       })
     )
-    .min(1, 'Le panier est vide')
-    .max(100, 'Trop de lignes dans le panier'),
+    .min(1, bothText('Le panier est vide', 'The cart is empty'))
+    .max(100, bothText('Trop de lignes dans le panier', 'Too many lines in the cart')),
   /** One of the shopper's own saved addresses — never a free-text address, which would skip validation and geocoding. */
   addressId: z.uuid(),
   /**
@@ -58,7 +59,7 @@ export type DeliveryQuoteInput = z.infer<typeof deliveryQuoteSchema>;
  * from scratch and re-verified against Stripe before anything is written.
  */
 export const placeOrderSchema = cartSchema.extend({
-  paymentIntentId: z.string().trim().min(1, 'Paiement requis'),
+  paymentIntentId: z.string().trim().min(1, bothText('Paiement requis', 'Payment required')),
   /**
    * Door code, apartment, note and handover as confirmed at checkout. Omitted
    * fields fall back to the saved address's; an empty string clears one.
@@ -115,12 +116,12 @@ export const CUSTOMER_CANCEL_REASONS = [
 
 export const cancelOrderSchema = z
   .object({
-    reason: z.enum(CUSTOMER_CANCEL_REASONS, { message: 'Choisissez un motif' }),
-    note: z.string().trim().max(500, 'Trop long').optional(),
+    reason: z.enum(CUSTOMER_CANCEL_REASONS, { message: bothText('Choisissez un motif', 'Choose a reason') }),
+    note: z.string().trim().max(500, bothText('Trop long', 'Too long')).optional(),
   })
   .superRefine((value, ctx) => {
     if (value.reason === 'other' && (value.note ?? '').length < 5) {
-      ctx.addIssue({ code: 'custom', path: ['note'], message: 'Précisez le motif en quelques mots' });
+      ctx.addIssue({ code: 'custom', path: ['note'], message: bothText('Précisez le motif en quelques mots', 'Give the reason in a few words') });
     }
   });
 
@@ -130,9 +131,9 @@ export type CancelOrderInput = z.infer<typeof cancelOrderSchema>;
 
 export const openDisputeSchema = z.object({
   reason: z.enum(['missing_items', 'wrong_order', 'quality', 'late', 'other'], {
-    message: 'Choisissez un motif',
+    message: bothText('Choisissez un motif', 'Choose a reason'),
   }),
-  message: z.string().trim().min(10, 'Décrivez le problème en quelques mots').max(2000, 'Trop long'),
+  message: z.string().trim().min(10, bothText('Décrivez le problème en quelques mots', 'Describe the problem in a few words')).max(2000, bothText('Trop long', 'Too long')),
   /** Photos of the problem: paths from `POST …/dispute/upload`, three at most. */
   attachments: disputeAttachmentsSchema,
 });
@@ -145,7 +146,7 @@ export type OpenDisputeInput = z.infer<typeof openDisputeSchema>;
  * required — a photo with nothing said about it answers nobody.
  */
 export const replyDisputeSchema = z.object({
-  message: z.string().trim().min(1, 'Réponse requise').max(2000, 'Trop long'),
+  message: z.string().trim().min(1, bothText('Réponse requise', 'Answer required')).max(2000, bothText('Trop long', 'Too long')),
   attachments: disputeAttachmentsSchema,
 });
 
@@ -158,12 +159,12 @@ export type ReplyDisputeInput = z.infer<typeof replyDisputeSchema>;
  */
 export const disputeMessageSchema = z
   .object({
-    message: z.string().trim().max(2000, 'Trop long').default(''),
+    message: z.string().trim().max(2000, bothText('Trop long', 'Too long')).default(''),
     attachments: disputeAttachmentsSchema,
   })
   .refine((values) => values.message.length > 0 || (values.attachments?.length ?? 0) > 0, {
     path: ['message'],
-    message: 'Écrivez un message ou ajoutez une photo',
+    message: bothText('Écrivez un message ou ajoutez une photo', 'Write a message or add a photo'),
   });
 
 export type DisputeMessageInput = z.infer<typeof disputeMessageSchema>;
@@ -179,16 +180,19 @@ const stars = (message: string) => z.number({ message }).int(message).min(1, mes
  * a sentence rather than a constraint violation and a 500.
  */
 export const submitReviewSchema = z.object({
-  vendorRating: stars('Donnez une note de 1 à 5 au commerce'),
-  courierRating: stars('La note du livreur doit être de 1 à 5').optional(),
-  comment: z.string().trim().max(1000, 'Trop long').optional(),
+  vendorRating: stars(bothText('Donnez une note de 1 à 5 au commerce', 'Rate the shop from 1 to 5')),
+  courierRating: stars(bothText('La note du livreur doit être de 1 à 5', 'The courier’s rating must be from 1 to 5')).optional(),
+  comment: z.string().trim().max(1000, bothText('Trop long', 'Too long')).optional(),
 });
 
 export type SubmitReviewInput = z.infer<typeof submitReviewSchema>;
 
 /** One chat message. Same bounds as `order_messages.body` (`drizzle/0049_order_messages.sql`). */
 export const sendOrderMessageSchema = z.object({
-  body: z.string().trim().min(1, 'Message vide').max(1000, 'Message trop long (1000 caractères au plus)'),
+  body: z.string().trim().min(1, bothText('Message vide', 'Empty message')).max(1000, bothText(
+    'Message trop long (1000 caractères au plus)',
+    'Message too long (1000 characters at most)'
+  )),
 });
 
 export type SendOrderMessageInput = z.infer<typeof sendOrderMessageSchema>;

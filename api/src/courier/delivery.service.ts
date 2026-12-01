@@ -18,7 +18,7 @@ import { unwrap, unwrapRpc } from '../db/unwrap.js';
 import type { ReportCourierIssueInput } from '../admin/dto/admin.dto.js';
 import { LoyaltyService } from '../loyalty/loyalty.service.js';
 import { NotifyService } from '../notifications/notify.service.js';
-import { assertTransition, type OrderStatus } from '../orders/order-status.js';
+import { assertTransition, type OrderStatus, STATUS_MOVED_MEANWHILE } from '../orders/order-status.js';
 import { hydrateOrders } from '../orders/order-view.js';
 import { courierFare, earningsOnFare, pinMatches } from './courier-pay.js';
 import { SettingsService } from '../loyalty/settings.service.js';
@@ -30,6 +30,7 @@ import {
   type ReleaseRunInput,
   type SignatureInput,
 } from './dto/courier.dto.js';
+import { both } from '../common/i18n/bilingual.js';
 
 /** Private bucket (migration 0003): only the API's service role reads or writes it. */
 const DELIVERY_PROOFS_BUCKET = 'delivery-proofs';
@@ -69,7 +70,7 @@ export class DeliveryService {
     );
     // A 404 rather than a 403 — an order id you are not carrying should not be
     // confirmed to exist.
-    if (!row) throw new NotFoundException('Run not found');
+    if (!row) throw new NotFoundException(both('Course introuvable', 'Run not found'));
     const { orders: order, ...rest } = row;
     return { ...rest, status: one<any>(order)?.status as OrderStatus };
   }
@@ -113,7 +114,7 @@ export class DeliveryService {
    */
   async markPickedUp(courierId: string, orderId: string) {
     const run = await this.ownedRun(courierId, orderId);
-    if (run.pickedUpAt) throw new ConflictException('This run is already picked up');
+    if (run.pickedUpAt) throw new ConflictException(both('Cette commande a déjà été récupérée', 'This run is already picked up'));
     assertTransition(run.status, 'out_for_delivery', 'courier');
 
     // Order status, pickup timestamp and history row together — see
@@ -121,7 +122,7 @@ export class DeliveryService {
     await unwrapRpc<void>(
       this.db.rpc('delivery_mark_picked_up', { p_order_id: orderId, p_from: run.status }),
       (error) => {
-        if (error.code === STATUS_MOVED) throw new ConflictException(error.message);
+        if (error.code === STATUS_MOVED) throw new ConflictException(STATUS_MOVED_MEANWHILE);
         throw unexpectedDbError(error);
       }
     );
@@ -149,10 +150,13 @@ export class DeliveryService {
    */
   async release(courierId: string, orderId: string, input: ReleaseRunInput) {
     const run = await this.ownedRun(courierId, orderId);
-    if (run.deliveredAt) throw new ConflictException('Cette course est déjà terminée.');
+    if (run.deliveredAt) throw new ConflictException(both('Cette course est déjà terminée.', 'This run is already complete.'));
     if (run.pickedUpAt || run.status !== 'ready') {
       throw new ConflictException(
-        'Vous avez déjà récupéré cette commande : elle ne peut plus être rendue. Signalez un problème à la place.'
+        both(
+          'Vous avez déjà récupéré cette commande : elle ne peut plus être rendue. Signalez un problème à la place.',
+          'You have already picked up this order: it can no longer be handed back. Report a problem instead.'
+        )
       );
     }
 
@@ -166,7 +170,10 @@ export class DeliveryService {
         p_note: (input.note ?? null) as string,
       }),
       (error) => {
-        if (error.code === NOT_RELEASABLE) throw new ConflictException('Cette course ne peut plus être rendue.');
+        if (error.code === NOT_RELEASABLE) throw new ConflictException(both(
+          'Cette course ne peut plus être rendue.',
+          'This run can no longer be handed back.'
+        ));
         throw unexpectedDbError(error);
       }
     );
@@ -187,7 +194,7 @@ export class DeliveryService {
     await this.proofableRun(courierId, orderId);
     const path = `${orderId}/photo-${randomUUID()}.${PROOF_PHOTO_TYPES[input.contentType]}`;
     const { data, error } = await this.db.storage.from(DELIVERY_PROOFS_BUCKET).createSignedUploadUrl(path);
-    if (error || !data) throw new InternalServerErrorException('Could not prepare the upload');
+    if (error || !data) throw new InternalServerErrorException(both('Impossible de préparer l’envoi du fichier', 'Could not prepare the upload'));
     return { path, uploadUrl: data.signedUrl, contentType: input.contentType };
   }
 
@@ -214,15 +221,15 @@ export class DeliveryService {
     const { error } = await this.db.storage
       .from(DELIVERY_PROOFS_BUCKET)
       .upload(path, Buffer.from(svg, 'utf8'), { contentType: 'image/svg+xml', upsert: false });
-    if (error) throw new InternalServerErrorException('Could not store the signature');
+    if (error) throw new InternalServerErrorException(both('Impossible d’enregistrer la signature', 'Could not store the signature'));
     return { path };
   }
 
   /** Proof is only taken for a run that has the bag and has not been handed over. */
   private async proofableRun(courierId: string, orderId: string) {
     const run = await this.ownedRun(courierId, orderId);
-    if (run.deliveredAt) throw new ConflictException('This run is already complete');
-    if (!run.pickedUpAt) throw new ConflictException('Mark the order picked up first');
+    if (run.deliveredAt) throw new ConflictException(both('Cette course est déjà terminée', 'This run is already complete'));
+    if (!run.pickedUpAt) throw new ConflictException(both('Indiquez d’abord que la commande est récupérée', 'Mark the order picked up first'));
     return run;
   }
 
@@ -233,7 +240,7 @@ export class DeliveryService {
    */
   private async assertProofImage(orderId: string, imagePath: string) {
     if (!imagePath.startsWith(`${orderId}/`) || imagePath.includes('..')) {
-      throw new BadRequestException('Preuve invalide');
+      throw new BadRequestException(both('Preuve invalide', 'Invalid proof'));
     }
     // A missing object comes back as `data: false`; any other failure throws.
     let found: boolean;
@@ -241,9 +248,9 @@ export class DeliveryService {
       found = (await this.db.storage.from(DELIVERY_PROOFS_BUCKET).exists(imagePath)).data;
     } catch (error) {
       this.logger.error(`Proof lookup failed for ${imagePath}: ${String(error)}`);
-      throw new InternalServerErrorException('Could not verify the proof');
+      throw new InternalServerErrorException(both('Impossible de vérifier la preuve', 'Could not verify the proof'));
     }
-    if (!found) throw new BadRequestException("La preuve n'a pas été reçue. Réessayez.");
+    if (!found) throw new BadRequestException(both("La preuve n'a pas été reçue. Réessayez.", 'The proof was not received. Try again.'));
   }
 
   /**
@@ -263,12 +270,12 @@ export class DeliveryService {
    */
   async complete(courierId: string, orderId: string, input: CompleteDeliveryInput) {
     const run = await this.ownedRun(courierId, orderId);
-    if (run.deliveredAt) throw new ConflictException('This run is already complete');
-    if (!run.pickedUpAt) throw new ConflictException('Mark the order picked up first');
+    if (run.deliveredAt) throw new ConflictException(both('Cette course est déjà terminée', 'This run is already complete'));
+    if (!run.pickedUpAt) throw new ConflictException(both('Indiquez d’abord que la commande est récupérée', 'Mark the order picked up first'));
     assertTransition(run.status, 'delivered', 'courier');
 
     if (input.method === 'pin' && !pinMatches(run.pin, input.pin!)) {
-      throw new BadRequestException('NIP incorrect');
+      throw new BadRequestException(both('NIP incorrect', 'Incorrect PIN'));
     }
     if (input.method !== 'pin') await this.assertProofImage(orderId, input.imagePath!);
 
@@ -303,7 +310,7 @@ export class DeliveryService {
         p_earnings_cad: earningsCad,
       }),
       (error) => {
-        if (error.code === STATUS_MOVED) throw new ConflictException(error.message);
+        if (error.code === STATUS_MOVED) throw new ConflictException(STATUS_MOVED_MEANWHILE);
         throw unexpectedDbError(error);
       }
     );
@@ -339,7 +346,7 @@ export class DeliveryService {
    */
   async reportIssue(courierId: string, orderId: string, input: ReportCourierIssueInput) {
     const run = await this.ownedRun(courierId, orderId);
-    if (run.deliveredAt) throw new ConflictException('This run is already complete');
+    if (run.deliveredAt) throw new ConflictException(both('Cette course est déjà terminée', 'This run is already complete'));
 
     // One report per order: reopening would overwrite what the courier first
     // said, which is the part an administrator is reading. The unique violation
@@ -350,7 +357,10 @@ export class DeliveryService {
       .select('*')
       .maybeSingle();
     if (error) {
-      if (error.code === UNIQUE_VIOLATION) throw new ConflictException('An issue is already open on this run');
+      if (error.code === UNIQUE_VIOLATION) throw new ConflictException(both(
+        'Un problème est déjà signalé sur cette course',
+        'An issue is already open on this run'
+      ));
       throw unexpectedDbError(error);
     }
 
@@ -372,7 +382,7 @@ export class DeliveryService {
    */
   async recordLocation(courierId: string, orderId: string, input: LocationPingInput) {
     const run = await this.ownedRun(courierId, orderId);
-    if (run.deliveredAt) throw new ConflictException('This run is already complete');
+    if (run.deliveredAt) throw new ConflictException(both('Cette course est déjà terminée', 'This run is already complete'));
 
     // The ping and the heartbeat it implies, together — a courier mid-run is
     // plainly on shift, and requiring a separate keep-alive would age them out
@@ -404,5 +414,5 @@ const UNIQUE_VIOLATION = '23505';
  */
 function unexpectedDbError(error: PostgrestError): Error {
   console.error('[postgrest]', error.code, error.message, error.details ?? '', error.hint ?? '');
-  return new InternalServerErrorException('Database request failed');
+  return new InternalServerErrorException(both('La requête à la base de données a échoué', 'Database request failed'));
 }

@@ -24,6 +24,7 @@ import type { ReviewDecisionInput, ReviewQuery, UserQuery, VendorReviewQuery } f
 import { SubscriptionEnforcementService } from '../billing/subscription-enforcement.service.js';
 import { subscriptionStanding } from '../billing/subscription-standing.js';
 import { NotifyService } from '../notifications/notify.service.js';
+import { both } from '../common/i18n/bilingual.js';
 
 /**
  * Where a file stands. `changes_requested` is the one an administrator puts a
@@ -108,14 +109,28 @@ export const VENDOR_TRANSITIONS: Record<VendorStatus, ApplicationStatus[]> = {
   subscription_hold: ['suspended'],
 };
 
+/** A file's status as it reads inside a sentence, French then English. The French agrees with « dossier ». */
+const FILE_STATUS_WORDS: Record<VendorStatus, readonly [fr: string, en: string]> = {
+  pending: ['en attente', 'pending'],
+  changes_requested: ['à corriger', 'awaiting correction'],
+  approved: ['approuvé', 'approved'],
+  suspended: ['suspendu', 'suspended'],
+  rejected: ['refusé', 'rejected'],
+  subscription_hold: ['en attente d’abonnement', 'on subscription hold'],
+};
+
 export function assertDecision(
   from: VendorStatus,
   to: ApplicationStatus,
   allowed: Record<string, ApplicationStatus[]> = ALLOWED_TRANSITIONS
 ): void {
-  if (from === to) throw new BadRequestException(`This file is already "${from}"`);
+  const [frFrom, enFrom] = FILE_STATUS_WORDS[from] ?? [from, from];
+  if (from === to) throw new BadRequestException(both(`Ce dossier est déjà « ${frFrom} »`, `This file is already "${enFrom}"`));
   if (!allowed[from]?.includes(to)) {
-    throw new BadRequestException(`A "${from}" file cannot be moved to "${to}"`);
+    const [frTo, enTo] = FILE_STATUS_WORDS[to] ?? [to, to];
+    throw new BadRequestException(
+      both(`Un dossier « ${frFrom} » ne peut pas passer à « ${frTo} »`, `A "${enFrom}" file cannot be moved to "${enTo}"`)
+    );
   }
 }
 
@@ -241,7 +256,7 @@ export class ApprovalsService {
         .eq('id', id)
         .maybeSingle()
     );
-    if (!fetched) throw new NotFoundException('Vendor not found');
+    if (!fetched) throw new NotFoundException(both('Boutique introuvable', 'Vendor not found'));
 
     const row = camelize<any>(fetched);
     const owner = one<any>(row.owner);
@@ -410,7 +425,7 @@ export class ApprovalsService {
     const vendor = await unwrap<{ id: string; status: VendorStatus; name: string } | null>(
       this.db.from('vendors').select('id, status, name').eq('id', vendorId).maybeSingle()
     );
-    if (!vendor) throw new NotFoundException('Vendor not found');
+    if (!vendor) throw new NotFoundException(both('Boutique introuvable', 'Vendor not found'));
     assertDecision(vendor.status, to, VENDOR_TRANSITIONS);
 
     // The decision and its audit entry commit together or not at all — an
@@ -432,7 +447,7 @@ export class ApprovalsService {
         p_label: vendor.name,
       }),
       (error) => {
-        if (error.code === DECIDED_BY_SOMEONE_ELSE) throw new BadRequestException(error.message);
+        if (error.code === DECIDED_BY_SOMEONE_ELSE) throw new BadRequestException(DECIDED_MEANWHILE);
         throw unexpectedDbError(error);
       }
     );
@@ -536,7 +551,7 @@ export class ApprovalsService {
         .eq('id', id)
         .maybeSingle()
     );
-    if (!fetched) throw new NotFoundException('Courier not found');
+    if (!fetched) throw new NotFoundException(both('Livreur introuvable', 'Courier not found'));
 
     const row = camelize<any>(fetched);
     const account = one<any>(row.account);
@@ -674,7 +689,7 @@ export class ApprovalsService {
     const courier = await unwrap<{ id: string; status: ApplicationStatus; fullName: string } | null>(
       this.db.from('couriers').select('id, status, fullName:full_name').eq('id', courierId).maybeSingle()
     );
-    if (!courier) throw new NotFoundException('Courier not found');
+    if (!courier) throw new NotFoundException(both('Livreur introuvable', 'Courier not found'));
     assertDecision(courier.status, to);
 
     // Same one-transaction guarantee as `decideVendor`. Losing approval also
@@ -695,7 +710,7 @@ export class ApprovalsService {
         p_label: courier.fullName,
       }),
       (error) => {
-        if (error.code === DECIDED_BY_SOMEONE_ELSE) throw new BadRequestException(error.message);
+        if (error.code === DECIDED_BY_SOMEONE_ELSE) throw new BadRequestException(DECIDED_MEANWHILE);
         throw unexpectedDbError(error);
       }
     );
@@ -781,7 +796,7 @@ export class ApprovalsService {
         .eq('id', id)
         .maybeSingle()
     );
-    if (!fetched) throw new NotFoundException('User not found');
+    if (!fetched) throw new NotFoundException(both('Utilisateur introuvable', 'User not found'));
     const base = camelize<any>(fetched);
     const referrer = one<any>(base.referrer);
 
@@ -874,13 +889,19 @@ export class ApprovalsService {
    * it was — an unlogged block is the one outcome this must not leave behind.
    */
   async setUserBlocked(adminId: string, userId: string, blocked: boolean, reason: string | undefined) {
-    if (userId === adminId) throw new BadRequestException('Vous ne pouvez pas bloquer votre propre compte');
+    if (userId === adminId) throw new BadRequestException(both(
+      'Vous ne pouvez pas bloquer votre propre compte',
+      'You cannot block your own account'
+    ));
     const profile = await unwrap<{ fullName: string | null; role: string | null } | null>(
       this.db.from('profiles').select('fullName:full_name, role').eq('id', userId).maybeSingle()
     );
-    if (!profile) throw new NotFoundException('User not found');
+    if (!profile) throw new NotFoundException(both('Utilisateur introuvable', 'User not found'));
     if (profile.role === 'admin') {
-      throw new BadRequestException('Un compte administrateur ne peut pas être bloqué depuis le tableau de bord');
+      throw new BadRequestException(both(
+        'Un compte administrateur ne peut pas être bloqué depuis le tableau de bord',
+        'An administrator account cannot be blocked from the dashboard'
+      ));
     }
 
     await this.setBan(userId, blocked);
@@ -908,7 +929,7 @@ export class ApprovalsService {
     const { error } = await this.db.auth.admin.updateUserById(userId, { ban_duration: blocked ? '876000h' : 'none' });
     if (error) {
       this.logger.error(`Auth ban update failed for ${userId}: ${error.message}`);
-      throw new InternalServerErrorException('Impossible de modifier le blocage de ce compte');
+      throw new InternalServerErrorException(both('Impossible de modifier le blocage de ce compte', 'Could not change the block on this account'));
     }
   }
 }
@@ -920,7 +941,13 @@ const DECIDED_BY_SOMEONE_ELSE = 'SGB06';
  * ⚠️ Never let `error.message` reach the client: PostgREST echoes constraint
  * names, columns and sometimes offending values. The detail goes to the log.
  */
+/** Two administrators on one file: the second to decide is told so, rather than overwriting the first. */
+const DECIDED_MEANWHILE = both(
+  'Ce dossier a été traité par quelqu’un d’autre pendant que vous l’examiniez',
+  'This file was decided by someone else while you were reviewing it'
+);
+
 function unexpectedDbError(error: PostgrestError): Error {
   console.error('[postgrest]', error.code, error.message, error.details ?? '', error.hint ?? '');
-  return new InternalServerErrorException('Database request failed');
+  return new InternalServerErrorException(both('La requête à la base de données a échoué', 'Database request failed'));
 }

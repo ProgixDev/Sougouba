@@ -1,6 +1,7 @@
 import { z } from 'zod';
 
 import { paginationSchema, queryBool } from './query.dto.js';
+import { bothText } from '../../common/i18n/bilingual.js';
 
 // ── browse ──────────────────────────────────────────────────────────────────
 
@@ -55,7 +56,7 @@ export type ProductQuery = z.infer<typeof productQuerySchema>;
 
 /** Platform-wide search needs a term; a blank one returns nothing, exactly as the mock does. */
 export const productSearchSchema = productQuerySchema.extend({
-  q: z.string().trim().min(1, 'Terme de recherche requis'),
+  q: z.string().trim().min(1, bothText('Terme de recherche requis', 'Search term required')),
   vendorId: z.uuid().optional(),
 });
 
@@ -100,9 +101,9 @@ export const productIdsSchema = z.object({
     )
     .pipe(
       z
-        .array(z.uuid('Identifiant invalide'))
-        .min(1, 'Au moins un identifiant')
-        .max(MAX_PRODUCT_IDS, `${MAX_PRODUCT_IDS} identifiants maximum`)
+        .array(z.uuid(bothText('Identifiant invalide', 'Invalid identifier')))
+        .min(1, bothText('Au moins un identifiant', 'At least one identifier'))
+        .max(MAX_PRODUCT_IDS, bothText(`${MAX_PRODUCT_IDS} identifiants maximum`, `${MAX_PRODUCT_IDS} identifiers at most`))
     ),
 });
 
@@ -133,8 +134,8 @@ const money = (message: string, { allowZero = false } = {}) =>
     .number()
     .refine((n) => Number.isFinite(n), message)
     .refine((n) => (allowZero ? n >= 0 : n > 0), message)
-    .refine((n) => n <= MAX_MONEY_CAD, 'Montant trop élevé')
-    .refine(hasAtMostTwoDecimals, 'Deux décimales maximum');
+    .refine((n) => n <= MAX_MONEY_CAD, bothText('Montant trop élevé', 'Amount too high'))
+    .refine(hasAtMostTwoDecimals, bothText('Deux décimales maximum', 'Two decimals at most'));
 
 /**
  * Nutrition is all-or-nothing.
@@ -156,11 +157,11 @@ const money = (message: string, { allowZero = false } = {}) =>
 const nutritionGrams = z
   .number()
   .min(0)
-  .max(9999.99, 'Valeur trop élevée')
-  .refine(hasAtMostTwoDecimals, 'Deux décimales maximum');
+  .max(9999.99, bothText('Valeur trop élevée', 'Value too high'))
+  .refine(hasAtMostTwoDecimals, bothText('Deux décimales maximum', 'Two decimals at most'));
 
 export const nutritionSchema = z.object({
-  calories: z.number().int('Nombre entier').min(0).max(100_000, 'Valeur trop élevée'),
+  calories: z.number().int(bothText('Nombre entier', 'Whole number')).min(0).max(100_000, bothText('Valeur trop élevée', 'Value too high')),
   proteinG: nutritionGrams,
   fatG: nutritionGrams,
   weightG: nutritionGrams,
@@ -169,7 +170,7 @@ export const nutritionSchema = z.object({
 /** `['Bio', ' frais', '']` → `['bio', 'frais']` — port of `parseTags`, minus the CSV splitting a JSON array makes unnecessary. */
 const tagsSchema = z
   .array(z.string())
-  .max(20, 'Vingt étiquettes au maximum')
+  .max(20, bothText('Vingt étiquettes au maximum', 'Twenty tags at most'))
   .transform((tags) => [...new Set(tags.map((t) => t.trim().toLowerCase()).filter(Boolean))]);
 
 /**
@@ -184,15 +185,15 @@ const tagsSchema = z
  * into `createProductSchema` and nowhere else.
  */
 const productFields = z.object({
-  name: z.string().trim().min(2, 'Nom du produit requis'),
-  description: z.string().trim().min(10, 'Décrivez le produit en quelques mots'),
-  categoryId: z.uuid('Choisissez une catégorie'),
-  sectionId: z.uuid('Choisissez un rayon'),
-  priceCad: money('Prix requis'),
-  compareAtPriceCad: money('Doit être supérieur à 0').optional(),
+  name: z.string().trim().min(2, bothText('Nom du produit requis', 'Product name required')),
+  description: z.string().trim().min(10, bothText('Décrivez le produit en quelques mots', 'Describe the product in a few words')),
+  categoryId: z.uuid(bothText('Choisissez une catégorie', 'Choose a category')),
+  sectionId: z.uuid(bothText('Choisissez un rayon', 'Choose a section')),
+  priceCad: money(bothText('Prix requis', 'Price required')),
+  compareAtPriceCad: money(bothText('Doit être supérieur à 0', 'Must be greater than 0')).optional(),
   // Capped at the `integer` column's own limit, so an absurd quantity is a 400
   // rather than a Postgres overflow surfacing as a 500.
-  stockQty: z.number().int('Quantité en stock requise').min(0, 'Quantité en stock requise').max(2_147_483_647),
+  stockQty: z.number().int(bothText('Quantité en stock requise', 'Stock quantity required')).min(0, bothText('Quantité en stock requise', 'Stock quantity required')).max(2_147_483_647),
   isAvailable: z.boolean(),
   tags: tagsSchema,
   /** A Storage path under this product's own vendor prefix — see `media-paths.ts`. */
@@ -211,7 +212,7 @@ const comparePriceRule = (data: { priceCad?: number; compareAtPriceCad?: number 
   ctx.addIssue({
     code: 'custom',
     path: ['compareAtPriceCad'],
-    message: 'Le prix barré doit être supérieur au prix de vente',
+    message: bothText('Le prix barré doit être supérieur au prix de vente', 'The crossed-out price must be higher than the selling price'),
   });
 };
 
@@ -234,13 +235,13 @@ export type CreateProductInput = z.infer<typeof createProductSchema>;
 export const updateProductSchema = productFields
   .partial()
   .extend({
-    compareAtPriceCad: money('Doit être supérieur à 0').nullable().optional(),
+    compareAtPriceCad: money(bothText('Doit être supérieur à 0', 'Must be greater than 0')).nullable().optional(),
     // Nullable for the same reason: a merchant who filled the nutrition block
     // by mistake had no way to empty it again, and the product page kept
     // drawing the four-column strip forever.
     nutrition: nutritionSchema.nullable().optional(),
   })
-  .refine((v) => Object.keys(v).length > 0, 'Aucun champ à modifier')
+  .refine((v) => Object.keys(v).length > 0, bothText('Aucun champ à modifier', 'No field to change'))
   .superRefine(comparePriceRule);
 
 export type UpdateProductInput = z.infer<typeof updateProductSchema>;

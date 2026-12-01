@@ -11,6 +11,7 @@ import { DB } from '../db/db.module.js';
 import { one } from '../db/embed.js';
 import { NotifyService } from '../notifications/notify.service.js';
 import type { CourierChangeRequestInput, CourierDocumentKind, CourierDocumentUploadInput } from './dto/courier.dto.js';
+import { type Bilingual, both } from '../common/i18n/bilingual.js';
 
 /**
  * A courier's file after it has been approved (migration 0084).
@@ -123,10 +124,10 @@ export function requiredDocuments(
   return needed;
 }
 
-const MISSING_PAPER: Record<CourierDocumentKind, string> = {
-  id: 'Joignez une pièce d’identité au nouveau nom.',
-  licence: 'Joignez une photo de votre permis de conduire.',
-  insurance: 'Joignez votre preuve d’assurance à jour.',
+const MISSING_PAPER: Record<CourierDocumentKind, Bilingual> = {
+  id: both('Joignez une pièce d’identité au nouveau nom.', 'Attach a piece of ID in the new name.'),
+  licence: both('Joignez une photo de votre permis de conduire.', 'Attach a photo of your driver’s licence.'),
+  insurance: both('Joignez votre preuve d’assurance à jour.', 'Attach your current proof of insurance.'),
 };
 
 @Injectable()
@@ -152,7 +153,7 @@ export class CourierChangesService {
       .eq('user_id', userId)
       .maybeSingle();
     if (error) throw unexpectedDbError(error);
-    if (!data) throw new NotFoundException('This account has no courier file');
+    if (!data) throw new NotFoundException(both('Ce compte n’a pas de dossier livreur', 'This account has no courier file'));
     const row = data as Record<string, any>;
     const insurance = one<any>(row.courier_insurance);
     const documents = one<any>(row.courier_documents);
@@ -185,12 +186,15 @@ export class CourierChangesService {
    */
   async createDocumentUpload(userId: string, input: CourierDocumentUploadInput) {
     const file = await this.fileOf(userId);
-    if (file.status !== 'approved') throw new ConflictException('Votre dossier doit être approuvé pour demander une modification.');
+    if (file.status !== 'approved') throw new ConflictException(both(
+      'Votre dossier doit être approuvé pour demander une modification.',
+      'Your file must be approved before you can ask for a change.'
+    ));
 
     const ext = REGISTRATION_DOCUMENT_TYPES[input.contentType];
     const path = `applications/${userId}/${input.kind}-${randomUUID()}.${ext}`;
     const { data, error } = await this.db.storage.from(COURIER_DOCUMENTS_BUCKET).createSignedUploadUrl(path);
-    if (error || !data) throw new InternalServerErrorException('Could not prepare the upload');
+    if (error || !data) throw new InternalServerErrorException(both('Impossible de préparer l’envoi du fichier', 'Could not prepare the upload'));
     return { path, uploadUrl: data.signedUrl, contentType: input.contentType };
   }
 
@@ -244,7 +248,10 @@ export class CourierChangesService {
    */
   async request(userId: string, input: CourierChangeRequestInput) {
     const file = await this.fileOf(userId);
-    if (file.status !== 'approved') throw new ConflictException('Votre dossier doit être approuvé pour demander une modification.');
+    if (file.status !== 'approved') throw new ConflictException(both(
+      'Votre dossier doit être approuvé pour demander une modification.',
+      'Your file must be approved before you can ask for a change.'
+    ));
 
     const requested = asked({
       full_name: input.fullName,
@@ -262,7 +269,10 @@ export class CourierChangesService {
     };
 
     if (changedFields(file.fields, requested).length === 0 && !sent.id && !sent.licence && !sent.insurance) {
-      throw new BadRequestException('Rien à modifier : votre dossier indique déjà ces informations.');
+      throw new BadRequestException(both(
+        'Rien à modifier : votre dossier indique déjà ces informations.',
+        'Nothing to change: your file already says this.'
+      ));
     }
     const missing = requiredDocuments(file.fields, file.onFile, requested).find((kind) => !sent[kind]);
     if (missing) throw new BadRequestException(MISSING_PAPER[missing]);
@@ -282,9 +292,15 @@ export class CourierChangesService {
       p_note: (input.note ?? null) as string,
     });
     if (error) {
-      if (error.code === NOT_FOUND) throw new NotFoundException('This account has no courier file');
-      if (error.code === WRONG_STATE) throw new ConflictException('Votre dossier doit être approuvé pour demander une modification.');
-      if (error.code === INVALID) throw new BadRequestException('Un document n’a pas été reçu. Réessayez.');
+      if (error.code === NOT_FOUND) throw new NotFoundException(both('Ce compte n’a pas de dossier livreur', 'This account has no courier file'));
+      if (error.code === WRONG_STATE) throw new ConflictException(both(
+        'Votre dossier doit être approuvé pour demander une modification.',
+        'Your file must be approved before you can ask for a change.'
+      ));
+      if (error.code === INVALID) throw new BadRequestException(both(
+        'Un document n’a pas été reçu. Réessayez.',
+        'A document was not received. Try again.'
+      ));
       throw unexpectedDbError(error);
     }
 
@@ -299,7 +315,7 @@ export class CourierChangesService {
     const { data, error } = await this.db.rpc('courier_cancel_change', { p_user_id: userId });
     if (error) throw unexpectedDbError(error);
     const result = data as { cancelled?: boolean; dropped?: string[] } | null;
-    if (!result?.cancelled) throw new NotFoundException('Aucune demande en attente');
+    if (!result?.cancelled) throw new NotFoundException(both('Aucune demande en attente', 'No request waiting'));
     await removeReplaced(this.db, COURIER_DOCUMENTS_BUCKET, result.dropped ?? null, this.logger);
     return { cancelled: true as const };
   }
@@ -400,9 +416,12 @@ export class CourierChangesService {
       p_note: (note ?? null) as string,
     });
     if (error) {
-      if (error.code === NOT_FOUND) throw new NotFoundException('Demande introuvable');
-      if (error.code === WRONG_STATE) throw new ConflictException('Cette demande n’est plus en attente : elle a été traitée, annulée ou remplacée.');
-      if (error.code === INVALID) throw new BadRequestException('Indiquez le motif du refus.');
+      if (error.code === NOT_FOUND) throw new NotFoundException(both('Demande introuvable', 'Request not found'));
+      if (error.code === WRONG_STATE) throw new ConflictException(both(
+        'Cette demande n’est plus en attente : elle a été traitée, annulée ou remplacée.',
+        'This request is no longer waiting: it was decided, cancelled or replaced.'
+      ));
+      if (error.code === INVALID) throw new BadRequestException(both('Indiquez le motif du refus.', 'Give the reason for the refusal.'));
       throw unexpectedDbError(error);
     }
     const result = data as { courierId: string; status: 'approved' | 'rejected'; removed?: string[] };
@@ -419,5 +438,5 @@ export class CourierChangesService {
  */
 function unexpectedDbError(error: PostgrestError): Error {
   console.error('[postgrest]', error.code, error.message, error.details ?? '', error.hint ?? '');
-  return new InternalServerErrorException('Database request failed');
+  return new InternalServerErrorException(both('La requête à la base de données a échoué', 'Database request failed'));
 }

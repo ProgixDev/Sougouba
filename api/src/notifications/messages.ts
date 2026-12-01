@@ -1,4 +1,7 @@
+import type { Locale } from '../common/i18n/bilingual.js';
 import type { PushContent } from './push.service.js';
+
+export type { Locale };
 
 /**
  * Every push the platform sends, in both languages the app ships.
@@ -9,8 +12,6 @@ import type { PushContent } from './push.service.js';
  *
  * Short on purpose: a lock screen shows roughly one line of body text.
  */
-export type Locale = 'fr' | 'en';
-
 /**
  * The same `#A1B2` reference the app shows (`lib/orderRef.ts`), so a merchant
  * reading a push and a shopper reading their receipt name the order alike.

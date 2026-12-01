@@ -21,6 +21,7 @@ import { DB } from '../db/db.module.js';
 import { unwrap, unwrapVoid } from '../db/unwrap.js';
 import { MailService } from '../mail/mail.service.js';
 import { renderSignInCodeEmail } from './signin-code-email.js';
+import { both } from '../common/i18n/bilingual.js';
 
 const CODE_TTL_MS = 10 * 60_000;
 const RESEND_COOLDOWN_MS = 60_000;
@@ -86,7 +87,10 @@ export class SignupService {
       const waitMs = Date.parse(pending.sent_at) + RESEND_COOLDOWN_MS - Date.now();
       if (waitMs > 0) {
         throw new HttpException(
-          { message: `Patientez ${Math.ceil(waitMs / 1000)} s avant de redemander un code.` },
+          both(
+            `Patientez ${Math.ceil(waitMs / 1000)} s avant de redemander un code.`,
+            `Wait ${Math.ceil(waitMs / 1000)} s before asking for another code.`
+          ),
           HttpStatus.TOO_MANY_REQUESTS
         );
       }
@@ -113,7 +117,7 @@ export class SignupService {
   async verify(email: string, code: string): Promise<EmailSession> {
     const pending = await this.pending(email);
     if (!pending || Date.parse(pending.expires_at) < Date.now() || pending.attempts >= MAX_ATTEMPTS) {
-      throw new GoneException('Ce code a expiré. Demandez-en un nouveau.');
+      throw new GoneException(both('Ce code a expiré. Demandez-en un nouveau.', 'This code has expired. Ask for a new one.'));
     }
 
     if (!this.matches(pending.code_hash, email, code)) {
@@ -123,7 +127,7 @@ export class SignupService {
           .update({ attempts: pending.attempts + 1 })
           .eq('email', email)
       );
-      throw new BadRequestException('Code incorrect.');
+      throw new BadRequestException(both('Code incorrect.', 'Incorrect code.'));
     }
 
     // Spent before the session is minted, so a code can never be replayed —
@@ -136,26 +140,29 @@ export class SignupService {
     const created = await this.db.auth.admin.createUser({ email, email_confirm: true });
     if (created.error && created.error.code !== 'email_exists') {
       this.logger.error(`createUser failed: ${created.error.code} ${created.error.message}`);
-      throw new InternalServerErrorException('Impossible de vous connecter.');
+      throw new InternalServerErrorException(both('Impossible de vous connecter.', 'Could not sign you in.'));
     }
 
     const link = await this.db.auth.admin.generateLink({ type: 'magiclink', email });
     const tokenHash = link.data.properties?.hashed_token;
     if (link.error || !tokenHash) {
       this.logger.error(`generateLink failed: ${link.error?.code} ${link.error?.message}`);
-      throw new InternalServerErrorException('Impossible de vous connecter.');
+      throw new InternalServerErrorException(both('Impossible de vous connecter.', 'Could not sign you in.'));
     }
 
     // A blocked account (an administrator's ban, `setUserBlocked`) would fail
     // the exchange below with a generic error; say what actually happened.
     if (isBanned(link.data.user?.banned_until)) {
-      throw new ForbiddenException('Ce compte a été bloqué. Contactez le support Sougouba.');
+      throw new ForbiddenException(both(
+        'Ce compte a été bloqué. Contactez le support Sougouba.',
+        'This account has been blocked. Contact Sougouba support.'
+      ));
     }
 
     const { data, error } = await this.exchanger.auth.verifyOtp({ type: 'magiclink', token_hash: tokenHash });
     if (error || !data.session || !data.user) {
       this.logger.error(`verifyOtp failed: ${error?.code} ${error?.message}`);
-      throw new InternalServerErrorException('Impossible de vous connecter.');
+      throw new InternalServerErrorException(both('Impossible de vous connecter.', 'Could not sign you in.'));
     }
 
     const profile = await unwrap<{ full_name: string } | null>(

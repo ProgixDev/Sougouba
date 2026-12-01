@@ -4,6 +4,7 @@ import type { Db, Tables } from '../db/client.js';
 import { DB } from '../db/db.module.js';
 import { unwrap } from '../db/unwrap.js';
 import type { ApplicableCoupon } from '../orders/pricing.js';
+import { both } from '../common/i18n/bilingual.js';
 
 /**
  * "Coupons promotionnels" — contracted in the devis ("Programme de fidélité :
@@ -57,27 +58,27 @@ export class CouponsService {
     const coupon = await unwrap<Tables<'coupons'> | null>(
       this.db.from('coupons').select('*').ilike('code', normalized).maybeSingle()
     );
-    if (!coupon) throw new NotFoundException('Code promo inconnu');
+    if (!coupon) throw new NotFoundException(both('Code promo inconnu', 'Unknown promo code'));
 
     // ⚠️ `starts_at`/`ends_at` are ISO **strings** here, not Dates — PostgREST
     // returns JSON. `now < coupon.startsAt` would compare a Date to a string
     // and coerce, silently accepting an inactive coupon or refusing a live one.
     if (coupon.starts_at && now.getTime() < Date.parse(coupon.starts_at)) {
-      throw new BadRequestException("Ce code promo n'est pas encore actif");
+      throw new BadRequestException(both("Ce code promo n'est pas encore actif", 'This promo code is not active yet'));
     }
     if (coupon.ends_at && now.getTime() >= Date.parse(coupon.ends_at)) {
-      throw new BadRequestException('Ce code promo a expiré');
+      throw new BadRequestException(both('Ce code promo a expiré', 'This promo code has expired'));
     }
 
     if (coupon.vendor_id && coupon.vendor_id !== context.vendorId) {
-      throw new BadRequestException("Ce code promo ne s'applique pas à cette boutique");
+      throw new BadRequestException(both("Ce code promo ne s'applique pas à cette boutique", 'This promo code does not apply to this shop'));
     }
 
     // Advisory only: the binding check is the atomic increment in `redeem`.
     // This one exists so a quote shows the right total instead of promising a
     // discount that will be refused at checkout.
     if (coupon.usage_limit !== null && coupon.used_count >= coupon.usage_limit) {
-      throw new BadRequestException('Ce code promo a atteint sa limite');
+      throw new BadRequestException(both('Ce code promo a atteint sa limite', 'This promo code has reached its limit'));
     }
 
     return {

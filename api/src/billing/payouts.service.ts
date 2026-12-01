@@ -8,6 +8,7 @@ import { DB } from '../db/db.module.js';
 import { unwrap, unwrapRpc } from '../db/unwrap.js';
 import { isInsufficientFunds, PaymentsService } from '../orders/payments.service.js';
 import { roundCad, toStripeAmount } from '../orders/pricing.js';
+import { both } from '../common/i18n/bilingual.js';
 
 /** Friday — the default only: the day is the back office's (`payout-schedule.ts`, migration 0075). */
 export const PAYOUT_WEEKDAY = 5;
@@ -93,7 +94,7 @@ export class PayoutsService {
     const runId = await unwrapRpc<string>(
       this.db.rpc('payout_run_start', { p_trigger: opts.trigger, p_actor_id: opts.actorId ?? undefined }),
       (error) => {
-        if (error.code === RUN_IN_PROGRESS) throw new ConflictException('Un versement est déjà en cours');
+        if (error.code === RUN_IN_PROGRESS) throw new ConflictException(both('Un versement est déjà en cours', 'A payout is already in progress'));
         throw error;
       }
     );

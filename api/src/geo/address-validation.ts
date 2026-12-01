@@ -1,6 +1,7 @@
 import { z } from 'zod';
 
 import { cityForPostalCode, cityNames, isPostalCodeInCity, normalizePostalCode, POSTAL_CODE_PATTERN } from './cities.js';
+import { bothText } from '../common/i18n/bilingual.js';
 
 /**
  * Direct port of `lib/validation/address.ts` in the mobile repo — same
@@ -11,13 +12,13 @@ import { cityForPostalCode, cityNames, isPostalCodeInCity, normalizePostalCode, 
 export const citySchema = z
   .string()
   .trim()
-  .min(1, 'Ville requise')
-  .refine((city) => cityNames.includes(city), 'Sougouba ne dessert pas encore cette ville');
+  .min(1, bothText('Ville requise', 'City required'))
+  .refine((city) => cityNames.includes(city), bothText('Sougouba ne dessert pas encore cette ville', 'Sougouba does not serve this city yet'));
 
 export const postalCodeSchema = z
   .string()
   .trim()
-  .regex(POSTAL_CODE_PATTERN, 'Code postal invalide (ex. H2S 3K9)')
+  .regex(POSTAL_CODE_PATTERN, bothText('Code postal invalide (ex. H2S 3K9)', 'Invalid postal code (e.g. H2S 3K9)'))
   .transform(normalizePostalCode);
 
 /** Attach to any object schema holding both `city` and `postalCode`, via `.superRefine`. */
@@ -31,6 +32,12 @@ export function refinePostalCodeCity<T extends { city: string; postalCode: strin
   ctx.addIssue({
     code: 'custom',
     path: ['postalCode'],
-    message: actual ? `Ce code postal est à ${actual}, pas à ${values.city}` : 'Ce code postal n’est pas dans une ville desservie',
+    message: actual ? bothText(
+      `Ce code postal est à ${actual}, pas à ${values.city}`,
+      `This postal code is in ${actual}, not ${values.city}`
+    ) : bothText(
+      'Ce code postal n’est pas dans une ville desservie',
+      'This postal code is not in a city we serve'
+    ),
   });
 }

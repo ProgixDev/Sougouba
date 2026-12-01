@@ -1,5 +1,6 @@
 import { InternalServerErrorException, NotFoundException } from '@nestjs/common';
 import type { PostgrestError } from '@supabase/supabase-js';
+import { type Bilingual, both } from '../common/i18n/bilingual.js';
 
 /**
  * PostgREST reports failure in the payload (`{ data, error }`) rather than by
@@ -36,7 +37,7 @@ type AnyResult = PromiseLike<{ data: any; error: PostgrestError | null }>;
 function fail(error: PostgrestError): never {
   // The full detail goes to the log, once, at the boundary where it happened.
   console.error('[postgrest]', error.code, error.message, error.details ?? '', error.hint ?? '');
-  throw new InternalServerErrorException('Database request failed');
+  throw new InternalServerErrorException(both('La requête à la base de données a échoué', 'Database request failed'));
 }
 
 /** A query that must succeed and may legitimately return no rows. */
@@ -51,7 +52,7 @@ export async function unwrap<T>(promise: AnyResult): Promise<T> {
  * all over this codebase, where "not yours" and "not there" deliberately
  * answer alike so an id you don't own can't be probed for existence.
  */
-export async function unwrapFound<T>(promise: AnyResult, message: string): Promise<T> {
+export async function unwrapFound<T>(promise: AnyResult, message: Bilingual): Promise<T> {
   const { data, error } = await promise;
   if (error) fail(error);
   if (data === null) throw new NotFoundException(message);

@@ -1,7 +1,7 @@
 'use client';
 
 import { merchantSupabase, supabase } from '../supabase';
-import { t } from '../i18n';
+import { locale, t } from '../i18n';
 
 /**
  * The HTTP layer between this dashboard and the API (`api/`).
@@ -107,7 +107,10 @@ async function request<T>(
   path: string,
   opts: { params?: QueryParams; body?: unknown; caller?: Caller } = {}
 ): Promise<T> {
-  const headers: Record<string, string> = { ...(await authHeaders(opts.caller ?? 'admin')) };
+  // The language this dashboard is showing, so the API answers a refusal in it
+  // rather than in the browser's. A safelisted header: no CORS preflight of its own.
+  // i18n-ignore: an HTTP header, not text.
+  const headers: Record<string, string> = { 'Accept-Language': locale, ...(await authHeaders(opts.caller ?? 'admin')) };
   if (opts.body !== undefined) headers['Content-Type'] = 'application/json';
 
   let res: Response;

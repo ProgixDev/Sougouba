@@ -4,6 +4,7 @@ import type { Db } from '../db/client.js';
 import { DB } from '../db/db.module.js';
 import { unwrap } from '../db/unwrap.js';
 import { SettingsService } from '../loyalty/settings.service.js';
+import { both } from '../common/i18n/bilingual.js';
 
 /**
  * What a merchant's dashboard shows — the SQL port of `lib/analytics.ts`'s
@@ -32,7 +33,7 @@ export class AnalyticsService {
     const row = await unwrap<{ id: string } | null>(
       this.db.from('vendors').select('id').eq('owner_id', userId).maybeSingle()
     );
-    if (!row) throw new NotFoundException('This account has no shop');
+    if (!row) throw new NotFoundException(both('Ce compte n’a pas de boutique', 'This account has no shop'));
     return row.id;
   }
 

@@ -2,8 +2,9 @@ import { z } from 'zod';
 
 import { citySchema, postalCodeSchema, refinePostalCodeCity } from '../../geo/address-validation.js';
 import { paginationSchema, queryBool } from './query.dto.js';
+import { bothText } from '../../common/i18n/bilingual.js';
 
-const vendorTypeSchema = z.enum(['grocery', 'restaurant'], { message: 'Choisissez une catégorie' });
+const vendorTypeSchema = z.enum(['grocery', 'restaurant'], { message: bothText('Choisissez une catégorie', 'Choose a category') });
 
 // ── browse ──────────────────────────────────────────────────────────────────
 
@@ -53,22 +54,22 @@ export type VendorQuery = z.infer<typeof vendorQuerySchema>;
  * coercion is not: `deliveryEtaMin` is a number here.
  */
 const vendorApplicationObject = z.object({
-  name: z.string().trim().min(2, 'Nom de la boutique requis'),
+  name: z.string().trim().min(2, bothText('Nom de la boutique requis', 'Shop name required')),
   vendorType: vendorTypeSchema,
   /** An entry of `GET /specialties` for this `vendorType` — no longer free text. */
-  specialtyId: z.string().uuid('Choisissez une spécialité'),
+  specialtyId: z.string().uuid(bothText('Choisissez une spécialité', 'Choose a specialty')),
   isHalalCertified: z.boolean(),
 
-  street: z.string().trim().min(4, 'Adresse requise'),
+  street: z.string().trim().min(4, bothText('Adresse requise', 'Address required')),
   city: citySchema,
   postalCode: postalCodeSchema,
   deliveryEtaMin: z
     .number()
-    .int('Délai en minutes')
-    .min(10, 'Entre 10 et 180 minutes')
-    .max(180, 'Entre 10 et 180 minutes'),
+    .int(bothText('Délai en minutes', 'Lead time in minutes'))
+    .min(10, bothText('Entre 10 et 180 minutes', 'Between 10 and 180 minutes'))
+    .max(180, bothText('Entre 10 et 180 minutes', 'Between 10 and 180 minutes')),
 
-  legalName: z.string().trim().min(2, 'Nom légal de l’entreprise requis'),
+  legalName: z.string().trim().min(2, bothText('Nom légal de l’entreprise requis', 'Legal business name required')),
   // The registraire prints it as 10 digits; people paste it with spaces.
   // Optional on its own: the client accepts the NEQ *or* a proof of
   // registration, and the refinement below insists on one of the two.
@@ -76,7 +77,7 @@ const vendorApplicationObject = z.object({
     .string()
     .trim()
     .transform((v) => v.replace(/\s/g, ''))
-    .refine((v) => v === '' || /^\d{10}$/.test(v), 'NEQ à 10 chiffres')
+    .refine((v) => v === '' || /^\d{10}$/.test(v), bothText('NEQ à 10 chiffres', '10-digit NEQ'))
     .transform((v) => v || undefined)
     .optional(),
   // Revenu Québec prints them as `123456789 RT0001` and `1234567890 TQ0001`.
@@ -84,27 +85,30 @@ const vendorApplicationObject = z.object({
     .string()
     .trim()
     .transform((v) => v.replace(/\s/g, '').toUpperCase())
-    .refine((v) => /^\d{9}RT\d{4}$/.test(v), 'Numéro de TPS au format 123456789 RT0001'),
+    .refine((v) => /^\d{9}RT\d{4}$/.test(v), bothText('Numéro de TPS au format 123456789 RT0001', 'GST number as 123456789 RT0001')),
   qstNumber: z
     .string()
     .trim()
     .transform((v) => v.replace(/\s/g, '').toUpperCase())
-    .refine((v) => /^\d{10}TQ\d{4}$/.test(v), 'Numéro de TVQ au format 1234567890 TQ0001'),
-  contactName: z.string().trim().min(2, 'Nom du responsable requis'),
+    .refine((v) => /^\d{10}TQ\d{4}$/.test(v), bothText('Numéro de TVQ au format 1234567890 TQ0001', 'QST number as 1234567890 TQ0001')),
+  contactName: z.string().trim().min(2, bothText('Nom du responsable requis', 'Name of the person in charge required')),
   contactPhone: z
     .string()
     .trim()
-    .min(10, 'Téléphone requis')
-    .regex(/^[\d\s()+.-]+$/, 'Numéro de téléphone invalide'),
+    .min(10, bothText('Téléphone requis', 'Phone required'))
+    .regex(/^[\d\s()+.-]+$/, bothText('Numéro de téléphone invalide', 'Invalid phone number')),
   // Every shop that sells food in Quebec holds one, grocery or restaurant.
-  mapaqNumber: z.string().trim().min(4, 'Numéro de permis MAPAQ requis'),
-  mapaqExpiresOn: z.iso.date('Date d’expiration du permis MAPAQ invalide'),
+  mapaqNumber: z.string().trim().min(4, bothText('Numéro de permis MAPAQ requis', 'MAPAQ permit number required')),
+  mapaqExpiresOn: z.iso.date(bothText('Date d’expiration du permis MAPAQ invalide', 'Invalid MAPAQ permit expiry date')),
 
-  idDocumentPath: z.string().min(1, 'Pièce d’identité du dirigeant requise'),
+  idDocumentPath: z.string().min(1, bothText('Pièce d’identité du dirigeant requise', 'ID of the person in charge required')),
   businessNumberDocumentPath: z.string().min(1).optional(),
-  mapaqDocumentPath: z.string().min(1, 'Copie du permis MAPAQ requise'),
+  mapaqDocumentPath: z.string().min(1, bothText('Copie du permis MAPAQ requise', 'Copy of the MAPAQ permit required')),
 
-  payoutMethod: z.enum(['stripe', 'bank_document'], { message: 'Choisissez comment recevoir vos paiements' }),
+  payoutMethod: z.enum(['stripe', 'bank_document'], { message: bothText(
+    'Choisissez comment recevoir vos paiements',
+    'Choose how to receive your payments'
+  ) }),
   bankDocumentPath: z.string().min(1).optional(),
 });
 
@@ -114,19 +118,19 @@ export const applyVendorSchema = vendorApplicationObject.superRefine((values, ct
     ctx.addIssue({
       code: 'custom',
       path: ['neq'],
-      message: 'Indiquez votre NEQ ou joignez une preuve d’immatriculation',
+      message: bothText('Indiquez votre NEQ ou joignez une preuve d’immatriculation', 'Give your NEQ or attach proof of registration'),
     });
   }
   // Compared as ISO strings, which sort as dates. An expired permit is a file
   // an administrator would send straight back.
   if (values.mapaqExpiresOn <= new Date().toISOString().slice(0, 10)) {
-    ctx.addIssue({ code: 'custom', path: ['mapaqExpiresOn'], message: 'Le permis MAPAQ est expiré' });
+    ctx.addIssue({ code: 'custom', path: ['mapaqExpiresOn'], message: bothText('Le permis MAPAQ est expiré', 'The MAPAQ permit has expired') });
   }
   if (values.payoutMethod === 'bank_document' && !values.bankDocumentPath) {
     ctx.addIssue({
       code: 'custom',
       path: ['bankDocumentPath'],
-      message: 'Joignez un document officiel de votre banque',
+      message: bothText('Joignez un document officiel de votre banque', 'Attach an official document from your bank'),
     });
   }
 });
@@ -156,7 +160,7 @@ export const reapplyVendorSchema = vendorApplicationObject
   .superRefine((values, ctx) => {
     refinePostalCodeCity(values, ctx);
     if (values.mapaqExpiresOn <= new Date().toISOString().slice(0, 10)) {
-      ctx.addIssue({ code: 'custom', path: ['mapaqExpiresOn'], message: 'Le permis MAPAQ est expiré' });
+      ctx.addIssue({ code: 'custom', path: ['mapaqExpiresOn'], message: bothText('Le permis MAPAQ est expiré', 'The MAPAQ permit has expired') });
     }
   });
 
@@ -178,7 +182,7 @@ export const REGISTRATION_DOCUMENT_TYPES = {
 export const documentUploadSchema = z.object({
   kind: z.enum(['id', 'business_number', 'mapaq', 'bank']),
   contentType: z.enum(Object.keys(REGISTRATION_DOCUMENT_TYPES) as [keyof typeof REGISTRATION_DOCUMENT_TYPES], {
-    message: 'Format accepté : PDF, JPEG, PNG ou HEIC',
+    message: bothText('Format accepté : PDF, JPEG, PNG ou HEIC', 'Accepted formats: PDF, JPEG, PNG or HEIC'),
   }),
 });
 
@@ -197,21 +201,27 @@ export type DocumentUploadInput = z.infer<typeof documentUploadSchema>;
  */
 export const updateVendorSchema = z
   .object({
-    name: z.string().trim().min(2, 'Nom de la boutique requis').optional(),
-    specialtyFr: z.string().trim().min(3, 'Spécialité requise').max(40, 'Trop long').optional(),
+    name: z.string().trim().min(2, bothText('Nom de la boutique requis', 'Shop name required')).optional(),
+    specialtyFr: z.string().trim().min(3, bothText('Spécialité requise', 'Specialty required')).max(40, bothText('Trop long', 'Too long')).optional(),
     isHalalCertified: z.boolean().optional(),
-    deliveryEtaMin: z.number().int().min(10, 'Entre 10 et 180 minutes').max(180, 'Entre 10 et 180 minutes').optional(),
+    deliveryEtaMin: z.number().int().min(10, bothText(
+      'Entre 10 et 180 minutes',
+      'Between 10 and 180 minutes'
+    )).max(180, bothText(
+      'Entre 10 et 180 minutes',
+      'Between 10 and 180 minutes'
+    )).optional(),
     /** Storage paths, validated against this vendor's own prefix — see `media-paths.ts`. */
     logoUrl: z.string().trim().optional(),
     coverUrl: z.string().trim().optional(),
     /** The platform categories this shop carries. Replaces the whole set. */
     categoryIds: z.array(z.uuid()).max(20).optional(),
   })
-  .refine((v) => Object.keys(v).length > 0, 'Aucun champ à modifier');
+  .refine((v) => Object.keys(v).length > 0, bothText('Aucun champ à modifier', 'No field to change'));
 
 export type UpdateVendorInput = z.infer<typeof updateVendorSchema>;
 
-const clockSchema = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'Heure au format HH:MM');
+const clockSchema = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, bothText('Heure au format HH:MM', 'Time as HH:MM'));
 
 /**
  * Opening hours are replaced as a whole week, never patched day by day: a
@@ -229,17 +239,20 @@ export const setHoursSchema = z
         closed: z.boolean().default(false),
       })
       .refine((h) => h.closed || h.open < h.close, {
-        message: "L'heure de fermeture doit suivre l'heure d'ouverture",
+        message: bothText("L'heure de fermeture doit suivre l'heure d'ouverture", 'Closing time must come after opening time'),
         path: ['close'],
       })
   )
-  .length(7, 'Les sept jours de la semaine sont requis')
-  .refine((week) => new Set(week.map((h) => h.day)).size === 7, 'Chaque jour doit apparaître une seule fois');
+  .length(7, bothText('Les sept jours de la semaine sont requis', 'All seven days of the week are required'))
+  .refine((week) => new Set(week.map((h) => h.day)).size === 7, bothText(
+    'Chaque jour doit apparaître une seule fois',
+    'Each day must appear only once'
+  ));
 
 export type SetHoursInput = z.infer<typeof setHoursSchema>;
 
 export const sectionSchema = z.object({
-  nameFr: z.string().trim().min(1, 'Nom du rayon requis').max(40, 'Trop long'),
+  nameFr: z.string().trim().min(1, bothText('Nom du rayon requis', 'Section name required')).max(40, bothText('Trop long', 'Too long')),
   position: z.number().int().min(0).optional(),
 });
 

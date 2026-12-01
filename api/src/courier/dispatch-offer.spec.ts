@@ -256,7 +256,8 @@ describe('a courier accepting an offer', () => {
   it.each([
     ['SGB15', 'the order was cancelled since the offer was shown', 'Cette commande n’est plus disponible.'],
     ['SGB16', 'the offer expired or was answered meanwhile', 'Cette offre n’est plus disponible.'],
-    ['SGB07', 'another courier took it first', 'Another courier has already taken this run'],
+    // Said by the service, in the caller's language — not passed through from the database, which writes it in English only.
+    ['SGB07', 'another courier took it first', 'Un autre livreur a déjà pris cette course'],
   ])('is refused, and told so, when %s: %s', async (code, _why, message) => {
     const h = world({ refusal: { code, message: 'Another courier has already taken this run' } });
     const attempt = h.service.accept('courier-1', 'offer-1');
@@ -269,7 +270,7 @@ describe('a courier accepting an offer', () => {
     const h = world({ refusal: { code: '42501', message: 'permission denied for table order_deliveries' } });
     const attempt = h.service.accept('courier-1', 'offer-1');
     await expect(attempt).rejects.toBeInstanceOf(InternalServerErrorException);
-    await expect(attempt).rejects.toThrow('Database request failed');
+    await expect(attempt).rejects.toThrow('La requête à la base de données a échoué');
     log.mockRestore();
   });
 });

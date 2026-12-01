@@ -43,6 +43,7 @@ import {
   type ShopIssueEnds,
 } from '../orders/shop-issue-thread.js';
 import { PayoutRetryService } from '../billing/payout-retry.service.js';
+import { both } from '../common/i18n/bilingual.js';
 
 /**
  * True for a query made only of hex digits and dashes — someone pasting back a
@@ -182,7 +183,7 @@ export class AdminService {
   async disputeDetail(orderId: string) {
     const page = await this.listDisputes({ limit: 1, offset: 0, orderId });
     const [row] = page.items as Record<string, any>[];
-    if (!row) throw new NotFoundException('No dispute on this order');
+    if (!row) throw new NotFoundException(both('Aucun litige sur cette commande', 'No dispute on this order'));
 
     const [threads, context] = await Promise.all([
       loadDisputeThreads(this.db, [orderId], this.logger),
@@ -276,9 +277,12 @@ export class AdminService {
         p_addressed_to: input.to,
       }),
       (error) => {
-        if (error.code === NOT_FOUND) throw new NotFoundException('No dispute on this order');
-        if (error.code === DISPUTE_CLOSED) throw new ConflictException('This dispute is already decided');
-        if (error.code === DISPUTE_FULL) throw new ConflictException('This dispute has reached its message limit');
+        if (error.code === NOT_FOUND) throw new NotFoundException(both('Aucun litige sur cette commande', 'No dispute on this order'));
+        if (error.code === DISPUTE_CLOSED) throw new ConflictException(both('Ce litige est déjà tranché', 'This dispute is already decided'));
+        if (error.code === DISPUTE_FULL) throw new ConflictException(both(
+          'Ce litige a atteint son nombre maximal de messages',
+          'This dispute has reached its message limit'
+        ));
         throw unexpectedDbError(error);
       }
     );
@@ -298,9 +302,11 @@ export class AdminService {
     const dispute = await unwrap<{ orderId: string; status: string } | null>(
       this.db.from('disputes').select('orderId:order_id, status').eq('order_id', orderId).maybeSingle()
     );
-    if (!dispute) throw new NotFoundException('No dispute on this order');
+    if (!dispute) throw new NotFoundException(both('Aucun litige sur cette commande', 'No dispute on this order'));
     if (dispute.status === 'resolved' || dispute.status === 'rejected') {
-      throw new ConflictException(`This dispute is already ${dispute.status}`);
+      throw new ConflictException(
+        both(`Ce litige est déjà ${dispute.status === 'resolved' ? 'résolu' : 'rejeté'}`, `This dispute is already ${dispute.status}`)
+      );
     }
 
     if (input.refundAmountCad !== undefined) {
@@ -336,7 +342,11 @@ export class AdminService {
         },
       }),
       (error) => {
-        if (error.code === NOT_FOUND) throw new NotFoundException(error.message);
+        if (error.code === NOT_FOUND) {
+          throw new NotFoundException(
+            both('Aucun litige en attente de décision sur cette commande', 'No dispute awaiting a decision on this order')
+          );
+        }
         throw unexpectedDbError(error);
       }
     );
@@ -349,7 +359,7 @@ export class AdminService {
     const row = await unwrap<Record<string, unknown> | null>(
       this.db.from('disputes').select('*').eq('order_id', orderId).maybeSingle()
     );
-    if (!row) throw new NotFoundException('No dispute on this order');
+    if (!row) throw new NotFoundException(both('Aucun litige sur cette commande', 'No dispute on this order'));
     return camelize(row);
   }
 
@@ -359,7 +369,7 @@ export class AdminService {
   async courierIssueDetail(orderId: string) {
     const page = await this.listCourierIssues({ limit: 1, offset: 0, orderId });
     const [row] = page.items;
-    if (!row) throw new NotFoundException('No courier issue on this order');
+    if (!row) throw new NotFoundException(both('Aucun incident livreur sur cette commande', 'No courier issue on this order'));
     return row;
   }
 
@@ -441,7 +451,9 @@ export class AdminService {
         p_note: input.note,
       }),
       (error) => {
-        if (error.code === NOT_FOUND) throw new NotFoundException(error.message);
+        if (error.code === NOT_FOUND) {
+          throw new NotFoundException(both('Aucun incident livreur ouvert sur cette commande', 'No open courier issue on this order'));
+        }
         throw unexpectedDbError(error);
       }
     );
@@ -459,7 +471,7 @@ export class AdminService {
   async shopIssueDetail(orderId: string) {
     const page = await this.listShopIssues({ limit: 1, offset: 0, orderId });
     const [row] = page.items as Record<string, unknown>[];
-    if (!row) throw new NotFoundException('No shop issue on this order');
+    if (!row) throw new NotFoundException(both('Aucun signalement de la boutique sur cette commande', 'No shop issue on this order'));
     // The report's own photos go out in the first line of the thread, signed: not as bare paths.
     const { attachments, ...report } = row as Record<string, unknown> & ShopIssueEnds;
     const ends = { ...(report as unknown as ShopIssueEnds), attachments, orderId };
@@ -480,7 +492,7 @@ export class AdminService {
   async shopIssueUpload(orderId: string, input: ShopIssueUploadInput) {
     const { data, error } = await this.db.from('vendor_issues').select('order_id').eq('order_id', orderId).maybeSingle();
     if (error) throw unexpectedDbError(error);
-    if (!data) throw new NotFoundException('No shop issue on this order');
+    if (!data) throw new NotFoundException(both('Aucun signalement de la boutique sur cette commande', 'No shop issue on this order'));
     return createShopIssueUpload(this.db, orderId, input);
   }
 
@@ -628,7 +640,11 @@ export class AdminService {
         p_note: input.note,
       }),
       (error) => {
-        if (error.code === NOT_FOUND) throw new NotFoundException(error.message);
+        if (error.code === NOT_FOUND) {
+          throw new NotFoundException(
+            both('Aucun signalement ouvert de la boutique sur cette commande', 'No open shop issue on this order')
+          );
+        }
         throw unexpectedDbError(error);
       }
     );
@@ -887,7 +903,7 @@ export class AdminService {
         .maybeSingle()
     );
 
-    if (!fetched) throw new NotFoundException('Order not found');
+    if (!fetched) throw new NotFoundException(both('Commande introuvable', 'Order not found'));
     const row = camelize<any>(fetched);
     // PostgREST decides an embed's cardinality from the schema's constraints,
     // so a 1:1 relation may arrive as an object or a one-element array — see
@@ -1093,5 +1109,5 @@ const NOT_FOUND = 'SGB05';
  */
 function unexpectedDbError(error: PostgrestError): Error {
   console.error('[postgrest]', error.code, error.message, error.details ?? '', error.hint ?? '');
-  return new InternalServerErrorException('Database request failed');
+  return new InternalServerErrorException(both('La requête à la base de données a échoué', 'Database request failed'));
 }

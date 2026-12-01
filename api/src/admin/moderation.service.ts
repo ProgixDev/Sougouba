@@ -13,6 +13,7 @@ import type {
   AdminReviewQuery,
   ModerateReviewInput,
 } from './dto/admin.dto.js';
+import { type Bilingual, both } from '../common/i18n/bilingual.js';
 
 export interface AdminReview {
   orderId: string;
@@ -119,7 +120,10 @@ export class ModerationService {
    */
   async moderateReview(adminId: string, orderId: string, input: ModerateReviewInput): Promise<void> {
     const needsReason = input.action === 'hide_comment' || input.action === 'remove';
-    if (needsReason && !input.reason) throw new BadRequestException('Un motif est requis pour cette décision');
+    if (needsReason && !input.reason) throw new BadRequestException(both(
+      'Un motif est requis pour cette décision',
+      'A reason is required for this decision'
+    ));
     await unwrapRpc<void>(
       this.db.rpc('admin_review_moderate', {
         p_admin_id: adminId,
@@ -127,7 +131,7 @@ export class ModerationService {
         p_action: input.action,
         p_reason: input.reason ?? '',
       }),
-      (error) => refusal(error, 'Review not found', 'Action impossible')
+      (error) => refusal(error, both('Avis introuvable', 'Review not found'), both('Action impossible', 'This action is not possible'))
     );
   }
 
@@ -177,7 +181,7 @@ export class ModerationService {
   async deactivateCoupon(adminId: string, couponId: string, reason: string | undefined): Promise<void> {
     await unwrapRpc<void>(
       this.db.rpc('admin_coupon_deactivate', { p_admin_id: adminId, p_coupon_id: couponId, p_reason: reason ?? '' }),
-      (error) => refusal(error, 'Coupon not found', 'Ce code est déjà terminé')
+      (error) => refusal(error, both('Code promo introuvable', 'Promo code not found'), both('Ce code est déjà terminé', 'This code has already ended'))
     );
   }
 
@@ -226,7 +230,13 @@ export class ModerationService {
         p_hidden: hidden,
         p_reason: reason ?? '',
       }),
-      (error) => refusal(error, 'Product not found', hidden ? 'Ce produit est déjà masqué' : 'Ce produit est déjà visible')
+      (error) => refusal(
+          error,
+          both('Produit introuvable', 'Product not found'),
+          hidden
+            ? both('Ce produit est déjà masqué', 'This product is already hidden')
+            : both('Ce produit est déjà visible', 'This product is already visible')
+        )
     );
   }
 }
@@ -235,7 +245,7 @@ function page<T>(items: T[], count: number | null, query: { limit: number; offse
   return { items, total: count ?? 0, limit: query.limit, offset: query.offset };
 }
 
-function refusal(error: PostgrestError, notFound: string, already: string): never {
+function refusal(error: PostgrestError, notFound: Bilingual, already: Bilingual): never {
   if (error.code === NOT_FOUND) throw new NotFoundException(notFound);
   if (error.code === ALREADY) throw new BadRequestException(already);
   throw dbError(error);
@@ -243,5 +253,5 @@ function refusal(error: PostgrestError, notFound: string, already: string): neve
 
 function dbError(error: PostgrestError): Error {
   console.error('[postgrest]', error.code, error.message, error.details ?? '', error.hint ?? '');
-  return new InternalServerErrorException('Database request failed');
+  return new InternalServerErrorException(both('La requête à la base de données a échoué', 'Database request failed'));
 }

@@ -23,6 +23,7 @@ import {
   type PayoutAttemptQuery,
   type PayoutOwedQuery,
 } from './payouts.service.js';
+import { both, bothText } from '../common/i18n/bilingual.js';
 
 const analyticsQuerySchema = z.object({
   days: z.coerce.number().int().min(1).max(90).default(7),
@@ -37,8 +38,8 @@ type AnalyticsQuery = z.infer<typeof analyticsQuerySchema>;
  * wearing a payments URL.
  */
 const onboardSchema = z.object({
-  returnUrl: z.url('URL de retour requise'),
-  refreshUrl: z.url('URL de reprise requise'),
+  returnUrl: z.url(bothText('URL de retour requise', 'Return URL required')),
+  refreshUrl: z.url(bothText('URL de reprise requise', 'Resume URL required')),
 });
 type OnboardInput = z.infer<typeof onboardSchema>;
 
@@ -47,12 +48,12 @@ type OnboardInput = z.infer<typeof onboardSchema>;
  * give up. Validated as URLs for the same reason as the onboarding pair.
  */
 const subscribeSchema = z.object({
-  successUrl: z.url('URL de retour requise'),
-  cancelUrl: z.url('URL d’annulation requise'),
+  successUrl: z.url(bothText('URL de retour requise', 'Return URL required')),
+  cancelUrl: z.url(bothText('URL d’annulation requise', 'Cancel URL required')),
 });
 type SubscribeInput = z.infer<typeof subscribeSchema>;
 
-const portalSchema = z.object({ returnUrl: z.url('URL de retour requise') });
+const portalSchema = z.object({ returnUrl: z.url(bothText('URL de retour requise', 'Return URL required')) });
 type PortalInput = z.infer<typeof portalSchema>;
 
 const merchantPayoutHistorySchema = paginationSchema.extend({ vendorId: z.uuid().optional() });
@@ -228,7 +229,10 @@ export class AdminPayoutsController {
   @Post('run')
   run(@CurrentUser() actorId: string) {
     if (!this.payments.isConfigured) {
-      throw new ServiceUnavailableException('Stripe n’est pas configuré sur ce serveur : aucun virement possible');
+      throw new ServiceUnavailableException(both(
+        'Stripe n’est pas configuré sur ce serveur : aucun virement possible',
+        'Stripe is not configured on this server: no transfer is possible'
+      ));
     }
     return this.payouts.runBatch({ trigger: 'admin', actorId });
   }
@@ -272,7 +276,10 @@ export class AdminPayoutsController {
   @Post('merchants/run')
   runMerchants(@CurrentUser() actorId: string) {
     if (!this.payments.isConfigured) {
-      throw new ServiceUnavailableException('Stripe n’est pas configuré sur ce serveur : aucun virement possible');
+      throw new ServiceUnavailableException(both(
+        'Stripe n’est pas configuré sur ce serveur : aucun virement possible',
+        'Stripe is not configured on this server: no transfer is possible'
+      ));
     }
     return this.merchantPayouts.runBatch({ trigger: 'admin', actorId });
   }

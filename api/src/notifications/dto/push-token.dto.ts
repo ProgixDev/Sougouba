@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { bothText } from '../../common/i18n/bilingual.js';
 
 /**
  * A device's token: a Firebase Cloud Messaging registration token, or — from a
@@ -10,9 +11,9 @@ import { z } from 'zod';
 const pushToken = z
   .string()
   .trim()
-  .min(20, 'Jeton de notification invalide')
-  .max(4096, 'Jeton de notification invalide')
-  .regex(/^\S+$/, 'Jeton de notification invalide');
+  .min(20, bothText('Jeton de notification invalide', 'Invalid notification token'))
+  .max(4096, bothText('Jeton de notification invalide', 'Invalid notification token'))
+  .regex(/^\S+$/, bothText('Jeton de notification invalide', 'Invalid notification token'));
 
 export const registerPushTokenSchema = z.object({
   token: pushToken,

@@ -7,6 +7,7 @@ import { one } from '../db/embed.js';
 import { unwrap, unwrapRpc } from '../db/unwrap.js';
 import { NotifyService } from '../notifications/notify.service.js';
 import type { SupportQuery } from './dto/admin.dto.js';
+import { both } from '../common/i18n/bilingual.js';
 
 type MessageRole = 'user' | 'assistant' | 'agent' | 'system';
 
@@ -73,7 +74,7 @@ export class SupportAdminService {
     const { data, count, error } = await q
       .order('last_message_at', { ascending: query.status === 'escalated' })
       .range(query.offset, query.offset + query.limit - 1);
-    if (error) throw new InternalServerErrorException('Database request failed');
+    if (error) throw new InternalServerErrorException(both('La requête à la base de données a échoué', 'Database request failed'));
 
     const rows = (data ?? []) as Record<string, unknown>[];
     const last = await this.lastMessages(rows.map((r) => r.id as string));
@@ -97,7 +98,7 @@ export class SupportAdminService {
         .eq('id', id)
         .maybeSingle()
     );
-    if (!row) throw new NotFoundException('Conversation not found');
+    if (!row) throw new NotFoundException(both('Conversation introuvable', 'Conversation not found'));
     const customer = one<{ id: string; fullName: string | null }>(row.customer as never);
 
     const [messages, auth, orders] = await Promise.all([
@@ -170,11 +171,14 @@ export class SupportAdminService {
   }
 
   private refusal(code: string): never {
-    if (code === NOT_FOUND) throw new NotFoundException('Conversation not found');
+    if (code === NOT_FOUND) throw new NotFoundException(both('Conversation introuvable', 'Conversation not found'));
     if (code === NOT_WAITING) {
-      throw new BadRequestException('Cette conversation n’attend pas de réponse de l’équipe (déjà résolue, ou encore avec l’assistant).');
+      throw new BadRequestException(both(
+        'Cette conversation n’attend pas de réponse de l’équipe (déjà résolue, ou encore avec l’assistant).',
+        'This conversation is not waiting for an answer from the team (already resolved, or still with the assistant).'
+      ));
     }
-    throw new InternalServerErrorException('Database request failed');
+    throw new InternalServerErrorException(both('La requête à la base de données a échoué', 'Database request failed'));
   }
 
   /** One query for every conversation's newest message, not one per row. */

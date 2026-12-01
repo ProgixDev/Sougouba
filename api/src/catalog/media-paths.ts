@@ -4,6 +4,7 @@ import { BadRequestException, InternalServerErrorException, type Logger } from '
 import { z } from 'zod';
 
 import type { Db } from '../db/client.js';
+import { both, bothText } from '../common/i18n/bilingual.js';
 
 /**
  * Image handling, and why there is no upload endpoint here.
@@ -49,7 +50,7 @@ export const MEDIA_IMAGE_TYPES = {
 
 export const mediaImageUploadSchema = z.object({
   contentType: z.enum(Object.keys(MEDIA_IMAGE_TYPES) as [keyof typeof MEDIA_IMAGE_TYPES], {
-    message: 'Format accepté : JPEG, PNG ou WebP',
+    message: bothText('Format accepté : JPEG, PNG ou WebP', 'Accepted formats: JPEG, PNG or WebP'),
   }),
 });
 
@@ -69,7 +70,7 @@ export type MediaImageUploadInput = z.infer<typeof mediaImageUploadSchema>;
 export async function createMediaUpload(db: Db, bucket: string, vendorId: string, input: MediaImageUploadInput) {
   const file = `${vendorId}/${randomUUID()}.${MEDIA_IMAGE_TYPES[input.contentType]}`;
   const { data, error } = await db.storage.from(bucket).createSignedUploadUrl(file);
-  if (error || !data) throw new InternalServerErrorException('Could not prepare the upload');
+  if (error || !data) throw new InternalServerErrorException(both('Impossible de préparer l’envoi du fichier', 'Could not prepare the upload'));
   return { path: `${bucket}/${file}`, uploadUrl: data.signedUrl, contentType: input.contentType };
 }
 
@@ -92,7 +93,10 @@ export function assertMediaPath(
   const expectedPrefix = `${bucket}/${vendorId}/`;
   if (!value.startsWith(expectedPrefix)) {
     throw new BadRequestException(
-      `${field}: expected a path under "${expectedPrefix}" (got "${value}"). Upload to Storage first, then send the returned path — not an absolute URL.`
+      both(
+        `${field} : un chemin sous « ${expectedPrefix} » est attendu (reçu « ${value} »). Envoyez d’abord le fichier, puis transmettez le chemin obtenu — pas une adresse complète.`,
+        `${field}: expected a path under "${expectedPrefix}" (got "${value}"). Upload to Storage first, then send the returned path — not an absolute URL.`
+      )
     );
   }
 
@@ -100,7 +104,10 @@ export function assertMediaPath(
   // No traversal, no nesting, no empty name — the Storage policy matches on the
   // first path segment, so anything clever after it is worth refusing outright.
   if (!filename || filename.includes('/') || filename.includes('..')) {
-    throw new BadRequestException(`${field}: "${filename}" is not a valid file name`);
+    throw new BadRequestException(both(
+      `${field} : « ${filename} » n’est pas un nom de fichier valide`,
+      `${field}: "${filename}" is not a valid file name`
+    ));
   }
 
   return value;

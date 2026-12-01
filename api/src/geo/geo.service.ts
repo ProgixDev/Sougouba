@@ -3,6 +3,7 @@ import { ConfigService } from '@nestjs/config';
 
 import type { Env } from '../config/env.js';
 import { estimatedRoute, RouteCache, type DeliveryRoute } from './route.js';
+import { both } from '../common/i18n/bilingual.js';
 
 export interface LatLng {
   lat: number;
@@ -151,7 +152,10 @@ export class GeoService {
     const token = this.config.get('MAPBOX_SECRET_TOKEN', { infer: true });
     if (!token) {
       throw new ServiceUnavailableException(
-        'Geocoding is not configured — MAPBOX_SECRET_TOKEN is unset (see docs/BACKEND-BUILD-PHASES.md, Phase 1).'
+        both(
+          'Le géocodage n’est pas configuré — MAPBOX_SECRET_TOKEN est absent (voir docs/BACKEND-BUILD-PHASES.md, phase 1).',
+          'Geocoding is not configured — MAPBOX_SECRET_TOKEN is unset (see docs/BACKEND-BUILD-PHASES.md, Phase 1).'
+        )
       );
     }
 
@@ -164,13 +168,16 @@ export class GeoService {
 
     const response = await fetch(url);
     if (!response.ok) {
-      throw new BadGatewayException(`Geocoding provider returned ${response.status}`);
+      throw new BadGatewayException(both(`Le service de géocodage a répondu ${response.status}`, `Geocoding provider returned ${response.status}`));
     }
 
     const data = (await response.json()) as MapboxForwardResponse;
     const coordinates = data.features[0]?.geometry.coordinates;
     if (!coordinates) {
-      throw new BadGatewayException('Geocoding provider returned no match for that postal code and city');
+      throw new BadGatewayException(both(
+        'Aucune adresse trouvée pour ce code postal et cette ville',
+        'Geocoding provider returned no match for that postal code and city'
+      ));
     }
 
     // GeoJSON order is [lng, lat] — the one place in this codebase that

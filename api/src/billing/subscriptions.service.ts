@@ -9,6 +9,7 @@ import { NotifyService } from '../notifications/notify.service.js';
 import { PaymentsService, type BillingSubscription } from '../orders/payments.service.js';
 import { SubscriptionEnforcementService, type EnforcementResult } from './subscription-enforcement.service.js';
 import { firstChargeAt } from './subscription-standing.js';
+import { both } from '../common/i18n/bilingual.js';
 
 export type SubscriptionStatus = Tables<'merchant_subscriptions'>['status'];
 
@@ -147,18 +148,24 @@ export class SubscriptionsService {
     this.assertConfigured();
     const vendor = await this.vendorOf(userId);
     if (!CAN_SUBSCRIBE.includes(vendor.status)) {
-      throw new ConflictException('Votre boutique doit être approuvée avant de souscrire l’abonnement');
+      throw new ConflictException(both(
+        'Votre boutique doit être approuvée avant de souscrire l’abonnement',
+        'Your shop must be approved before subscribing'
+      ));
     }
 
     const { monthlySubscriptionCad } = await this.settings.all();
     if (!(monthlySubscriptionCad > 0)) {
-      throw new ConflictException('Aucun abonnement n’est exigé pour le moment');
+      throw new ConflictException(both('Aucun abonnement n’est exigé pour le moment', 'No subscription is required for now'));
     }
 
     const customerId = await this.customerFor(vendor, userId);
     const current = await this.sync(customerId);
     if (current && (current.status === 'active' || current.status === 'past_due')) {
-      throw new ConflictException('Votre boutique est déjà abonnée. Gérez l’abonnement plutôt que d’en ouvrir un second.');
+      throw new ConflictException(both(
+        'Votre boutique est déjà abonnée. Gérez l’abonnement plutôt que d’en ouvrir un second.',
+        'Your shop is already subscribed. Manage the subscription rather than opening a second one.'
+      ));
     }
 
     const priceId = await this.payments.subscriptionPrice(monthlySubscriptionCad);
@@ -181,7 +188,7 @@ export class SubscriptionsService {
     const vendor = await this.vendorOf(userId);
     const row = await this.row(vendor.id);
     if (!row?.stripe_customer_id) {
-      throw new ConflictException('Aucun abonnement à gérer : souscrivez-le d’abord');
+      throw new ConflictException(both('Aucun abonnement à gérer : souscrivez-le d’abord', 'No subscription to manage: subscribe first'));
     }
     return { url: await this.payments.createBillingPortal(row.stripe_customer_id, returnUrl) };
   }
@@ -244,7 +251,10 @@ export class SubscriptionsService {
 
   private assertConfigured(): void {
     if (!this.payments.isConfigured) {
-      throw new ServiceUnavailableException('Stripe n’est pas configuré sur ce serveur : l’abonnement est indisponible');
+      throw new ServiceUnavailableException(both(
+        'Stripe n’est pas configuré sur ce serveur : l’abonnement est indisponible',
+        'Stripe is not configured on this server: the subscription is unavailable'
+      ));
     }
   }
 
@@ -252,7 +262,7 @@ export class SubscriptionsService {
     const vendor = await unwrap<{ id: string; name: string; status: string } | null>(
       this.db.from('vendors').select('id, name, status').eq('owner_id', userId).maybeSingle()
     );
-    if (!vendor) throw new NotFoundException('This account has no shop');
+    if (!vendor) throw new NotFoundException(both('Ce compte n’a pas de boutique', 'This account has no shop'));
     return vendor;
   }
 
@@ -322,7 +332,10 @@ export class SubscriptionsService {
 
     const { data } = await this.db.auth.admin.getUserById(userId);
     const email = data?.user?.email;
-    if (!email) throw new ConflictException('Ajoutez une adresse courriel à votre compte pour souscrire l’abonnement');
+    if (!email) throw new ConflictException(both(
+      'Ajoutez une adresse courriel à votre compte pour souscrire l’abonnement',
+      'Add an email address to your account to subscribe'
+    ));
 
     const customerId = await this.payments.createBillingCustomer({ vendorId: vendor.id, name: vendor.name, email });
 

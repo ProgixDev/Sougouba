@@ -4,6 +4,7 @@ import type { PostgrestError } from '@supabase/supabase-js';
 import type { Db } from '../db/client.js';
 import { DB } from '../db/db.module.js';
 import { unwrap } from '../db/unwrap.js';
+import { both } from '../common/i18n/bilingual.js';
 
 /** Postgres's own codes — https://www.postgresql.org/docs/current/errcodes-appendix.html */
 const FOREIGN_KEY_VIOLATION = '23503';
@@ -63,7 +64,10 @@ export class FavoritesService {
     const { error } = await this.db.from(table).insert(values as never);
     if (!error) return;
     if (error.code === UNIQUE_VIOLATION) return;
-    if (error.code === FOREIGN_KEY_VIOLATION) throw new NotFoundException('That product or vendor does not exist');
+    if (error.code === FOREIGN_KEY_VIOLATION) throw new NotFoundException(both(
+      'Ce produit ou ce commerce n’existe pas',
+      'That product or vendor does not exist'
+    ));
     throw asUnexpected(error);
   }
 }

@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { bothText } from '../../common/i18n/bilingual.js';
 
 /**
  * `avatarUrl` is a Storage path, not a file upload: the app uploads through
@@ -10,7 +11,7 @@ import { z } from 'zod';
  * URL pins the image to today's project hostname.
  */
 export const updateMeSchema = z.object({
-  fullName: z.string().trim().min(2, 'Nom complet requis').optional(),
+  fullName: z.string().trim().min(2, bothText('Nom complet requis', 'Full name required')).optional(),
   avatarUrl: z.string().trim().max(300).optional(),
 });
 

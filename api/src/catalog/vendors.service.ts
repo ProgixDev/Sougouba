@@ -41,6 +41,7 @@ import {
 import { toVendor, type VendorResponse, type VendorRow } from './mappers.js';
 import { slugify } from './slugify.js';
 import { SpecialtiesService } from './specialties.controller.js';
+import { type Bilingual, both } from '../common/i18n/bilingual.js';
 
 /**
  * "Is this shop trading right now", asked of Postgres.
@@ -111,11 +112,11 @@ function defaultSectionNames(vendorType: 'grocery' | 'restaurant'): string[] {
 }
 
 /** `vendor_reapply`'s `document_missing:<kind>`, in the words the registration form uses. */
-const MISSING_DOCUMENT: Record<string, string> = {
-  id: 'Pièce d’identité du dirigeant requise',
-  mapaq: 'Copie du permis MAPAQ requise',
-  business_number: 'Indiquez votre NEQ ou joignez une preuve d’immatriculation',
-  bank: 'Joignez un document officiel de votre banque',
+const MISSING_DOCUMENT: Record<string, Bilingual> = {
+  id: both('Pièce d’identité du dirigeant requise', 'ID of the person in charge required'),
+  mapaq: both('Copie du permis MAPAQ requise', 'Copy of the MAPAQ permit required'),
+  business_number: both('Indiquez votre NEQ ou joignez une preuve d’immatriculation', 'Give your NEQ or attach proof of registration'),
+  bank: both('Joignez un document officiel de votre banque', 'Attach an official document from your bank'),
 };
 
 @Injectable()
@@ -268,7 +269,7 @@ export class VendorsService {
         .eq('owner_id', userId)
         .maybeSingle()
     );
-    if (!vendor) throw new NotFoundException('This account has no shop');
+    if (!vendor) throw new NotFoundException(both('Ce compte n’a pas de boutique', 'This account has no shop'));
 
     const reg = await unwrap<{
       legal_name: string | null;
@@ -321,12 +322,12 @@ export class VendorsService {
     const vendor = await unwrap<{ id: string; vendorType: 'grocery' | 'restaurant' } | null>(
       this.db.from('vendors').select('id, vendorType:vendor_type').eq('owner_id', userId).maybeSingle()
     );
-    if (!vendor) throw new NotFoundException('This account has no shop');
+    if (!vendor) throw new NotFoundException(both('Ce compte n’a pas de boutique', 'This account has no shop'));
 
     // Against the shop's own type, which a correction cannot change: a
     // restaurant's specialty on a grocery is refused as it is at registration.
     const specialty = await this.specialties.findActive(input.specialtyId, vendor.vendorType);
-    if (!specialty) throw new BadRequestException('Choisissez une spécialité dans la liste');
+    if (!specialty) throw new BadRequestException(both('Choisissez une spécialité dans la liste', 'Choose a specialty from the list'));
 
     const { lat, lng } = await this.geo.coordinatesFor(input.postalCode, input.city);
 
@@ -358,15 +359,24 @@ export class VendorsService {
         p_bank_document_path: input.payoutMethod === 'bank_document' ? input.bankDocumentPath : undefined,
       }),
       (error) => {
-        if (error.code === 'SGB05') throw new NotFoundException('This account has no shop');
+        if (error.code === 'SGB05') throw new NotFoundException(both('Ce compte n’a pas de boutique', 'This account has no shop'));
         // Sent twice, or sent after an administrator closed the file meanwhile.
-        if (error.code === 'SGB06') throw new ConflictException('Ce dossier n’attend pas de correction');
+        if (error.code === 'SGB06') throw new ConflictException(both(
+          'Ce dossier n’attend pas de correction',
+          'This file is not waiting for a correction'
+        ));
         if (error.code === '22023' && error.message.startsWith('document_not_found:')) {
-          throw new BadRequestException('Un document joint est introuvable — ajoutez-le de nouveau');
+          throw new BadRequestException(both(
+            'Un document joint est introuvable — ajoutez-le de nouveau',
+            'An attached document could not be found — add it again'
+          ));
         }
         // What the file must carry in the end, said for the paper that is missing.
         if (error.code === '22023' && error.message.startsWith('document_missing:')) {
-          throw new BadRequestException(MISSING_DOCUMENT[error.message.slice('document_missing:'.length)] ?? 'Un document requis manque au dossier');
+          throw new BadRequestException(
+            MISSING_DOCUMENT[error.message.slice('document_missing:'.length)] ??
+              both('Un document requis manque au dossier', 'A required document is missing from the file')
+          );
         }
         throw unexpectedDbError(error);
       }
@@ -384,7 +394,7 @@ export class VendorsService {
     const row = await unwrap<VendorRow | null>(
       scope(this.db.from('vendors').select(VENDOR_COLUMNS)).maybeSingle()
     );
-    if (!row) throw new NotFoundException('Vendor not found');
+    if (!row) throw new NotFoundException(both('Boutique introuvable', 'Vendor not found'));
     const [hydrated] = await this.hydrate([row]);
     return hydrated;
   }
@@ -493,13 +503,13 @@ export class VendorsService {
       this.db.from('vendors').select('id, status').eq('owner_id', userId).maybeSingle()
     );
     if (existing && existing.status !== 'changes_requested') {
-      throw new ConflictException('This account already has a shop');
+      throw new ConflictException(both('Ce compte a déjà une boutique', 'This account already has a shop'));
     }
 
     const ext = REGISTRATION_DOCUMENT_TYPES[input.contentType];
     const path = `applications/${userId}/${input.kind}-${randomUUID()}.${ext}`;
     const { data, error } = await this.db.storage.from(MERCHANT_DOCUMENTS_BUCKET).createSignedUploadUrl(path);
-    if (error || !data) throw new InternalServerErrorException('Could not prepare the upload');
+    if (error || !data) throw new InternalServerErrorException(both('Impossible de préparer l’envoi du fichier', 'Could not prepare the upload'));
     return { path, uploadUrl: data.signedUrl, contentType: input.contentType };
   }
 
@@ -532,13 +542,13 @@ export class VendorsService {
     const existing = await unwrap<{ id: string } | null>(
       this.db.from('vendors').select('id').eq('owner_id', userId).maybeSingle()
     );
-    if (existing) throw new ConflictException('This account already has a shop');
+    if (existing) throw new ConflictException(both('Ce compte a déjà une boutique', 'This account already has a shop'));
 
     // Resolved before anything is written: an id from the other vendor type's
     // list, or one the back office has since retired, is refused here rather
     // than leaving a shop whose line under its name nobody chose.
     const specialty = await this.specialties.findActive(input.specialtyId, input.vendorType);
-    if (!specialty) throw new BadRequestException('Choisissez une spécialité dans la liste');
+    if (!specialty) throw new BadRequestException(both('Choisissez une spécialité dans la liste', 'Choose a specialty from the list'));
 
     const { lat, lng } = await this.geo.coordinatesFor(input.postalCode, input.city);
 
@@ -584,19 +594,25 @@ export class VendorsService {
         // different answers. Distinguished by constraint name rather than by
         // re-querying, which would race all over again.
         if (isUniqueViolation(error, 'vendors_owner_id_unique')) {
-          throw new ConflictException('This account already has a shop');
+          throw new ConflictException(both('Ce compte a déjà une boutique', 'This account already has a shop'));
         }
         if (isUniqueViolation(error, 'vendors_slug_unique')) {
           // Two shops with the same name registering in the same instant: both
           // read the slug list before either wrote, so both computed the same
           // free slug. Rare enough to answer with "try again" rather than to
           // serialise every registration behind a lock.
-          throw new ConflictException('That shop name was just taken — please submit again');
+          throw new ConflictException(both(
+            'Ce nom de boutique vient d’être pris — envoyez de nouveau votre demande',
+            'That shop name was just taken — please submit again'
+          ));
         }
         // `vendor_apply`'s own check: a document path outside this owner's
         // folder, or with nothing uploaded behind it.
         if (error.code === '22023' && error.message.startsWith('document_not_found:')) {
-          throw new BadRequestException('Un document joint est introuvable — ajoutez-le de nouveau');
+          throw new BadRequestException(both(
+            'Un document joint est introuvable — ajoutez-le de nouveau',
+            'An attached document could not be found — add it again'
+          ));
         }
         throw unexpectedDbError(error);
       }
@@ -617,7 +633,7 @@ export class VendorsService {
     const row = await unwrap<{ id: string } | null>(
       this.db.from('vendors').select('id').eq('owner_id', userId).maybeSingle()
     );
-    if (!row) throw new NotFoundException('This account has no shop');
+    if (!row) throw new NotFoundException(both('Ce compte n’a pas de boutique', 'This account has no shop'));
     return row.id;
   }
 
@@ -632,7 +648,7 @@ export class VendorsService {
         this.db.from('categories').select('id').in('id', patch.categoryIds)
       );
       if (known.length !== new Set(patch.categoryIds).size) {
-        throw new NotFoundException('One or more categories do not exist');
+        throw new NotFoundException(both('Une ou plusieurs catégories n’existent pas', 'One or more categories do not exist'));
       }
     }
 
@@ -709,7 +725,7 @@ export class VendorsService {
         .select('id, nameFr:name_fr, position')
         .maybeSingle()
     );
-    if (!updated) throw new NotFoundException('Section not found');
+    if (!updated) throw new NotFoundException(both('Rayon introuvable', 'Section not found'));
     return updated;
   }
 
@@ -729,7 +745,7 @@ export class VendorsService {
     const section = await unwrap<{ id: string } | null>(
       this.db.from('vendor_sections').select('id').eq('id', sectionId).eq('vendor_id', vendorId).maybeSingle()
     );
-    if (!section) throw new NotFoundException('Section not found');
+    if (!section) throw new NotFoundException(both('Rayon introuvable', 'Section not found'));
 
     const { count, error } = await this.db
       .from('products')
@@ -739,7 +755,10 @@ export class VendorsService {
     if (error) throw unexpectedDbError(error);
     const total = count ?? 0;
     if (total > 0) {
-      throw new ForbiddenException(`This section still holds ${total} product(s) — move or delete them first`);
+      throw new ForbiddenException(both(
+        `Ce rayon contient encore ${total} produit(s) — déplacez-les ou supprimez-les d’abord`,
+        `This section still holds ${total} product(s) — move or delete them first`
+      ));
     }
 
     await unwrap(this.db.from('vendor_sections').delete().eq('id', sectionId).eq('vendor_id', vendorId));
@@ -752,5 +771,5 @@ export class VendorsService {
  */
 function unexpectedDbError(error: PostgrestError): Error {
   console.error('[postgrest]', error.code, error.message, error.details ?? '', error.hint ?? '');
-  return new InternalServerErrorException('Database request failed');
+  return new InternalServerErrorException(both('La requête à la base de données a échoué', 'Database request failed'));
 }

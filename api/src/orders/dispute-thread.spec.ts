@@ -171,7 +171,7 @@ describe('reading threads', () => {
 
   it('still fails on any other database error', async () => {
     const { db } = threadDb(null, { code: '57014', message: 'canceling statement due to statement timeout' });
-    await expect(loadDisputeThreads(db, [ORDER])).rejects.toThrow('Database request failed');
+    await expect(loadDisputeThreads(db, [ORDER])).rejects.toThrow('La requête à la base de données a échoué');
   });
 
   it('rebuilds a thread from the dispute’s own columns when there are no rows', () => {

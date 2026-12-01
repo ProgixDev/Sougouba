@@ -5,6 +5,7 @@ import { z } from 'zod';
 
 import { MEDIA_IMAGE_TYPES, mediaImageUploadSchema, type MediaImageUploadInput } from '../catalog/media-paths.js';
 import type { Db } from '../db/client.js';
+import { both, bothText } from '../common/i18n/bilingual.js';
 
 /**
  * A dispute's thread: its messages and their photos (`0070_dispute_case_file.sql`).
@@ -38,7 +39,7 @@ export type DisputeUploadInput = MediaImageUploadInput;
 /** The photos a message carries: paths the API issued, three at most. */
 export const disputeAttachmentsSchema = z
   .array(z.string().min(1).max(200))
-  .max(MAX_DISPUTE_PHOTOS, `${MAX_DISPUTE_PHOTOS} photos au maximum`)
+  .max(MAX_DISPUTE_PHOTOS, bothText(`${MAX_DISPUTE_PHOTOS} photos au maximum`, `${MAX_DISPUTE_PHOTOS} photos at most`))
   .optional();
 
 export type DisputeAuthor = 'customer' | 'merchant' | 'admin';
@@ -77,7 +78,7 @@ export async function createDisputeUpload(db: Db, orderId: string, input: Disput
 export async function createOrderPhotoUpload(db: Db, bucket: string, orderId: string, input: DisputeUploadInput) {
   const path = `${orderId}/${randomUUID()}.${MEDIA_IMAGE_TYPES[input.contentType]}`;
   const { data, error } = await db.storage.from(bucket).createSignedUploadUrl(path);
-  if (error || !data) throw new InternalServerErrorException('Could not prepare the upload');
+  if (error || !data) throw new InternalServerErrorException(both('Impossible de préparer l’envoi du fichier', 'Could not prepare the upload'));
   return { path, uploadUrl: data.signedUrl, contentType: input.contentType };
 }
 
@@ -110,7 +111,7 @@ export async function assertOrderPhotos(
   const prefix = `${orderId}/`;
   for (const path of unique) {
     const name = path.startsWith(prefix) ? path.slice(prefix.length) : '';
-    if (!name || name.includes('/') || name.includes('..')) throw new BadRequestException('Photo invalide');
+    if (!name || name.includes('/') || name.includes('..')) throw new BadRequestException(both('Photo invalide', 'Invalid photo'));
   }
 
   let found: boolean[];
@@ -120,9 +121,12 @@ export async function assertOrderPhotos(
     );
   } catch (error) {
     logger.error(`Photo lookup in ${bucket} failed for order ${orderId}: ${String(error)}`);
-    throw new InternalServerErrorException('Could not verify the photos');
+    throw new InternalServerErrorException(both('Impossible de vérifier les photos', 'Could not verify the photos'));
   }
-  if (found.some((there) => !there)) throw new BadRequestException("Une photo n'a pas été reçue. Réessayez.");
+  if (found.some((there) => !there)) throw new BadRequestException(both(
+    "Une photo n'a pas été reçue. Réessayez.",
+    'A photo was not received. Try again.'
+  ));
   return unique;
 }
 
@@ -176,7 +180,7 @@ export async function loadDisputeThreads(
       }
       return threads;
     }
-    throw new InternalServerErrorException('Database request failed');
+    throw new InternalServerErrorException(both('La requête à la base de données a échoué', 'Database request failed'));
   }
 
   const rows = (data ?? []) as unknown as MessageRow[];

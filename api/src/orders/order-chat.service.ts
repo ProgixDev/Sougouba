@@ -6,6 +6,7 @@ import { one } from '../db/embed.js';
 import { unwrap } from '../db/unwrap.js';
 import { NotifyService } from '../notifications/notify.service.js';
 import type { OrderStatus } from './order-status.js';
+import { both } from '../common/i18n/bilingual.js';
 
 export type ChatSide = 'customer' | 'courier';
 export type ChatState = 'waiting' | 'open' | 'closed';
@@ -92,7 +93,7 @@ export class OrderChatService {
         .eq('customer_id', userId)
         .maybeSingle()
     );
-    if (!row) throw new NotFoundException('Order not found');
+    if (!row) throw new NotFoundException(both('Commande introuvable', 'Order not found'));
     return {
       orderId,
       side: 'customer',
@@ -119,7 +120,7 @@ export class OrderChatService {
         .maybeSingle()
     );
     const order = row ? one(row.order) : null;
-    if (!row || !order) throw new NotFoundException('Run not found');
+    if (!row || !order) throw new NotFoundException(both('Course introuvable', 'Run not found'));
     const profile = await unwrap<{ fullName: string | null } | null>(
       this.db.from('profiles').select('fullName:full_name').eq('id', order.customerId).maybeSingle()
     );
@@ -153,7 +154,13 @@ export class OrderChatService {
     const state = chatState(ctx);
     if (state !== 'open') {
       throw new ConflictException(
-        state === 'waiting' ? 'Aucun livreur n’a encore accepté cette commande' : 'Cette commande est terminée : la conversation est fermée'
+        state === 'waiting' ? both(
+          'Aucun livreur n’a encore accepté cette commande',
+          'No courier has accepted this order yet'
+        ) : both(
+          'Cette commande est terminée : la conversation est fermée',
+          'This order is finished: the conversation is closed'
+        )
       );
     }
 
@@ -163,7 +170,10 @@ export class OrderChatService {
       .eq('order_id', ctx.orderId);
     if (error) throw error;
     if ((count ?? 0) >= MAX_MESSAGES_PER_ORDER) {
-      throw new ConflictException('Trop de messages pour cette commande. Contactez le support si besoin.');
+      throw new ConflictException(both(
+        'Trop de messages pour cette commande. Contactez le support si besoin.',
+        'Too many messages for this order. Contact support if needed.'
+      ));
     }
 
     await unwrap(this.db.from('order_messages').insert({ order_id: ctx.orderId, sender_role: ctx.side, body }));

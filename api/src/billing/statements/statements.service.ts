@@ -26,6 +26,7 @@ import {
   type StatementLines,
   type StatementTotals,
 } from './statement.js';
+import { both } from '../../common/i18n/bilingual.js';
 
 type StatementRow = Tables<'merchant_statements'>;
 
@@ -104,7 +105,7 @@ export class StatementsService {
     const owned = await unwrap<{ id: string } | null>(
       this.db.from('merchant_statements').select('id').eq('id', statementId).eq('vendor_id', vendorId).maybeSingle()
     );
-    if (!owned) throw new NotFoundException('Statement not found');
+    if (!owned) throw new NotFoundException(both('Relevé introuvable', 'Statement not found'));
     return this.link(statementId, locale);
   }
 
@@ -121,7 +122,7 @@ export class StatementsService {
     const found = await unwrap<{ id: string } | null>(
       this.db.from('merchant_statements').select('id').eq('id', statementId).maybeSingle()
     );
-    if (!found) throw new NotFoundException('Statement not found');
+    if (!found) throw new NotFoundException(both('Relevé introuvable', 'Statement not found'));
     return this.link(statementId, 'fr');
   }
 
@@ -134,9 +135,12 @@ export class StatementsService {
 
   async pdfForLink(token: string): Promise<{ pdf: Buffer; fileName: string }> {
     const claims = await verifyStatementLink(token, this.linkKey);
-    if (!claims) throw new NotFoundException('Ce lien a expiré. Rouvrez le relevé depuis votre espace.');
+    if (!claims) throw new NotFoundException(both(
+      'Ce lien a expiré. Rouvrez le relevé depuis votre espace.',
+      'This link has expired. Open the statement again from your account.'
+    ));
     const statement = await this.load(claims.statementId);
-    if (!statement) throw new NotFoundException('Statement not found');
+    if (!statement) throw new NotFoundException(both('Relevé introuvable', 'Statement not found'));
     return { pdf: await renderStatementPdf(statement, claims.locale), fileName: statementFileName(statement, claims.locale) };
   }
 
@@ -156,7 +160,10 @@ export class StatementsService {
   async closeMonth(period: string, options: { email: boolean }): Promise<{ period: string; issued: number; emailed: number; empty: number }> {
     const window = periodWindow(period);
     if (window.end.getTime() > Date.now()) {
-      throw new BadRequestException(`Le mois ${window.period} n’est pas terminé : son relevé ne peut pas encore être émis`);
+      throw new BadRequestException(both(
+        `Le mois ${window.period} n’est pas terminé : son relevé ne peut pas encore être émis`,
+        `The month ${window.period} is not over: its statement cannot be issued yet`
+      ));
     }
 
     // Every paid order has its share on the shops' accounts before a month is
@@ -331,7 +338,7 @@ export class StatementsService {
 
   private async vendorIdOf(userId: string): Promise<string> {
     const vendor = await unwrap<{ id: string } | null>(this.db.from('vendors').select('id').eq('owner_id', userId).maybeSingle());
-    if (!vendor) throw new NotFoundException('This account has no shop');
+    if (!vendor) throw new NotFoundException(both('Ce compte n’a pas de boutique', 'This account has no shop'));
     return vendor.id;
   }
 

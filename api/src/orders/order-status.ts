@@ -1,5 +1,7 @@
 import { ForbiddenException } from '@nestjs/common';
 
+import { both } from '../common/i18n/bilingual.js';
+
 /**
  * Who is entitled to move an order, enforced server-side.
  *
@@ -20,6 +22,31 @@ export const ORDER_STATUSES = [
 ] as const;
 
 export type OrderStatus = (typeof ORDER_STATUSES)[number];
+
+/**
+ * A status as it reads inside a sentence, French then English: « une commande
+ * prête », "an order that is ready". The French agrees with « commande ».
+ */
+const STATUS_WORDS: Record<OrderStatus, readonly [fr: string, en: string]> = {
+  pending: ['en attente', 'pending'],
+  confirmed: ['acceptée', 'confirmed'],
+  preparing: ['en préparation', 'preparing'],
+  ready: ['prête', 'ready'],
+  out_for_delivery: ['en livraison', 'out for delivery'],
+  delivered: ['livrée', 'delivered'],
+  cancelled: ['annulée', 'cancelled'],
+};
+
+/** What a caller is told when the order's status is no longer the one they read: someone else moved it first. */
+export const STATUS_MOVED_MEANWHILE = both(
+  'L’état de la commande a changé pendant votre action',
+  'The order status changed while you were acting on it'
+);
+
+/** For the refusals that name a status. A value this table has never heard of is said as it is. */
+export function statusWords(status: string): readonly [fr: string, en: string] {
+  return STATUS_WORDS[status as OrderStatus] ?? [status, status];
+}
 
 export type StatusActor = 'merchant' | 'courier';
 
@@ -146,27 +173,39 @@ export function canCancel(status: OrderStatus, actor: StatusActor): boolean {
  * step out of a status nobody can leave.
  */
 export function assertTransition(from: OrderStatus, to: OrderStatus, actor: StatusActor): void {
+  const [frFrom, enFrom] = statusWords(from);
   if (from === to) {
-    throw new ForbiddenException(`Order is already "${from}"`);
+    throw new ForbiddenException(both(`La commande est déjà « ${frFrom} »`, `Order is already "${enFrom}"`));
   }
 
   if (to === 'cancelled') {
     if (!canCancel(from, actor)) {
-      throw new ForbiddenException(`An order that is "${from}" can no longer be cancelled here`);
+      throw new ForbiddenException(
+        both(`Une commande « ${frFrom} » ne peut plus être annulée ici`, `An order that is "${enFrom}" can no longer be cancelled here`)
+      );
     }
     return;
   }
 
   if (!isActiveStatus(from)) {
-    throw new ForbiddenException(`Order is "${from}" and cannot change status`);
+    throw new ForbiddenException(
+      both(`La commande est « ${frFrom} » et ne peut plus changer d’état`, `Order is "${enFrom}" and cannot change status`)
+    );
   }
 
   const owner = STATUS_ACTOR[from];
   if (owner === null) {
-    throw new ForbiddenException(`Nothing can move an order out of "${from}"`);
+    throw new ForbiddenException(
+      both(`Rien ne peut faire avancer une commande « ${frFrom} »`, `Nothing can move an order out of "${enFrom}"`)
+    );
   }
   if (owner !== actor) {
-    throw new ForbiddenException(`Only the ${owner} can move an order out of "${from}"`);
+    throw new ForbiddenException(
+      both(
+        `Seul ${owner === 'merchant' ? 'le commerce' : 'le livreur'} peut faire avancer une commande « ${frFrom} »`,
+        `Only the ${owner} can move an order out of "${enFrom}"`
+      )
+    );
   }
 
   const expected = nextStatus(from);
@@ -174,6 +213,13 @@ export function assertTransition(from: OrderStatus, to: OrderStatus, actor: Stat
     // Skipping ahead is refused, not just going backwards: an order that jumps
     // `confirmed` -> `ready` never passed through a kitchen, and its status
     // history — which the dispute flow reads — would say so.
-    throw new ForbiddenException(`An order that is "${from}" can only move to "${expected}", not "${to}"`);
+    const [frTo, enTo] = statusWords(to);
+    const [frExpected, enExpected] = expected ? statusWords(expected) : ['—', '—'];
+    throw new ForbiddenException(
+      both(
+        `Une commande « ${frFrom} » ne peut passer qu’à « ${frExpected} », pas à « ${frTo} »`,
+        `An order that is "${enFrom}" can only move to "${enExpected}", not "${enTo}"`
+      )
+    );
   }
 }

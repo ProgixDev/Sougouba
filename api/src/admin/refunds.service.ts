@@ -7,6 +7,7 @@ import { PaymentsService } from '../orders/payments.service.js';
 import { ReceiptsService } from '../orders/receipts/receipts.service.js';
 import { roundCad, toStripeAmount } from '../orders/pricing.js';
 import { SettlementsService } from '../orders/settlements.service.js';
+import { both } from '../common/i18n/bilingual.js';
 
 
 /**
@@ -65,13 +66,16 @@ export class RefundsService {
         .eq('id', orderId)
         .maybeSingle()
     );
-    if (!order) throw new NotFoundException('Order not found');
-    if (order.refundedAt) throw new ConflictException('This order has already been refunded');
+    if (!order) throw new NotFoundException(both('Commande introuvable', 'Order not found'));
+    if (order.refundedAt) throw new ConflictException(both('Cette commande a déjà été remboursée', 'This order has already been refunded'));
 
     const totalCad = Number(order.totalCad);
     const amountCad = roundCad(input.amountCad ?? totalCad);
     if (amountCad > totalCad) {
-      throw new BadRequestException(`Refund of ${amountCad} exceeds the order total of ${totalCad}`);
+      throw new BadRequestException(both(
+        `Le remboursement de ${amountCad} $ dépasse le total de la commande, ${totalCad} $`,
+        `Refund of ${amountCad} exceeds the order total of ${totalCad}`
+      ));
     }
 
     let stripeRefundId: string | null = null;
@@ -102,7 +106,9 @@ export class RefundsService {
         } as never,
       }),
       (error) => {
-        if (error.code === ALREADY_REFUNDED) throw new ConflictException(error.message);
+        if (error.code === ALREADY_REFUNDED) {
+          throw new ConflictException(both('Cette commande a déjà été remboursée', 'This order has already been refunded'));
+        }
         throw error;
       }
     );

@@ -7,6 +7,7 @@ import {
 import { ConfigService } from '@nestjs/config';
 
 import type { Env } from '../config/env.js';
+import { both } from '../common/i18n/bilingual.js';
 
 const RESPONSES_URL = 'https://api.openai.com/v1/responses';
 
@@ -60,7 +61,7 @@ export class OpenAiClient {
   async reply(instructions: string, turns: ChatTurn[]): Promise<string> {
     if (!this.apiKey)
       throw new ServiceUnavailableException(
-        "L'assistant n'est pas encore disponible.",
+        both("L'assistant n'est pas encore disponible.", 'The assistant is not available yet.'),
       );
 
     let response: Response;
@@ -86,7 +87,10 @@ export class OpenAiClient {
     } catch (error) {
       this.logger.error(`OpenAI unreachable: ${String(error)}`);
       throw new BadGatewayException(
-        "L'assistant ne répond pas pour le moment. Réessayez dans un instant.",
+        both(
+          "L'assistant ne répond pas pour le moment. Réessayez dans un instant.",
+          'The assistant is not answering right now. Try again in a moment.'
+        ),
       );
     }
 
@@ -98,7 +102,10 @@ export class OpenAiClient {
         `OpenAI refused (${response.status}): ${detail?.error?.code ?? detail?.error?.type ?? 'unknown'}`,
       );
       throw new BadGatewayException(
-        "L'assistant ne répond pas pour le moment. Réessayez dans un instant.",
+        both(
+          "L'assistant ne répond pas pour le moment. Réessayez dans un instant.",
+          'The assistant is not answering right now. Try again in a moment.'
+        ),
       );
     }
 
@@ -106,7 +113,10 @@ export class OpenAiClient {
     if (!text) {
       this.logger.error('OpenAI answered with no text');
       throw new BadGatewayException(
-        "L'assistant ne répond pas pour le moment. Réessayez dans un instant.",
+        both(
+          "L'assistant ne répond pas pour le moment. Réessayez dans un instant.",
+          'The assistant is not answering right now. Try again in a moment.'
+        ),
       );
     }
     return text;
