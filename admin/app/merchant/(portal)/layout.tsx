@@ -3,6 +3,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
 import { MerchantSidebar, MerchantTopbar, type MerchantCounts } from '@/components/layout/MerchantNav';
 import { NewOrderWatch } from '@/components/merchant/NewOrderWatch';
+import { SubscriptionGate } from '@/components/merchant/SubscriptionGate';
 import { ToastProvider } from '@/components/Toast';
 import { getMerchantSession, type MerchantSession } from '@/lib/merchantAuth';
 import { MerchantPortalContext } from '@/lib/merchantPortal';
@@ -76,7 +77,12 @@ export default function MerchantPortalLayout({ children }: { children: React.Rea
           <div className="flex min-w-0 flex-1 flex-col">
             <MerchantTopbar session={session} counts={counts} onOpenMenu={() => setMobileNavOpen(true)} />
             <main className="flex-1 overflow-y-auto p-4 sm:p-5 md:p-8">
-              <div className="mx-auto max-w-content">{children}</div>
+              <div className="mx-auto max-w-content">
+                {/* A shop offline for its subscription gets the pay screen in place of its pages — its orders and payouts aside. */}
+                <SubscriptionGate onHold={session.vendorStatus === 'subscription_hold'} pathname={pathname}>
+                  {children}
+                </SubscriptionGate>
+              </div>
             </main>
           </div>
         </div>

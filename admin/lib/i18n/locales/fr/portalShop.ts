@@ -115,6 +115,27 @@ export const portalShop = {
     notEmpty: 'Il contient encore des produits. Déplacez-les ou supprimez-les d’abord.',
   },
   /** `SubscriptionCard`. */
+  /** The screen an unpaid shop gets in place of its pages — `SubscriptionGate`. The app's own, in the same words. */
+  paywall: {
+    title: 'Abonnez-vous pour continuer à vendre',
+    /** Why — one of these four, followed by `offline`. */
+    freeOver: 'Votre période gratuite est terminée.',
+    ended: 'Votre abonnement a pris fin.',
+    pastDue: 'Le paiement de votre abonnement a été refusé.',
+    never: 'L’abonnement mensuel est requis pour vendre sur Sougouba.',
+    offline: 'Votre boutique est hors ligne : les clients ne la voient plus et vous ne recevez pas de nouvelles commandes.',
+    commissionLine: 'En plus de la commission de {rate} sur chaque vente.',
+    backOnline: 'Votre boutique revient en ligne dès le paiement.',
+    unavailable: 'Le paiement est momentanément indisponible. Réessayez dans un instant.',
+    check: 'J’ai déjà payé : vérifier',
+    loadFailed: 'Impossible de lire votre abonnement.',
+    retry: 'Réessayer',
+    stillOpen: 'Toujours accessible',
+    orders: 'Commandes en cours',
+    ordersHint: 'Les commandes déjà reçues se poursuivent.',
+    money: 'Versements et relevés',
+    moneyHint: 'Ce que vous avez vendu vous est toujours versé.',
+  },
   subscription: {
     title: 'Abonnement mensuel',
     intro: 'Un montant fixe par mois, en plus de la commission sur chaque vente. Prélevé sur votre carte par Stripe.',

@@ -65,6 +65,8 @@ export interface Subscription {
   freeUntil?: string | null;
   /** When the card would first be charged if the shop subscribed now — never before its free period ends. Null: at once. */
   firstChargeAt?: string | null;
+  /** True once the shop's free period has run out — which is then why it must subscribe. Absent from an API older than the free period. */
+  freeEnded?: boolean;
   /** Why the shop is offline, when it is. `no_payout_account` is the one the subscription cannot fix. */
   offlineCause?: 'never_subscribed' | 'past_due' | 'canceled' | 'no_payout_account' | null;
 }

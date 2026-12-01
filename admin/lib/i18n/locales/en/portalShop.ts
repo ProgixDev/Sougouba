@@ -108,6 +108,27 @@ export const portalShop: Shape<typeof fr> = {
     removeFailed: 'Could not delete. Please try again.',
     notEmpty: 'It still contains products. Move or delete them first.',
   },
+  /** The screen an unpaid shop gets in place of its pages — `SubscriptionGate`. The app's own, in the same words. */
+  paywall: {
+    title: 'Subscribe to keep selling',
+    /** Why — one of these four, followed by `offline`. */
+    freeOver: 'Your free period is over.',
+    ended: 'Your subscription has ended.',
+    pastDue: 'The payment for your subscription was declined.',
+    never: 'The monthly subscription is required to sell on Sougouba.',
+    offline: 'Your shop is offline: customers no longer see it and you receive no new orders.',
+    commissionLine: 'On top of the {rate} commission on every sale.',
+    backOnline: 'Your shop is back online as soon as it is paid.',
+    unavailable: 'Payment is unavailable for the moment. Try again shortly.',
+    check: 'I have already paid: check',
+    loadFailed: 'Your subscription could not be read.',
+    retry: 'Try again',
+    stillOpen: 'Still open',
+    orders: 'Orders in progress',
+    ordersHint: 'Orders already received carry on.',
+    money: 'Payouts and statements',
+    moneyHint: 'What you sold is still paid to you.',
+  },
   subscription: {
     title: 'Monthly subscription',
     intro: 'A fixed amount each month, on top of the commission on every sale. Charged to your card by Stripe.',
