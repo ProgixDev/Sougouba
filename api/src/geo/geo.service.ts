@@ -116,7 +116,13 @@ export class GeoService {
     const coordinates = [...from, to].map((p) => `${p.lng},${p.lat}`).join(';');
     const url = new URL(`https://api.mapbox.com/directions-matrix/v1/mapbox/driving/${coordinates}`);
     url.searchParams.set('sources', from.map((_, i) => i).join(';'));
-    url.searchParams.set('destinations', String(from.length));
+    // Mapbox refuses a matrix of a single element ("minimum number of matrix
+    // elements is 2", HTTP 422) — which is what one courier and one shop make.
+    // A lone courier is therefore asked about with their own position as a
+    // second destination, and the shop's column is the second one.
+    const alone = from.length === 1;
+    url.searchParams.set('destinations', alone ? `0;${from.length}` : String(from.length));
+    const shopColumn = alone ? 1 : 0;
     url.searchParams.set('annotations', 'distance,duration');
     url.searchParams.set('access_token', token);
 
@@ -126,8 +132,8 @@ export class GeoService {
       const data = (await response.json()) as MapboxMatrixResponse;
       if (data.code !== 'Ok' || !data.distances || data.distances.length !== from.length) throw new Error(`no matrix (${data.code})`);
       return data.distances.map((row, i) => {
-        const metres = row?.[0];
-        const seconds = data.durations?.[i]?.[0];
+        const metres = row?.[shopColumn];
+        const seconds = data.durations?.[i]?.[shopColumn];
         if (metres == null || !Number.isFinite(metres)) return null;
         return {
           distanceKm: Math.round(metres / 10) / 100,

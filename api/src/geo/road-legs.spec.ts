@@ -47,6 +47,18 @@ describe('roadLegsTo', () => {
     ]);
   });
 
+  it('asks about a lone courier with a second destination — Mapbox refuses a matrix of one element', async () => {
+    // Found with a real request on 2026-12-01: one source and one destination is answered HTTP 422.
+    const fetchMock = mapboxAnswers({ code: 'Ok', distances: [[0, 3145.3]], durations: [[0, 701]] });
+    await expect(service().roadLegsTo(SHOP, [COURIERS[0]])).resolves.toEqual([{ distanceKm: 3.15, durationMin: 12 }]);
+
+    const url = new URL(String(fetchMock.mock.calls[0][0]));
+    expect(decodeURIComponent(url.pathname)).toBe('/directions-matrix/v1/mapbox/driving/-73.55,45.53;-73.57,45.5');
+    expect(url.searchParams.get('sources')).toBe('0');
+    // The courier's own position, then the shop: two elements, the shop's the second.
+    expect(url.searchParams.get('destinations')).toBe('0;1');
+  });
+
   it('gives null for a courier no road joins to the shop', async () => {
     mapboxAnswers({ code: 'Ok', distances: [[null], [1900]], durations: [[null], [300]] });
     await expect(service().roadLegsTo(SHOP, COURIERS)).resolves.toEqual([null, { distanceKm: 1.9, durationMin: 5 }]);
