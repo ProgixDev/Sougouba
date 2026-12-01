@@ -190,7 +190,7 @@ describe('paying the leg to the shop', () => {
     const h = world({ candidates: THREE_KM_AWAY, roadLegs: ROAD, orderFareCad: 8 });
     await h.service.tick();
     // 3 km × 0,90 $ on top of the order's 8,00 $.
-    expect(offered(h)).toMatchObject({ p_distance_to_pickup_km: 3, p_pickup_pay_cad: 2.7, p_estimated_earnings_cad: 10.7 });
+    expect(offered(h)).toMatchObject({ p_distance_to_pickup_km: 3, p_pickup_pay_cad: 2.7, p_pickup_paid_km: 3, p_estimated_earnings_cad: 10.7 });
     expect(h.offerMade).toHaveBeenCalledWith(expect.objectContaining({ earningsCad: 10.7 }));
   });
 
@@ -206,14 +206,29 @@ describe('paying the leg to the shop', () => {
     const pricing: DeliveryPricing = { ...DEFAULT_DELIVERY_PRICING, mode: 'courier_fare' };
     const h = world({ candidates: THREE_KM_AWAY, roadLegs: ROAD, orderFareCad: 8, pricing });
     await h.service.tick();
-    expect(offered(h)).toMatchObject({ p_distance_to_pickup_km: 3, p_pickup_pay_cad: 0, p_estimated_earnings_cad: 8 });
+    expect(offered(h)).toMatchObject({ p_distance_to_pickup_km: 3, p_pickup_pay_cad: 0, p_pickup_paid_km: 0, p_estimated_earnings_cad: 8 });
   });
 
   it('pays 5 km of the leg at most, and still states how far the shop is', async () => {
     const h = world({ candidates: THREE_KM_AWAY, roadLegs: [{ distanceKm: 15, durationMin: 30 }], orderFareCad: 8 });
     await h.service.tick();
     // 15 km away by road: 5 km × 0,90 $ on top of the order's 8,00 $.
-    expect(offered(h)).toMatchObject({ p_distance_to_pickup_km: 15, p_pickup_pay_cad: 4.5, p_estimated_earnings_cad: 12.5 });
+    expect(offered(h)).toMatchObject({ p_distance_to_pickup_km: 15, p_pickup_pay_cad: 4.5, p_pickup_paid_km: 5, p_estimated_earnings_cad: 12.5 });
+  });
+
+  it('takes that ceiling from the back office', async () => {
+    const pricing: DeliveryPricing = { ...DEFAULT_DELIVERY_PRICING, pickupMaxKm: 8 };
+    const h = world({ candidates: THREE_KM_AWAY, roadLegs: [{ distanceKm: 15, durationMin: 30 }], orderFareCad: 8, pricing });
+    await h.service.tick();
+    // 8 km × 0,90 $.
+    expect(offered(h)).toMatchObject({ p_pickup_pay_cad: 7.2, p_pickup_paid_km: 8, p_estimated_earnings_cad: 15.2 });
+  });
+
+  it('pays no leg when the back office sets the ceiling to 0', async () => {
+    const pricing: DeliveryPricing = { ...DEFAULT_DELIVERY_PRICING, pickupMaxKm: 0 };
+    const h = world({ candidates: THREE_KM_AWAY, roadLegs: ROAD, orderFareCad: 8, pricing });
+    await h.service.tick();
+    expect(offered(h)).toMatchObject({ p_pickup_pay_cad: 0, p_pickup_paid_km: 0, p_estimated_earnings_cad: 8 });
   });
 
   it('pays the road’s usual length when Mapbox does not answer', async () => {

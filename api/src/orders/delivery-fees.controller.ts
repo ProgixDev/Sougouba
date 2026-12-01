@@ -1,7 +1,6 @@
 import { Controller, Get } from '@nestjs/common';
 import { ApiTags } from '@nestjs/swagger';
 
-import { MAX_PAID_PICKUP_KM } from '../courier/courier-pay.js';
 import { SettingsService } from '../loyalty/settings.service.js';
 import { deliveryTiersJson, pickupLegPaid } from './pricing.js';
 
@@ -29,8 +28,8 @@ export class DeliveryFeesController {
       mode: pricing.mode,
       tiers: deliveryTiersJson(pricing.tiers),
       rates: pricing.rates,
-      pickupLegPaid: pickupLegPaid(pricing.mode),
-      pickupLegMaxKm: MAX_PAID_PICKUP_KM,
+      pickupLegPaid: pickupLegPaid(pricing),
+      pickupLegMaxKm: pricing.pickupMaxKm,
     };
   }
 }

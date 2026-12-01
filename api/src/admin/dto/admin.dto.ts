@@ -336,6 +336,12 @@ export const updateSettingsSchema = z
     courierBaseFareCad: z.number().min(0).max(100).optional(),
     courierPerKmCad: z.number().min(0).max(20).optional(),
     courierPerMinCad: z.number().min(0).max(10).optional(),
+    /**
+     * The most road kilometres of a courier's trip to the shop that are paid
+     * (migration 0081); a longer trip pays what this many kilometres pay.
+     * 0: that trip is not paid.
+     */
+    courierPickupMaxKm: z.number().min(0).max(100).optional(),
   })
   .refine((v) => Object.keys(v).length > 0, 'Aucun champ à modifier')
   .refine(

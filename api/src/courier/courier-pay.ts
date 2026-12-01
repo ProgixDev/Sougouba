@@ -63,6 +63,10 @@ export function courierFare(distanceKm: number, minutes = 0, rates: CourierRates
  * 2026-12-01). A courier 15 km away is who is left when nobody nearer takes
  * the run: past this distance the leg costs Sougouba what it costs from here,
  * so one order nobody wants cannot cost several deliveries' worth.
+ *
+ * The figure is the back office's (`platform_settings.courier_pickup_max_km`,
+ * migration 0081). This is the default only — the column's own, and what a
+ * leg is capped at when the stored one cannot be read.
  */
 export const MAX_PAID_PICKUP_KM = 5;
 
@@ -76,8 +80,9 @@ export function paidPickupKm(distanceKm: number, maxKm = MAX_PAID_PICKUP_KM): nu
  * its minutes at the fare's own rates, without the flat part — that is paid
  * once per run (migration 0080).
  *
- * Up to `MAX_PAID_PICKUP_KM`: a longer leg pays that many kilometres, and its
- * minutes in the same proportion — what it would pay from that distance.
+ * Up to `maxKm`, the back office's ceiling: a longer leg pays that many
+ * kilometres, and its minutes in the same proportion — what it would pay from
+ * that distance.
  *
  * Sougouba's cost, never the shopper's: nobody knows who will carry an order,
  * or from where, when it is paid for. Whether the leg is paid at all is

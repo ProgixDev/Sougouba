@@ -581,8 +581,12 @@ export interface PlatformSettings {
   courierBaseFareCad?: number;
   courierPerKmCad?: number;
   courierPerMinCad?: number;
-  /** The most kilometres of a courier's trip to the shop that are paid. The server's figure, not a setting. */
-  pickupLegMaxKm?: number;
+  /**
+   * The most road kilometres of a courier's trip to the shop that are paid; a
+   * longer trip pays what this many pay, 0 pays none. Absent from an API or a
+   * database older than migration 0081.
+   */
+  courierPickupMaxKm?: number;
   pointsPerCad: number;
   pointsPerCadRedeemed: number;
   maxRedemptionShare: number;

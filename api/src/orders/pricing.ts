@@ -11,7 +11,7 @@
  * Pure and dependency-free on purpose: no database, no Stripe, no Nest. That is
  * what lets the rules be tested against the exact figures the app renders.
  */
-import { courierFare, courierRatesOf, type CourierRates } from '../courier/courier-pay.js';
+import { courierFare, courierRatesOf, MAX_PAID_PICKUP_KM, type CourierRates } from '../courier/courier-pay.js';
 
 // ── money ───────────────────────────────────────────────────────────────────
 
@@ -98,10 +98,11 @@ export const DELIVERY_FEE_MODES: DeliveryFeeMode[] = ['bands', 'courier_fare'];
  * Whether a courier is also paid for the leg to the shop (`pickupLegPay`,
  * migration 0080). Only while the fee is by bands: Sougouba pays that leg, and
  * when the shopper pays the courier's fare the two amounts are equal by rule —
- * a leg nobody can know at checkout can be in neither.
+ * a leg nobody can know at checkout can be in neither. And only while the
+ * back office's ceiling leaves something to pay.
  */
-export function pickupLegPaid(mode: DeliveryFeeMode): boolean {
-  return mode === 'bands';
+export function pickupLegPaid(pricing: Pick<DeliveryPricing, 'mode' | 'pickupMaxKm'>): boolean {
+  return pricing.mode === 'bands' && pricing.pickupMaxKm > 0;
 }
 
 /** Everything a delivery is priced on, as the back office set it. */
@@ -109,6 +110,8 @@ export interface DeliveryPricing {
   mode: DeliveryFeeMode;
   tiers: DeliveryTier[];
   rates: CourierRates;
+  /** The most kilometres of a courier's leg to the shop that are paid (migration 0081). 0: none. */
+  pickupMaxKm: number;
 }
 
 export interface DeliveryTier {
@@ -178,11 +181,14 @@ export function deliveryPricingOf(row: {
   courierBaseFareCad?: unknown;
   courierPerKmCad?: unknown;
   courierPerMinCad?: unknown;
+  courierPickupMaxKm?: unknown;
 } | null | undefined): DeliveryPricing {
+  const maxKm = row?.courierPickupMaxKm === null || row?.courierPickupMaxKm === undefined || row.courierPickupMaxKm === '' ? NaN : Number(row.courierPickupMaxKm);
   return {
     mode: row?.deliveryFeeMode === 'courier_fare' ? 'courier_fare' : 'bands',
     tiers: deliveryTiersOf(row?.deliveryFeeTiers),
     rates: courierRatesOf(row ?? {}),
+    pickupMaxKm: Number.isFinite(maxKm) && maxKm >= 0 ? maxKm : MAX_PAID_PICKUP_KM,
   };
 }
 

@@ -1,7 +1,6 @@
 import type { Db } from '../db/client.js';
 import { completeThread, loadDisputeThreads, type DisputeMessageView } from './dispute-thread.js';
 import { camelize } from '../db/case.js';
-import { paidPickupKm } from '../courier/courier-pay.js';
 import { unwrap } from '../db/unwrap.js';
 import { roundCad } from './pricing.js';
 import { refundShareOf, splitOrder } from './split.js';
@@ -229,7 +228,7 @@ export async function hydrateOrders(
       db
         .from('order_deliveries')
         .select(
-          'order_id, courier_id, accepted_at, picked_up_at, delivered_at, pickup_eta_min, dropoff_eta_min, distance_km, pin, tip_cad, earnings_cad, pickup_distance_km, pickup_pay_cad'
+          'order_id, courier_id, accepted_at, picked_up_at, delivered_at, pickup_eta_min, dropoff_eta_min, distance_km, pin, tip_cad, earnings_cad, pickup_distance_km, pickup_pay_cad, pickup_paid_km'
         )
         .in('order_id', ids)
     ),
@@ -295,9 +294,8 @@ export async function hydrateOrders(
       // The leg to the shop: its road kilometres, and what it paid — 0 when it is not paid (migration 0080).
       pickupDistanceKm: rest.pickupDistanceKm == null ? null : Number(rest.pickupDistanceKm),
       pickupPayCad: Number(rest.pickupPayCad ?? 0),
-      // How many of those kilometres were paid — by today's ceiling, which is
-      // the one every run so far was paid under.
-      pickupPaidKm: Number(rest.pickupPayCad ?? 0) > 0 ? paidPickupKm(Number(rest.pickupDistanceKm ?? 0)) : 0,
+      // How many of those kilometres were paid, under the ceiling of the day (migration 0081).
+      pickupPaidKm: Number(rest.pickupPaidKm ?? 0),
       ...(opts.revealPin ? { pin } : {}),
       ...(cardById.has(rest.courierId) ? { courier: cardById.get(rest.courierId) } : {}),
     };

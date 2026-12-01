@@ -133,11 +133,11 @@ export const settings: Shape<typeof fr> = {
       inForce: 'In force',
       bands: {
         title: 'Distance bands',
-        body: 'A fixed price per band of distance. The courier is paid their fare, the trip to the shop included; Sougouba covers the difference.',
+        body: 'A fixed price per band of distance. The courier is paid their fare and their trip to the shop (set further down); Sougouba covers the difference.',
         saved: 'Delivery fees are now worked out by distance bands.',
         confirmTitle: 'Go back to distance bands?',
         confirmBody:
-          'From the moment it is saved, the customer pays the price of the distance band. The courier is still paid their fare, their trip to the shop is paid too, and Sougouba covers the difference. Orders already placed do not change.',
+          'From the moment it is saved, the customer pays the price of the distance band. The courier is still paid their fare, their trip to the shop is paid too within the limit set further down, and Sougouba covers the difference. Orders already placed do not change.',
         confirm: 'Switch to bands',
       },
       courier_fare: {
@@ -170,21 +170,23 @@ export const settings: Shape<typeof fr> = {
   courierRates: {
     title: 'Courier’s fare',
     introBands:
-      'What the courier is paid for a run, before the tip. The customer pays the distance bands above. The courier’s trip to the shop is paid too, at the same rates: Sougouba pays it, not the customer. Orders already placed keep the fare worked out at the time.',
+      'What the courier is paid for a run, before the tip. The customer pays the distance bands above. Orders already placed keep the fare worked out at the time.',
     introFare:
       'What the courier is paid for a run, before the tip — and, right now, what the customer pays for delivery. Orders already placed keep the fare worked out at the time.',
     base: 'Base fare',
     baseHint: 'A fixed amount per run.',
     perKm: 'Per kilometre',
-    introBandsCap: 'That trip is paid up to {km} km: beyond it, the courier is paid the amount for {km} km.',
     perKmHint: 'Road distance, from the shop to the customer.',
     perKmHintBands: 'Road distance: from the courier to the shop, then from the shop to the customer.',
     perMin: 'Per minute',
     perMinHint: 'Driving time with traffic, from the shop to the customer. 0 to leave time out.',
     perMinHintBands: 'Driving time: from the courier to the shop, then from the shop to the customer. 0 to leave time out.',
+    pickupMax: 'Trip to the shop paid up to',
+    pickupMaxHint:
+      'The courier’s trip to the shop is paid at the same rates, by Sougouba and not by the customer. A courier farther away than this distance is paid the amount for this distance. 0 to leave that trip unpaid.',
     save: 'Save',
     saved: 'Courier fare rates saved.',
-    bad: 'Each rate must be an amount of 0 or more.',
+    bad: 'Each value must be a number of 0 or more.',
   },
   payoutSchedule: {
     title: 'Payout day',

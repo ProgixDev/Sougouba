@@ -634,6 +634,7 @@ export type Database = {
           offered_at: string
           order_id: string
           outcome: Database["public"]["Enums"]["dispatch_offer_outcome"] | null
+          pickup_paid_km: number
           pickup_pay_cad: number
           vendor_id: string
         }
@@ -647,6 +648,7 @@ export type Database = {
           offered_at?: string
           order_id: string
           outcome?: Database["public"]["Enums"]["dispatch_offer_outcome"] | null
+          pickup_paid_km?: number
           pickup_pay_cad?: number
           vendor_id: string
         }
@@ -660,6 +662,7 @@ export type Database = {
           offered_at?: string
           order_id?: string
           outcome?: Database["public"]["Enums"]["dispatch_offer_outcome"] | null
+          pickup_paid_km?: number
           pickup_pay_cad?: number
           vendor_id?: string
         }
@@ -1165,6 +1168,7 @@ export type Database = {
           picked_up_at: string | null
           pickup_distance_km: number | null
           pickup_eta_min: number
+          pickup_paid_km: number
           pickup_pay_cad: number
           pin: string
           stripe_transfer_id: string | null
@@ -1183,6 +1187,7 @@ export type Database = {
           picked_up_at?: string | null
           pickup_distance_km?: number | null
           pickup_eta_min: number
+          pickup_paid_km?: number
           pickup_pay_cad?: number
           pin: string
           stripe_transfer_id?: string | null
@@ -1201,6 +1206,7 @@ export type Database = {
           picked_up_at?: string | null
           pickup_distance_km?: number | null
           pickup_eta_min?: number
+          pickup_paid_km?: number
           pickup_pay_cad?: number
           pin?: string
           stripe_transfer_id?: string | null
@@ -1729,6 +1735,7 @@ export type Database = {
           courier_base_fare_cad: number
           courier_per_km_cad: number
           courier_per_min_cad: number
+          courier_pickup_max_km: number
           delivery_fee_mode: string
           delivery_fee_tiers: Json
           payout_time: string
@@ -1765,6 +1772,7 @@ export type Database = {
           courier_base_fare_cad?: number
           courier_per_km_cad?: number
           courier_per_min_cad?: number
+          courier_pickup_max_km?: number
           delivery_fee_mode?: string
           delivery_fee_tiers?: Json
           payout_time?: string
@@ -1801,6 +1809,7 @@ export type Database = {
           courier_base_fare_cad?: number
           courier_per_km_cad?: number
           courier_per_min_cad?: number
+          courier_pickup_max_km?: number
           delivery_fee_mode?: string
           delivery_fee_tiers?: Json
           payout_time?: string
@@ -3027,6 +3036,7 @@ export type Database = {
           p_estimated_earnings_cad: number
           p_expires_at: string
           p_order_id: string
+          p_pickup_paid_km?: number
           p_pickup_pay_cad?: number
           p_vendor_id: string
         }

@@ -381,10 +381,28 @@ describe('priceDelivery — the two ways a delivery is priced', () => {
 
 describe('pickupLegPaid — who pays the courier’s way to the shop', () => {
   it('is paid while the fee is by bands: Sougouba carries it', () => {
-    expect(pickupLegPaid('bands')).toBe(true);
+    expect(pickupLegPaid({ mode: 'bands', pickupMaxKm: 5 })).toBe(true);
   });
 
   it('is not when the shopper pays the courier’s fare: the two amounts stay equal', () => {
-    expect(pickupLegPaid('courier_fare')).toBe(false);
+    expect(pickupLegPaid({ mode: 'courier_fare', pickupMaxKm: 5 })).toBe(false);
+  });
+
+  it('is not when the back office sets its ceiling to 0', () => {
+    expect(pickupLegPaid({ mode: 'bands', pickupMaxKm: 0 })).toBe(false);
+  });
+});
+
+describe('the ceiling on the paid way to the shop, as the back office stores it', () => {
+  it('is read from the settings', () => {
+    expect(deliveryPricingOf({ courierPickupMaxKm: '7.50' }).pickupMaxKm).toBe(7.5);
+    expect(deliveryPricingOf({ courierPickupMaxKm: 0 }).pickupMaxKm).toBe(0);
+  });
+
+  it('is 5 km when it cannot be read', () => {
+    expect(deliveryPricingOf(null).pickupMaxKm).toBe(5);
+    expect(deliveryPricingOf({}).pickupMaxKm).toBe(5);
+    expect(deliveryPricingOf({ courierPickupMaxKm: 'abc' }).pickupMaxKm).toBe(5);
+    expect(deliveryPricingOf({ courierPickupMaxKm: -1 }).pickupMaxKm).toBe(5);
   });
 });

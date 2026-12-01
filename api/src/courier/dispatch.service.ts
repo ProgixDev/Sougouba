@@ -13,7 +13,7 @@ import { camelize } from '../db/case.js';
 import { DB } from '../db/db.module.js';
 import { one } from '../db/embed.js';
 import { unwrap, unwrapRpc } from '../db/unwrap.js';
-import { courierFare, generateDeliveryPin, legDurationMin, legMinutes, pickupLegPay, type VehicleType } from './courier-pay.js';
+import { courierFare, generateDeliveryPin, legDurationMin, legMinutes, paidPickupKm, pickupLegPay, type VehicleType } from './courier-pay.js';
 import { SettingsService } from '../loyalty/settings.service.js';
 import { pickupLegPaid } from '../orders/pricing.js';
 import { HEARTBEAT_TTL_MS, MAX_PICKUP_DISTANCE_KM, offerExpiryFrom, ROAD_RANKED_CANDIDATES } from './dispatch-rules.js';
@@ -174,10 +174,12 @@ export class DispatchService {
     // The leg to the shop, paid on top while the fee is by bands
     // (`pickupLegPaid`): on the kilometres the offer states, rounded as they
     // are stored, so the distance a courier reads is the one they are paid —
-    // up to the ceiling a long leg stops at (`MAX_PAID_PICKUP_KM`).
+    // up to the back office's ceiling, where a long leg stops (migration 0081).
     const toPickup = round2(Number(candidate.distance_to_pickup_km));
-    const pickupPayCad = pickupLegPaid(pricing.mode)
-      ? pickupLegPay(toPickup, legMinutes(toPickup, vehicle, candidate.road_min), pricing.rates)
+    const legPaid = pickupLegPaid(pricing);
+    const pickupPaidKm = legPaid ? paidPickupKm(toPickup, pricing.pickupMaxKm) : 0;
+    const pickupPayCad = legPaid
+      ? pickupLegPay(toPickup, legMinutes(toPickup, vehicle, candidate.road_min), pricing.rates, pricing.pickupMaxKm)
       : 0;
     const earningsCad = round2(fareCad + pickupPayCad);
 
@@ -200,6 +202,9 @@ export class DispatchService {
         // Kept on the offer, then on the delivery when it is accepted: the run
         // pays the leg as it was offered (migration 0080).
         p_pickup_pay_cad: pickupPayCad,
+        // How many of the leg's kilometres that covers: the ceiling can move,
+        // so the figure is kept with the run rather than worked out later.
+        p_pickup_paid_km: pickupPaidKm,
       })
     );
     if (!offerId) return false;

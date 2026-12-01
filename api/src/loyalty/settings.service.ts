@@ -6,7 +6,6 @@ import type { UpdateSettingsInput } from '../admin/dto/admin.dto.js';
 import type { Db, Tables } from '../db/client.js';
 import { camelize } from '../db/case.js';
 import { DB } from '../db/db.module.js';
-import { MAX_PAID_PICKUP_KM } from '../courier/courier-pay.js';
 import { unwrap, unwrapRpc } from '../db/unwrap.js';
 import { DEFAULT_DELIVERY_PRICING, deliveryPricingOf, deliveryTiersJson, deliveryTiersOf, type DeliveryPricing } from '../orders/pricing.js';
 import { DEFAULT_LOYALTY_RATES, type LoyaltyRates } from './loyalty-rules.js';
@@ -83,10 +82,11 @@ export class SettingsService {
             courierBaseFareCad: Number(row.courierBaseFareCad),
             courierPerKmCad: Number(row.courierPerKmCad),
             courierPerMinCad: Number(row.courierPerMinCad),
-            // Not a setting: the ceiling on the paid leg to the shop, so the
-            // back office states the figure the server applies.
-            pickupLegMaxKm: MAX_PAID_PICKUP_KM,
           }),
+      // The most kilometres of a courier's trip to the shop that are paid
+      // (migration 0081). Left out against a database without it: the back
+      // office hides the field, and the leg is capped at the default.
+      ...(row.courierPickupMaxKm === undefined ? {} : { courierPickupMaxKm: Number(row.courierPickupMaxKm) }),
     };
   }
 
