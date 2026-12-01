@@ -218,7 +218,7 @@ export default function BusinessOrdersScreen() {
               icon={filter === 'disputes' ? ShieldCheck : Inbox}
               title={
                 filter === 'active'
-                  ? 'Rien en attente'
+                  ? t('business.dashboard.emptyQueueTitle')
                   : filter === 'disputes'
                     ? t('business.queue.noDisputes')
                     : t('business.queue.noOrders')

@@ -179,7 +179,7 @@ export function DisputeSheet({ visible, onClose, onSubmit }: DisputeSheetProps) 
                 loading={sending}
                 onPress={submit}
               />
-              <Button label="Annuler" variant="ghost" size="lg" fullWidth onPress={dismiss} />
+              <Button label={t('common.cancel')} variant="ghost" size="lg" fullWidth onPress={dismiss} />
             </View>
           </MotiView>
         </KeyboardAvoidingView>

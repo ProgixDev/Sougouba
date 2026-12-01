@@ -331,7 +331,7 @@ export default function BusinessDashboardScreen() {
                           {product.name}
                         </Text>
                         <Text variant="caption" weight="bold" tone="primary">
-                          {product.qty} vendus
+                          {t('business.dashboard.sold', { count: product.qty })}
                         </Text>
                       </View>
                     </View>
@@ -343,9 +343,9 @@ export default function BusinessDashboardScreen() {
             {lowStock.length > 0 ? (
               <View className="mt-7 gap-3.5">
                 <SectionHeader
-                  title="Stock faible"
+                  title={t('business.catalog.lowStock')}
                   count={lowStock.length}
-                  actionLabel="Catalogue"
+                  actionLabel={t('business.tabs.catalog')}
                   onAction={() => router.push(routes.businessCatalog)}
                 />
                 <Reveal className="mx-5 rounded-[20px] bg-card overflow-hidden">
@@ -358,7 +358,7 @@ export default function BusinessDashboardScreen() {
                           {product.name}
                         </Text>
                         <Text variant="caption" tone="muted">
-                          {product.stockQty} restants
+                          {t('business.dashboard.remaining', { count: product.stockQty })}
                         </Text>
                       </View>
                     </View>

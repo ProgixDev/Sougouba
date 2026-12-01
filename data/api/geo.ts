@@ -8,6 +8,7 @@ import {
   type ServedCity,
   servedCities,
 } from '../cities';
+import { t } from '../../lib/i18n';
 /**
  * Address checks.
  *
@@ -61,10 +62,10 @@ export async function validateAddress(input: {
   const city = input.city.trim();
 
   if (!isServedCity(city)) {
-    return { ok: false, postalCode, error: `Sougouba ne dessert pas encore ${city || 'cette ville'}.` };
+    return { ok: false, postalCode, error: t('validation.city.unserved') };
   }
   if (!POSTAL_CODE_PATTERN.test(postalCode)) {
-    return { ok: false, postalCode, error: 'Code postal invalide (ex. H2S 3K9).' };
+    return { ok: false, postalCode, error: t('validation.address.postalCodeInvalid') };
   }
   if (!isPostalCodeInCity(postalCode, city)) {
     const actual = cityForPostalCode(postalCode);
@@ -73,8 +74,8 @@ export async function validateAddress(input: {
       postalCode,
       ...(actual ? { cityForPostalCode: actual } : {}),
       error: actual
-        ? `Ce code postal est à ${actual}, pas à ${city}.`
-        : `Ce code postal n’est pas dans une ville desservie.`,
+        ? t('validation.address.postalCodeWrongCity', { actual, city })
+        : t('validation.address.postalCodeUnserved'),
     };
   }
   return { ok: true, postalCode, cityForPostalCode: city };

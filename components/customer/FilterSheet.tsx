@@ -96,7 +96,7 @@ export function FilterSheet({
 
           <View className="flex-row items-center justify-between px-5 pt-2 pb-4">
             <Text variant="subtitle" weight="bold" className="text-[20px]">
-              Filtres
+              {t('customer.filters.title')}
             </Text>
             {count > 0 || draft.sort !== 'relevance' ? (
               <Pressable
@@ -105,7 +105,7 @@ export function FilterSheet({
                 onPress={() => update(emptyFilters)}
               >
                 <Text variant="caption" weight="semibold" tone="secondary">
-                  Tout effacer
+                  {t('customer.filters.clearAll')}
                 </Text>
               </Pressable>
             ) : null}
@@ -123,7 +123,7 @@ export function FilterSheet({
               ))}
             </Group>
 
-            <Group title="Prix">
+            <Group title={t('customer.filters.price')}>
               <View className="flex-row flex-wrap gap-2">
                 {PRICE_BANDS.map((band) => (
                   <SelectChip
@@ -136,10 +136,10 @@ export function FilterSheet({
               </View>
             </Group>
 
-            <Group title="Commerce">
+            <Group title={t('customer.filters.shop')}>
               <View className="flex-row flex-wrap gap-2">
                 <SelectChip
-                  label="Tous"
+                  label={t('customer.filters.allShops')}
                   selected={draft.vendorId === null}
                   onPress={() => update({ vendorId: null })}
                 />
@@ -156,7 +156,7 @@ export function FilterSheet({
               </View>
             </Group>
 
-            <Group title="Afficher seulement">
+            <Group title={t('customer.filters.showOnly')}>
               <ToggleRow
                 label={t('customer.filters.onSale')}
                 value={draft.onSale}

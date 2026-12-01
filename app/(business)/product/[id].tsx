@@ -58,7 +58,7 @@ export default function EditProductScreen() {
   if (loading || (!vendor && !missing)) {
     return (
       <SafeAreaView className="flex-1 bg-background" edges={['top', 'bottom']}>
-        <BackHeader title="Modifier" />
+        <BackHeader title={t('business.productDetail.edit')} />
         <View className="px-5 gap-3">
           <Skeleton height={58} radius={16} />
           <Skeleton height={58} radius={16} />
@@ -74,7 +74,7 @@ export default function EditProductScreen() {
         <BackHeader />
         <EmptyState
           icon={PackageX}
-          title="Produit introuvable"
+          title={t('business.productDetail.notFoundTitle')}
           description={t('business.productDetail.notFoundBody')}
           actionLabel={t('business.productDetail.backToCatalog')}
           onAction={() => router.replace(routes.businessCatalog)}
@@ -103,7 +103,7 @@ export default function EditProductScreen() {
       <ProductForm
         vendor={vendor}
         product={product}
-        submitLabel="Enregistrer"
+        submitLabel={t('common.save')}
         onDelete={confirmDelete}
         onSubmit={async (values, tags, imageUrl) => {
           await productsApi.updateProduct(product.id, {

@@ -175,7 +175,7 @@ export default function CourierEarningsScreen() {
                 </Text>
                 <View className="flex-row">
                   <Column
-                    label="Courses"
+                    label={t('courier.earningsScreen.runs')}
                     value={String(summary.runCount)}
                     pct={comparison.runDeltaPct}
                   />

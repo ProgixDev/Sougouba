@@ -49,6 +49,30 @@ export const common = {
     runAt: 'Course chez %{shop}, %{amount}',
     priced: '%{name}, %{price}',
   },
+  /**
+   * What the app itself says when a request fails and the server sent no
+   * sentence of its own (`data/http.ts`).
+   */
+  network: {
+    timeout: 'La connexion a expiré. Vérifiez votre réseau et réessayez.',
+    unreachable: 'Impossible de joindre le serveur. Vérifiez votre connexion.',
+    sessionExpired: 'Votre session a expiré. Reconnectez-vous.',
+    forbidden: 'Vous n’avez pas accès à cette ressource.',
+    notFound: 'Introuvable.',
+    conflict: 'Cette action entre en conflit avec un changement récent.',
+    server: 'Le serveur a rencontré un problème. Réessayez dans un instant.',
+    failed: 'La requête a échoué. Réessayez.',
+  },
+  /** A file that did not reach storage — the upload goes straight there, so no server sentence exists for it. */
+  upload: {
+    photoFailed: 'Envoi de la photo impossible. Veuillez réessayer.',
+    documentFailed: 'Envoi du document impossible. Veuillez réessayer.',
+  },
+  /** Android's notification categories, as the phone's own settings list them (`lib/push.ts`). */
+  notificationChannels: {
+    orders: 'Commandes',
+    offers: 'Offres de livraison',
+  },
   ui: {
     back: 'Retour',
     close: 'Fermer %{label}',

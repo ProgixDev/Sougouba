@@ -2,6 +2,7 @@ import { File } from 'expo-file-system';
 import { fetch } from 'expo/fetch';
 
 import type { PickedImage } from '../../hooks/useImagePicker';
+import { t } from '../../lib/i18n';
 
 import { api, ApiError } from '../http';
 
@@ -43,7 +44,7 @@ export async function uploadMediaImage(
     body: new File(image.uri),
   });
   if (!response.ok) {
-    throw new ApiError(response.status, 'Envoi de la photo impossible. Veuillez réessayer.');
+    throw new ApiError(response.status, t('common.upload.photoFailed'));
   }
   return path;
 }

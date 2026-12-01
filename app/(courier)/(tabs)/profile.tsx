@@ -206,17 +206,17 @@ export default function CourierProfileScreen() {
                 // figure. A profile claiming 686 over a history holding 99 is
                 // the app contradicting itself in front of the user.
                 value={String(allTime.runCount > 0 ? allTime.runCount : courier.deliveryCount)}
-                label="courses"
+                label={t('courier.profile.stats.runs')}
               />
               <Stat
                 value={rated ? formatRating(courier.rating) : '—'}
-                label={rated ? 'note' : 'nouveau'}
+                label={t(rated ? 'courier.profile.stats.rating' : 'courier.profile.stats.newcomer')}
                 icon={rated ? Star : undefined}
                 divided
               />
               <Stat
                 value={formatDistance(allTime.distanceKm)}
-                label="parcourus"
+                label={t('courier.profile.stats.travelled')}
                 divided
               />
             </View>
@@ -228,13 +228,13 @@ export default function CourierProfileScreen() {
                 {t('courier.profile.yourFile')}
               </Text>
               <Row icon={Phone} label={t('courier.profile.phone')} value={courier.phone} colors={colors} />
-              <Row icon={Route} label="Secteur" value={courier.city} colors={colors} />
+              <Row icon={Route} label={t('courier.profile.sector')} value={courier.city} colors={colors} />
               {/* Absent on the eight seeded couriers, who predate in-app
                   registration — the rows are not drawn empty. */}
               {courier.insurance ? (
                 <Row
                   icon={ShieldCheck}
-                  label="Assurance"
+                  label={t('courier.profile.insurance')}
                   value={t('courier.insuranceLine', {
                     insurer: courier.insurance.insurerName,
                     expiry: courier.insurance.expiry,
@@ -263,7 +263,7 @@ export default function CourierProfileScreen() {
                   Stripe and this app never holds it. Tappable while there is
                   something left to do there. */}
               <PayoutRow
-                label="Versements"
+                label={t('courier.profile.payouts')}
                 value={t(`courier.payouts.row.${payouts.state}`)}
                 actionable={payouts.state === 'setup' || payouts.state === 'review'}
                 busy={payouts.settingUp}
@@ -277,7 +277,7 @@ export default function CourierProfileScreen() {
               ) : null}
               <Row
                 icon={Star}
-                label="Membre depuis"
+                label={t('courier.profile.memberSince')}
                 value={capitalise(formatMonthYear(courier.joinedAt))}
                 colors={colors}
               />
@@ -289,10 +289,10 @@ export default function CourierProfileScreen() {
               <Text variant="label" tone="muted" className="text-[10px]">
                 {t('courier.profile.yourPay')}
               </Text>
-              <Rate label="Prise en charge" value={t('courier.baseFarePerRun', { amount: formatCad(rates.baseFareCad) })} />
+              <Rate label={t('courier.profile.baseFare')} value={t('courier.baseFarePerRun', { amount: formatCad(rates.baseFareCad) })} />
               <Rate label="Distance" value={t('courier.perKm', { amount: formatCad(rates.perKmCad) })} />
-              {rates.perMinCad > 0 ? <Rate label="Temps de trajet" value={t('courier.perMin', { amount: formatCad(rates.perMinCad) })} /> : null}
-              <Rate label="Pourboires" value={t('courier.allYours')} />
+              {rates.perMinCad > 0 ? <Rate label={t('courier.profile.travelTime')} value={t('courier.perMin', { amount: formatCad(rates.perMinCad) })} /> : null}
+              <Rate label={t('courier.profile.tips')} value={t('courier.allYours')} />
               {pickupNote ? (
                 <Text variant="caption" tone="muted" className="text-[12px] leading-[18px]">
                   {pickupNote}

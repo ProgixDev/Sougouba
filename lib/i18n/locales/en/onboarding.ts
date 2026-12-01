@@ -31,6 +31,8 @@ export const onboarding: Widen<typeof reference> = {
     },
   },
   onboardingSheet: {
+    startCta: 'Start registration',
+    understood: 'Got it',
     merchantTitle: 'Register my shop',
     courierTitle: 'Deliver with Sougouba',
     body:
@@ -58,6 +60,7 @@ export const onboarding: Widen<typeof reference> = {
       body: 'Your favourites and past orders stay within reach — no need to search for everything again.',
     },
   },
+  whatFollows: 'What happens next',
   skip: 'Skip',
   next: 'Next',
   start: 'Get started',

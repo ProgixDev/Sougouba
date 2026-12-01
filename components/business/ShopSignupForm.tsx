@@ -10,7 +10,7 @@ import type { Specialty } from '@/data/api/specialties';
 import { selectLocale, useLanguageStore } from '@/store/useLanguageStore';
 import { useThemeColors } from '@/hooks/useColorScheme';
 import {
-  VENDOR_TYPE_LABELS,
+  VENDOR_TYPE_KEYS,
   shopAddressSchema,
   shopDocumentsSchemaFor,
   shopIdentitySchema,
@@ -219,7 +219,7 @@ export function ShopSignupForm({ correction, onSubmit }: ShopSignupFormProps) {
                 name="vendorType"
                 render={({ field: { onChange, value } }) => (
                   <View className="flex-row gap-2.5">
-                    {(Object.keys(VENDOR_TYPE_LABELS) as (keyof typeof VENDOR_TYPE_LABELS)[]).map(
+                    {(Object.keys(VENDOR_TYPE_KEYS) as (keyof typeof VENDOR_TYPE_KEYS)[]).map(
                       (key) => {
                         const selected = value === key;
                         return (
@@ -236,7 +236,7 @@ export function ShopSignupForm({ correction, onSubmit }: ShopSignupFormProps) {
                             } ${correction && !selected ? 'opacity-40' : ''}`}
                           >
                             <Text variant="caption" weight={selected ? 'bold' : 'medium'}>
-                              {t(`domain.vertical.${key}.label`)}
+                              {t(VENDOR_TYPE_KEYS[key])}
                             </Text>
                             {selected ? (
                               <Check size={14} color={colors.primary} strokeWidth={3} />

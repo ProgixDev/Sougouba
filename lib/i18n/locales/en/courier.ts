@@ -10,6 +10,7 @@ export const courier: Widen<typeof reference> = {
     profile: 'Profile',
   },
   earningsScreen: {
+    runs: 'Runs',
     title: 'Your earnings',
     collected: 'Collected',
     emptyTitle: 'Nothing in this period',
@@ -38,6 +39,19 @@ export const courier: Widen<typeof reference> = {
     emptyBody: 'Your completed deliveries will show here.',
   },
   profile: {
+    stats: {
+      runs: 'runs',
+      rating: 'rating',
+      newcomer: 'new',
+      travelled: 'travelled',
+    },
+    sector: 'Area',
+    insurance: 'Insurance',
+    payouts: 'Payouts',
+    memberSince: 'Member since',
+    baseFare: 'Pickup fee',
+    travelTime: 'Travel time',
+    tips: 'Tips',
     roleLabel: 'Sougouba courier',
     approved: 'File approved',
     phone: 'Phone',
@@ -47,6 +61,10 @@ export const courier: Widen<typeof reference> = {
     signOut: 'Sign out',
   },
   delivery: {
+    title: 'Run',
+    titleWithReference: 'Run %{reference}',
+    notFoundTitle: 'Run not found',
+    tip: 'Tip',
     notFound: 'This run no longer exists, or it is not assigned to you.',
     codeTitle: 'Delivery code',
     codeHint: 'The customer gives it to you on handover. It is also on their order.',
@@ -68,6 +86,9 @@ export const courier: Widen<typeof reference> = {
     failedBody: 'No maps app could be opened on this phone.',
   },
   proof: {
+    signHere: 'Sign here',
+    clearSignature: 'Clear',
+    deleteDigit: 'Delete',
     title: 'Confirm delivery',
     takePhoto: 'Take a photo',
     retakePhoto: 'Retake the photo',
@@ -97,6 +118,7 @@ export const courier: Widen<typeof reference> = {
       'Review usually takes one business day. You will get a notification as soon as your file is approved.',
   },
   signup: {
+    title: 'Become a courier',
     confirmed: 'File sent',
     note: 'These details go to Sougouba for review. Nothing is published.',
   },
@@ -274,6 +296,7 @@ export const courier: Widen<typeof reference> = {
     notificationBody: 'Your position is shared with the customer until hand-over.',
   },
   gateCopy: {
+    completeCta: 'Fill in my file',
     completeBody: 'A few details are still missing before you can deliver: your contact details, your vehicle and your documents.',
     pendingTitle: 'File pending',
     completeTitle: 'Complete your file',
@@ -331,6 +354,8 @@ export const courier: Widen<typeof reference> = {
     runsWithDistance: '%{runs} · %{distance}',
   },
   shift: {
+    goOnline: 'Go online',
+    goOffline: 'Go offline',
     online: 'Online',
     offline: 'Offline',
   },

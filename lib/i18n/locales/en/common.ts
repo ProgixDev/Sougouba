@@ -46,6 +46,24 @@ export const common: Widen<typeof reference> = {
     runAt: 'Run at %{shop}, %{amount}',
     priced: '%{name}, %{price}',
   },
+  network: {
+    timeout: 'The connection timed out. Check your network and try again.',
+    unreachable: 'Could not reach the server. Check your connection.',
+    sessionExpired: 'Your session has expired. Sign in again.',
+    forbidden: 'You do not have access to this.',
+    notFound: 'Not found.',
+    conflict: 'This action conflicts with a recent change.',
+    server: 'The server ran into a problem. Try again in a moment.',
+    failed: 'The request failed. Try again.',
+  },
+  upload: {
+    photoFailed: 'Could not send the photo. Please try again.',
+    documentFailed: 'Could not send the document. Please try again.',
+  },
+  notificationChannels: {
+    orders: 'Orders',
+    offers: 'Delivery offers',
+  },
   ui: {
     back: 'Back',
     close: 'Close %{label}',

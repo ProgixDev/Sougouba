@@ -93,7 +93,7 @@ export default function CourierDeliveryScreen() {
 
   return (
     <SafeAreaView className="flex-1 bg-background" edges={['top', 'bottom']}>
-      <BackHeader title={order ? `Course ${orderReference(order)}` : 'Course'} />
+      <BackHeader title={order ? t('courier.delivery.titleWithReference', { reference: orderReference(order) }) : t('courier.delivery.title')} />
 
       {loading ? (
         <View className="px-5 gap-4">
@@ -104,7 +104,7 @@ export default function CourierDeliveryScreen() {
         <View className="flex-1 items-center justify-center">
           <EmptyState
             icon={Navigation}
-            title="Course introuvable"
+            title={t('courier.delivery.notFoundTitle')}
             description={t('courier.delivery.notFound')}
           />
         </View>
@@ -190,7 +190,7 @@ export default function CourierDeliveryScreen() {
                 </View>
                 <View className="flex-row items-center justify-between">
                   <Text variant="caption" tone="muted" className="text-[13px]">
-                    Pourboire
+                    {t('courier.delivery.tip')}
                   </Text>
                   <Text variant="caption" weight="bold" className="text-[13px]">
                     {order.delivery.tipCad > 0 ? formatCad(order.delivery.tipCad) : '—'}

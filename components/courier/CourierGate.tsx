@@ -140,7 +140,7 @@ export function CourierGate({ state, reason, onRefresh }: CourierGateProps) {
           />
         ) : (
           <Button
-            label={state === 'changes' ? t('courier.gateCopy.changesCta') : 'Remplir mon dossier'}
+            label={state === 'changes' ? t('courier.gateCopy.changesCta') : t('courier.gateCopy.completeCta')}
             variant="primary"
             size="lg"
             fullWidth

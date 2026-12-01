@@ -90,6 +90,9 @@ export const business = {
     orders: plural({ one: '%{count} commande', other: '%{count} commandes' }),
   },
   dashboard: {
+    /** Beside a product's name: how many went, how many are left. */
+    sold: plural({ one: '%{count} vendu', other: '%{count} vendus' }),
+    remaining: plural({ one: '%{count} restant', other: '%{count} restants' }),
     revenueToday: 'Recettes du jour',
     toHandle: 'À traiter',
     topSellers: 'Ce qui part le plus',
@@ -209,6 +212,8 @@ export const business = {
     replyFailed: 'Message non envoyé. Veuillez réessayer.',
   },
   productDetail: {
+    newTitle: 'Nouveau produit',
+    notFoundTitle: 'Produit introuvable',
     notFoundBody: 'Ce produit a peut-être déjà été supprimé.',
     backToCatalog: 'Retour au catalogue',
     edit: 'Modifier le produit',
@@ -451,6 +456,7 @@ export const business = {
     body: 'La validation prend généralement un jour ouvrable. Vous serez averti dès que votre boutique est en ligne.',
   },
   productForm: {
+    optional: 'Optionnel',
     name: 'Nom du produit',
     description: 'Description',
     price: 'Prix ($)',
@@ -538,6 +544,7 @@ export const business = {
     }),
   },
   orderQueue: {
+    dispute: 'Litige',
     /** "Riz jasmin ×2" — the multiplication sign is locale-editable, so it lives here. */
     itemWithQty: '%{name} ×%{qty}',
     courierOnTheWay: 'Livreur en route',

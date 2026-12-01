@@ -270,7 +270,7 @@ export function ProductForm({ vendor, product, submitLabel, onSubmit, onDelete }
                     onChangeText={onChange}
                     onBlur={onBlur}
                     error={errors.compareAtPriceCad?.message}
-                    helperText={errors.compareAtPriceCad ? undefined : 'Optionnel'}
+                    helperText={errors.compareAtPriceCad ? undefined : t('business.productForm.optional')}
                   />
                 )}
               />

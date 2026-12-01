@@ -89,7 +89,7 @@ export function MerchantSignupSheet({ visible, onClose, onContinue }: MerchantSi
 
             <View className="gap-2">
               <Button
-                label={onContinue ? 'Commencer l’inscription' : 'J’ai compris'}
+                label={t(onContinue ? 'onboarding.onboardingSheet.startCta' : 'onboarding.onboardingSheet.understood')}
                 variant="primary"
                 size="lg"
                 fullWidth

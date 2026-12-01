@@ -86,7 +86,7 @@ export function ApplicationSubmitted({
           <View className="flex-row items-center gap-2">
             <Clock3 size={15} color={colors.primary} strokeWidth={2} />
             <Text variant="label" tone="muted">
-              Ce qui suit
+              {t('onboarding.whatFollows')}
             </Text>
           </View>
           {next.map((line, index) => (

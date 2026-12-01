@@ -2,6 +2,7 @@ import { File } from 'expo-file-system';
 import { fetch } from 'expo/fetch';
 
 import type { DeliveryOffer } from '../../lib/dispatch';
+import { t } from '../../lib/i18n';
 import { useSessionStore } from '../../store/useSessionStore';
 import { api, ApiError, apiUrl, type Page } from '../http';
 import type { PickedImage } from '../../hooks/useImagePicker';
@@ -435,7 +436,7 @@ export async function uploadDeliveryPhoto(orderId: ID, uri: string, mimeType: st
     body: new File(uri),
   });
   if (!response.ok) {
-    throw new ApiError(response.status, "Envoi de la photo impossible. Veuillez réessayer.");
+    throw new ApiError(response.status, t('common.upload.photoFailed'));
   }
   return path;
 }

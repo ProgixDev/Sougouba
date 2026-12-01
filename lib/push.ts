@@ -4,6 +4,7 @@ import * as Notifications from 'expo-notifications';
 import { Platform } from 'react-native';
 
 import * as pushApi from '@/data/api/push';
+import { t } from '@/lib/i18n';
 import { exchangeApnsToken, fcmExchangeAvailable } from '@/modules/fcm-token';
 import { useLanguageStore } from '@/store/useLanguageStore';
 import { usePreferencesStore } from '@/store/usePreferencesStore';
@@ -49,12 +50,12 @@ let registeredToken: string | null = null;
 async function ensureChannels(): Promise<void> {
   if (Platform.OS !== 'android') return;
   await Notifications.setNotificationChannelAsync('orders', {
-    name: 'Commandes',
+    name: t('common.notificationChannels.orders'),
     importance: Notifications.AndroidImportance.HIGH,
   });
   // A courier offer lapses in seconds — the loudest channel the app owns.
   await Notifications.setNotificationChannelAsync('offers', {
-    name: 'Offres de livraison',
+    name: t('common.notificationChannels.offers'),
     importance: Notifications.AndroidImportance.MAX,
     vibrationPattern: [0, 250, 150, 250],
   });

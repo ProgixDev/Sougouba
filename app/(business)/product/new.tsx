@@ -19,7 +19,7 @@ export default function NewProductScreen() {
   if (!vendor && !missing) {
     return (
       <SafeAreaView className="flex-1 bg-background" edges={['top', 'bottom']}>
-        <BackHeader title="Nouveau produit" />
+        <BackHeader title={t('business.productDetail.newTitle')} />
         <View className="px-5 gap-3">
           <Skeleton height={58} radius={16} />
           <Skeleton height={58} radius={16} />
@@ -44,7 +44,7 @@ export default function NewProductScreen() {
 
   return (
     <SafeAreaView className="flex-1 bg-background" edges={['top', 'bottom']}>
-      <BackHeader title="Nouveau produit" />
+      <BackHeader title={t('business.productDetail.newTitle')} />
       <ProductForm
         vendor={vendor}
         submitLabel={t('business.queue.addToCatalog')}

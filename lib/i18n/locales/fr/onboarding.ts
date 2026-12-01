@@ -36,6 +36,9 @@ export const onboarding = {
   },
   /** "Étape 2 — Adresse et livraison" */
   onboardingSheet: {
+    startCta: 'Commencer l’inscription',
+    /** The same sheet opened only to be read: there is nothing to start. */
+    understood: 'J’ai compris',
     merchantTitle: 'Inscrire ma boutique',
     courierTitle: 'Livrer avec Sougouba',
     body: 'Trois étapes, directement dans l’application. Un administrateur valide ensuite votre dossier avant la mise en ligne de votre boutique.',
@@ -74,6 +77,8 @@ export const onboarding = {
       body: 'Vos favoris et vos commandes passées restent à portée — pas besoin de tout rechercher.',
     },
   },
+  /** Over the list of what happens after a file is sent (`ApplicationSubmitted`). */
+  whatFollows: 'Ce qui suit',
   skip: 'Passer',
   next: 'Suivant',
   start: 'Commencer',

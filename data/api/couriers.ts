@@ -1,6 +1,7 @@
 import { File } from 'expo-file-system';
 import { fetch } from 'expo/fetch';
 
+import { t } from '../../lib/i18n';
 import type { PickedDocument } from '../../lib/validation/merchant';
 
 import { api, ApiError } from '../http';
@@ -111,7 +112,7 @@ export async function uploadApplicationDocument(kind: CourierDocumentKind, docum
     body: new File(document.uri),
   });
   if (!response.ok) {
-    throw new ApiError(response.status, 'Envoi du document impossible. Veuillez réessayer.');
+    throw new ApiError(response.status, t('common.upload.documentFailed'));
   }
   return path;
 }
@@ -259,7 +260,7 @@ export async function uploadChangeDocument(kind: CourierDocumentKind, document: 
     body: new File(document.uri),
   });
   if (!response.ok) {
-    throw new ApiError(response.status, 'Envoi du document impossible. Veuillez réessayer.');
+    throw new ApiError(response.status, t('common.upload.documentFailed'));
   }
   return path;
 }

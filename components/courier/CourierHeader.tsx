@@ -73,7 +73,7 @@ export function CourierHeader({
           <Pressable
             accessibilityRole="switch"
             accessibilityState={{ checked: online }}
-            accessibilityLabel={online ? 'Passer hors ligne' : 'Passer en ligne'}
+            accessibilityLabel={t(online ? 'courier.shift.goOffline' : 'courier.shift.goOnline')}
             onPress={onToggle}
             className="flex-row items-center gap-2.5 rounded-full px-3.5 h-11"
             style={{ backgroundColor: online ? semantic.success.light : colors.muted }}

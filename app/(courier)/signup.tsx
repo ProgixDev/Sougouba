@@ -132,7 +132,7 @@ export default function CourierSignupScreen() {
 
   return (
     <SafeAreaView className="flex-1 bg-background" edges={['top', 'bottom']}>
-      <BackHeader title={correcting ? t('courier.signupForm.correctionTitle') : 'Devenir livreur'} />
+      <BackHeader title={correcting ? t('courier.signupForm.correctionTitle') : t('courier.signup.title')} />
       {file === undefined ? (
         <View className="px-5 pt-4 gap-3">
           <Skeleton height={58} radius={16} />

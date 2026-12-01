@@ -82,7 +82,7 @@ export function CourierSignupSheet({ visible, onClose, onContinue }: CourierSign
 
             <View className="gap-2">
               <Button
-                label="Commencer l’inscription"
+                label={t('onboarding.onboardingSheet.startCta')}
                 variant="primary"
                 size="lg"
                 fullWidth

@@ -2,6 +2,7 @@ import { File } from 'expo-file-system';
 import { fetch } from 'expo/fetch';
 
 import type { PickedImage } from '../../hooks/useImagePicker';
+import { t } from '../../lib/i18n';
 import type { PlatformPlan } from '../../lib/monetization';
 import type { PickedDocument } from '../../lib/validation/merchant';
 
@@ -148,7 +149,7 @@ export async function uploadRegistrationDocument(
     body: new File(document.uri),
   });
   if (!response.ok) {
-    throw new ApiError(response.status, 'Envoi du document impossible. Veuillez réessayer.');
+    throw new ApiError(response.status, t('common.upload.documentFailed'));
   }
   return path;
 }

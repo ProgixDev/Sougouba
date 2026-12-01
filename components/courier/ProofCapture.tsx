@@ -242,7 +242,7 @@ export function ProofCapture({ onSubmit, busy = false, initialMethod = 'pin' }: 
               {strokes.length === 0 ? (
                 <View className="absolute inset-0 items-center justify-center" pointerEvents="none">
                   <Text variant="caption" tone="muted">
-                    Signez ici
+                    {t('courier.proof.signHere')}
                   </Text>
                 </View>
               ) : null}
@@ -250,7 +250,7 @@ export function ProofCapture({ onSubmit, busy = false, initialMethod = 'pin' }: 
           </GestureDetector>
           {strokes.length > 0 ? (
             <Button
-              label="Effacer"
+              label={t('courier.proof.clearSignature')}
               variant="ghost"
               size="sm"
               onPress={() => {
@@ -329,6 +329,7 @@ function Keypad({
   onPress: (digit: string) => void;
   onDelete: () => void;
 }) {
+  const t = useT();
   const colors = useThemeColors();
   const keys = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '', '0', 'del'];
   return (
@@ -340,7 +341,7 @@ function Keypad({
           <View key={i} className="w-1/3 h-14 p-1">
             <Pressable
               accessibilityRole="button"
-              accessibilityLabel={key === 'del' ? 'Effacer' : key}
+              accessibilityLabel={key === 'del' ? t('courier.proof.deleteDigit') : key}
               onPress={() => (key === 'del' ? onDelete() : onPress(key))}
               className="flex-1 rounded-2xl items-center justify-center active:bg-muted"
             >

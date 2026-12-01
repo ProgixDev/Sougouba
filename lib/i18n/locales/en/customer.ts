@@ -261,6 +261,12 @@ export const customer: Widen<typeof reference> = {
     failed: 'The report could not be sent. Please try again.',
   },
   filters: {
+    title: 'Filters',
+    clearAll: 'Clear all',
+    price: 'Price',
+    shop: 'Shop',
+    allShops: 'All',
+    showOnly: 'Show only',
     applyCta: plural({
       zero: 'No results',
       one: 'See %{count} product',

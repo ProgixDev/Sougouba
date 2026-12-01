@@ -91,7 +91,7 @@ export function OrderQueueCard({
           {/* An unanswered complaint outranks the status: it is the reason to
               open this ticket ahead of the others. */}
           {order.dispute && order.dispute.status === 'open' ? (
-            <Badge label="Litige" tone="destructive" size="sm" />
+            <Badge label={t('business.orderQueue.dispute')} tone="destructive" size="sm" />
           ) : null}
           <Text variant="caption" tone="muted" className="text-[12px] flex-1">
             {formatElapsed(order.createdAt)}

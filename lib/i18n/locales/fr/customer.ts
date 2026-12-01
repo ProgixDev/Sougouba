@@ -270,6 +270,12 @@ export const customer = {
     failed: 'Signalement impossible. Veuillez réessayer.',
   },
   filters: {
+    title: 'Filtres',
+    clearAll: 'Tout effacer',
+    price: 'Prix',
+    shop: 'Commerce',
+    allShops: 'Tous',
+    showOnly: 'Afficher seulement',
     applyCta: plural({
       zero: 'Aucun résultat',
       one: 'Voir %{count} produit',

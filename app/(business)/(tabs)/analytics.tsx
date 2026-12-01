@@ -289,7 +289,7 @@ export default function BusinessAnalyticsScreen() {
                             {product.name}
                           </Text>
                           <Text variant="caption" tone="muted">
-                            {product.qty} vendus
+                            {t('business.dashboard.sold', { count: product.qty })}
                           </Text>
                         </View>
                         {/* A bar per row reads faster than a second chart. */}

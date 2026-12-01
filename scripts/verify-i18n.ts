@@ -251,30 +251,135 @@ const FRENCH_CHARS = /[àâäéèêëîïôöùûüçœÀÂÄÉÈÊËÎÏÔÖÙ�
 const FRENCH_WORDS =
   /\b(le|la|les|des|une|un|votre|vos|pour|avec|vous|dans|sur|et|du|aux|est|sont|ne|pas|par|cette|mes|nous|jours?|commandes?|boutique|clients?|livraison|panier|recettes|analytique|moyen|meilleur|aucune?)\b/i;
 const ALLOWED_LITERALS = new Set(['Montréal', 'Montréal, QC', 'Français']);
-let literals = 0;
-for (const path of SCREEN_FILES) {
-  const source = readFileSync(path, 'utf8')
-    .replace(/\/\*[\s\S]*?\*\//g, '')
-    .replace(/\/\/[^\n]*/g, '')
-    .replace(/className=(?:"[^"]*"|'[^']*'|\{`[^`]*`\})/g, '');
-  // Deliberately line-bounded (`[^'"`\n]`). Letting a match cross a newline makes
-  // the matcher pair a quote with one thousands of characters later, which both
-  // invents hits that are really code and swallows the real strings inside them.
-  for (const match of source.matchAll(/(['"`])((?:(?!\1)[^\\\n]|\\.){3,})\1/g)) {
-    // A place name and a language's own name are not copy: "Montréal" is spelled
-    // that way in English, and the language toggle names each option in its own
-    // language so someone who cannot read the other one can still find theirs.
-    if (ALLOWED_LITERALS.has(match[2])) continue;
-    if (FRENCH_CHARS.test(match[2]) || FRENCH_WORDS.test(match[2])) {
-      literals++;
-      if (process.env.I18N_LIST) console.log(`       ${relative(ROOT, path)}: ${match[2].slice(0, 70)}`);
+/** How many strings in these files read as French, by either signal. */
+function frenchLiterals(paths: string[]): number {
+  let found = 0;
+  for (const path of paths) {
+    const source = readFileSync(path, 'utf8')
+      .replace(/\/\*[\s\S]*?\*\//g, '')
+      .replace(/\/\/[^\n]*/g, '')
+      .replace(/className=(?:"[^"]*"|'[^']*'|\{`[^`]*`\})/g, '');
+    // Deliberately line-bounded (`[^'"`\n]`). Letting a match cross a newline makes
+    // the matcher pair a quote with one thousands of characters later, which both
+    // invents hits that are really code and swallows the real strings inside them.
+    for (const match of source.matchAll(/(['"`])((?:(?!\1)[^\\\n]|\\.){3,})\1/g)) {
+      // A place name and a language's own name are not copy: "Montréal" is spelled
+      // that way in English, and the language toggle names each option in its own
+      // language so someone who cannot read the other one can still find theirs.
+      if (ALLOWED_LITERALS.has(match[2])) continue;
+      if (FRENCH_CHARS.test(match[2]) || FRENCH_WORDS.test(match[2])) {
+        found++;
+        if (process.env.I18N_LIST) console.log(`       ${relative(ROOT, path)}: ${match[2].slice(0, 70)}`);
+      }
     }
   }
+  return found;
 }
-// At zero, so it holds the line. Both signals together — accented characters
-// and French function words — have no blind spot large enough to trust a
-// warning with.
+
+// At zero, so it holds the line — for French that *looks* French. What neither
+// signal can see is check 12's business.
+const literals = frenchLiterals(SCREEN_FILES);
 check(`${literals} hardcoded French literals remain in app/ and components/`, literals === 0);
+
+//     The same question, asked of everything else that can put a sentence in
+//     front of someone: the network layer's own refusals ("La connexion a
+//     expiré…"), an upload that did not go through, the names Android lists the
+//     app's notifications under. None of that lives under app/ or components/,
+//     and all of it was French only for as long as this read nothing else.
+/** French that is not copy: the names of places and of banks, as Québec writes them. */
+const NAME_FILES = new Set([join('data', 'cities.ts'), join('data', 'banks.ts')]);
+const LOGIC_FILES = ['data', 'hooks', 'lib', 'store']
+  .flatMap((dir) => walk(join(ROOT, dir)))
+  .filter((path) => !/\.(spec|test|d)\.ts$/.test(path) && !NAME_FILES.has(relative(ROOT, path)));
+const logicLiterals = frenchLiterals(LOGIC_FILES);
+check(`${logicLiterals} hardcoded French literals remain in data/, hooks/, lib/ and store/`, logicLiterals === 0);
+
+// 12. Copy handed straight to a component.
+//
+//     Check 11 reads a string and asks whether it looks French. That is the
+//     wrong question for a label: "Secteur", "Versements", "Membre depuis",
+//     "Pourboires", "Filtres" and "Litige" carry no accent and none of the
+//     small words, and the courier's profile went out with nine of them showing
+//     in an English app while check 11 reported zero.
+//
+//     So this asks where a string *is* rather than what it looks like. A quoted
+//     word given to a prop that is shown or read out — `label`, `title`,
+//     `placeholder`, anything ending in one of those — or sitting between two
+//     tags, is copy in whichever language it happens to be written.
+//
+//     What it still cannot see: a word between two expressions
+//     (`{a} et {b}`), and one that opens a line an expression finishes.
+/** Words both languages write the same way. They stay in the screen; a key would hold the same value twice. */
+const SAME_WORD_INLINE = new Set(['Distance', 'Halal', 'Code', 'Photo', 'Signature', 'min', 'Sougouba']);
+const WORD = /[A-Za-zÀ-ÿ]{2}/;
+/** `courier.profile.phone`, `domain.vertical.${key}.label` — a catalogue key, not something anyone reads. */
+const KEY_LIKE = /^[a-z][A-Za-z0-9]*(?:\.(?:[A-Za-z0-9_]+|\$\{[^}]*\}))+$/;
+const COPY_PROP_NAME = /(?:label|title|placeholder|description|text|hint|message|eyebrow|caption|body)$/i;
+
+/** `text-2xl leading-snug`, `uppercase` — a list of class names, as the `Text` variants keep under `title:` and `label:`. */
+const CLASS_NAME = /^(?:[a-z][a-z0-9]*(?:-[a-z0-9.[\]/%]+)+|uppercase|lowercase|capitalize|italic|underline)$/;
+
+function isCopy(text: string): boolean {
+  // What a template literal says by itself, once the values it carries are taken out.
+  const bare = text.replace(/\$\{[^}]*\}/g, '').trim();
+  if (!WORD.test(bare) || KEY_LIKE.test(text.trim())) return false;
+  if (SAME_WORD_INLINE.has(bare) || ALLOWED_LITERALS.has(bare)) return false;
+  // At least one hyphenated name, and nothing that is not a class: "peut-être demain" is still copy.
+  const tokens = bare.split(/\s+/);
+  return !(tokens.every((token) => CLASS_NAME.test(token)) && tokens.some((token) => token.includes('-')) && tokens.length > 1);
+}
+
+/** The `{…}` opening at `open`, read to its matching brace: an expression given to a prop often runs over several lines. */
+function braced(source: string, open: number): string {
+  let depth = 0;
+  for (let i = open; i < source.length; i++) {
+    if (source[i] === '{') depth++;
+    else if (source[i] === '}' && --depth === 0) return source.slice(open + 1, i);
+  }
+  return source.slice(open + 1);
+}
+
+/**
+ * A literal an expression can *answer with* — the whole of it, a branch of a
+ * ternary, the right of `||` or `??`. Not one it only compares against:
+ * `key === 'del'` is code, `: 'Effacer'` is copy.
+ */
+const ANSWER_LITERAL = /(?:^|[?:]|\|\||\?\?)\s*(['"`])((?:(?!\1)[^\\]|\\.)*)\1\s*(?=$|[:)]|\|\||\?\?)/g;
+
+for (const path of SCREEN_FILES) {
+  const where = relative(ROOT, path);
+  const source = readFileSync(path, 'utf8')
+    .replace(/\/\*[\s\S]*?\*\//g, '')
+    .replace(/\/\/[^\n]*/g, '');
+
+  // A prop: `label="Secteur"`, `title={ready ? 'Modifier' : t(…)}`. No spaces
+  // around the `=`, which is what tells an attribute from an assignment.
+  for (const match of source.matchAll(/\b([A-Za-z]+)=(["'{])/g)) {
+    const [, name, opener] = match;
+    if (!COPY_PROP_NAME.test(name) || /^on[A-Z]/.test(name)) continue;
+    const from = match.index + match[0].length;
+    const written =
+      opener === '{'
+        ? [...braced(source, from - 1).trim().matchAll(ANSWER_LITERAL)].map((literal) => literal[2])
+        : [source.slice(from, source.indexOf(opener, from))];
+    for (const text of written) {
+      if (isCopy(text)) check(`${where} takes its ${name} from the catalogue`, false, text.slice(0, 60));
+    }
+  }
+
+  // A field of an object a component is built from: `{ key: 'pin', label: 'Code' }`.
+  for (const match of source.matchAll(
+    /\b(label|title|placeholder|description|message|body|subtitle|hint|caption)\s*:\s*(['"`])((?:(?!\2)[^\\\n]|\\.)+)\2/g
+  )) {
+    if (isCopy(match[3])) check(`${where} takes its ${match[1]} from the catalogue`, false, match[3].slice(0, 60));
+  }
+
+  // Words between two tags: `<Text>Filtres</Text>`, on one line or on its own.
+  for (const match of source.matchAll(/[>}]([^<>{}=;]*?[A-Za-zÀ-ÿ]{2}[^<>{}=;]*?)<\//g)) {
+    const text = match[1].trim();
+    if (isCopy(text)) check(`${where} takes its text from the catalogue`, false, text.slice(0, 60));
+  }
+}
 
 console.log(
   failures === 0 ? `\nI18N CHECKS PASS${warnings ? ` (${warnings} warning(s))` : ''}` : `\n${failures} PROBLEM(S)`

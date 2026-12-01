@@ -1,3 +1,4 @@
+import { t } from '../lib/i18n';
 import { currentAccessToken, knownAccessToken } from '../lib/supabase';
 
 /**
@@ -111,9 +112,7 @@ export async function api<T>(path: string, options: Options = {}): Promise<T> {
     const aborted = controller.signal.aborted;
     throw new ApiError(
       0,
-      aborted
-        ? 'La connexion a expiré. Vérifiez votre réseau et réessayez.'
-        : 'Impossible de joindre le serveur. Vérifiez votre connexion.'
+      t(aborted ? 'common.network.timeout' : 'common.network.unreachable')
     );
   } finally {
     clearTimeout(timeout);
@@ -152,13 +151,14 @@ function safeJson(text: string): unknown {
   }
 }
 
+/** In the app's language — the sentences live in `common.network`. Called as a request fails, never at import. */
 function genericMessageFor(status: number): string {
-  if (status === 401) return 'Votre session a expiré. Reconnectez-vous.';
-  if (status === 403) return "Vous n'avez pas accès à cette ressource.";
-  if (status === 404) return 'Introuvable.';
-  if (status === 409) return 'Cette action entre en conflit avec un changement récent.';
-  if (status >= 500) return 'Le serveur a rencontré un problème. Réessayez dans un instant.';
-  return 'La requête a échoué. Réessayez.';
+  if (status === 401) return t('common.network.sessionExpired');
+  if (status === 403) return t('common.network.forbidden');
+  if (status === 404) return t('common.network.notFound');
+  if (status === 409) return t('common.network.conflict');
+  if (status >= 500) return t('common.network.server');
+  return t('common.network.failed');
 }
 
 /** `Page<T>` as the API's list endpoints return it. */

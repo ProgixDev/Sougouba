@@ -91,6 +91,8 @@ export const business: Widen<typeof reference> = {
     orders: plural({ one: '%{count} order', other: '%{count} orders' }),
   },
   dashboard: {
+    sold: plural({ one: '%{count} sold', other: '%{count} sold' }),
+    remaining: plural({ one: '%{count} left', other: '%{count} left' }),
     revenueToday: 'Takings today',
     toHandle: 'To handle',
     topSellers: 'Selling fastest',
@@ -206,6 +208,8 @@ export const business: Widen<typeof reference> = {
     replyFailed: 'Message not sent. Please try again.',
   },
   productDetail: {
+    newTitle: 'New product',
+    notFoundTitle: 'Product not found',
     notFoundBody: 'This product may already have been deleted.',
     backToCatalog: 'Back to the catalogue',
     edit: 'Edit product',
@@ -431,6 +435,7 @@ export const business: Widen<typeof reference> = {
     body: 'Review usually takes one business day. You will be notified as soon as your shop is live.',
   },
   productForm: {
+    optional: 'Optional',
     name: 'Product name',
     description: 'Description',
     price: 'Price ($)',
@@ -514,6 +519,7 @@ export const business: Widen<typeof reference> = {
     }),
   },
   orderQueue: {
+    dispute: 'Dispute',
     itemWithQty: '%{name} ×%{qty}',
     courierOnTheWay: 'Courier on the way',
     courierEnRoute: '%{name} · on the way',

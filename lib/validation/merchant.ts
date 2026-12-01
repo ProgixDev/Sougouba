@@ -1,5 +1,7 @@
 import { z } from 'zod';
 
+import type { MessageKey } from '@/lib/i18n';
+
 import { citySchema, postalCodeSchema, refinePostalCodeCity } from './address';
 
 /**
@@ -179,7 +181,8 @@ function todayIso(now = new Date()): string {
   return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
 }
 
-export const VENDOR_TYPE_LABELS: Record<ShopIdentityValues['vendorType'], string> = {
-  grocery: 'Épicerie',
-  restaurant: 'Restaurant',
+/** Keys, not words: this is read at import, before any language is chosen. */
+export const VENDOR_TYPE_KEYS: Record<ShopIdentityValues['vendorType'], MessageKey> = {
+  grocery: 'domain.vertical.grocery.label',
+  restaurant: 'domain.vertical.restaurant.label',
 };

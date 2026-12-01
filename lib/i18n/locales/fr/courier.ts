@@ -9,6 +9,7 @@ export const courier = {
     profile: 'Profil',
   },
   earningsScreen: {
+    runs: 'Courses',
     title: 'Vos gains',
     collected: 'Encaissé',
     emptyTitle: 'Rien sur cette période',
@@ -37,6 +38,22 @@ export const courier = {
     emptyBody: 'Vos livraisons terminées s’afficheront ici.',
   },
   profile: {
+    /** Under the three figures at the top: "6 courses", "4,0 note", "55 km parcourus". */
+    stats: {
+      runs: 'courses',
+      rating: 'note',
+      /** In the rating's place, for a courier nobody has rated yet. */
+      newcomer: 'nouveau',
+      travelled: 'parcourus',
+    },
+    sector: 'Secteur',
+    insurance: 'Assurance',
+    payouts: 'Versements',
+    memberSince: 'Membre depuis',
+    /** The rows of "Votre rémunération". "Distance" is the same word in both languages and stays in the screen. */
+    baseFare: 'Prise en charge',
+    travelTime: 'Temps de trajet',
+    tips: 'Pourboires',
     roleLabel: 'Livreur Sougouba',
     approved: 'Dossier validé',
     phone: 'Téléphone',
@@ -46,6 +63,11 @@ export const courier = {
     signOut: 'Se déconnecter',
   },
   delivery: {
+    /** The screen's title: "Course SGB-1042", or the bare word while the order is still loading. */
+    title: 'Course',
+    titleWithReference: 'Course %{reference}',
+    notFoundTitle: 'Course introuvable',
+    tip: 'Pourboire',
     notFound: 'Cette course n’existe plus ou ne vous est pas attribuée.',
     codeTitle: 'Code de livraison',
     codeHint: 'Le client vous le donne à la remise. Il figure aussi sur sa commande.',
@@ -68,6 +90,10 @@ export const courier = {
     failedBody: 'Aucune application de cartes n’a pu s’ouvrir sur ce téléphone.',
   },
   proof: {
+    signHere: 'Signez ici',
+    clearSignature: 'Effacer',
+    /** The keypad's backspace, read out by a screen reader. */
+    deleteDigit: 'Effacer',
     title: 'Confirmer la livraison',
     takePhoto: 'Prendre une photo',
     retakePhoto: 'Reprendre la photo',
@@ -97,6 +123,7 @@ export const courier = {
       'La validation prend généralement un jour ouvrable. Vous recevrez une notification dès que votre dossier est approuvé.',
   },
   signup: {
+    title: 'Devenir livreur',
     confirmed: 'Dossier envoyé',
     note: 'Ces informations sont transmises à Sougouba pour validation. Rien n’est publié.',
   },
@@ -285,6 +312,7 @@ export const courier = {
     notificationBody: 'Votre position est partagée avec le client jusqu’à la remise.',
   },
   gateCopy: {
+    completeCta: 'Remplir mon dossier',
     completeBody: 'Il reste quelques informations avant de pouvoir livrer : vos coordonnées, votre véhicule et vos documents.',
     pendingTitle: 'Dossier en attente',
     completeTitle: 'Complétez votre dossier',
@@ -345,6 +373,9 @@ export const courier = {
     runsWithDistance: '%{runs} · %{distance}',
   },
   shift: {
+    /** What the switch does, read out by a screen reader. */
+    goOnline: 'Passer en ligne',
+    goOffline: 'Passer hors ligne',
     online: 'En ligne',
     offline: 'Hors ligne',
   },
