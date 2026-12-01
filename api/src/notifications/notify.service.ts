@@ -525,6 +525,77 @@ export class NotifyService {
     });
   }
 
+  /**
+   * The courier is at the door and cannot reach the shopper (migration 0085):
+   * they are told the courier is waiting, and for how long, before the order
+   * is left there.
+   *
+   * **No category**: sent whatever the shopper's switches say. Every other
+   * push to a shopper is news they may not want; this one is the only chance
+   * they get to come to the door before their order is left outside it. A
+   * switch turned off months ago for « alertes de livraison » was not a
+   * decision about that.
+   */
+  async courierWaitingAtDoor(orderId: string, minutes: number): Promise<void> {
+    await this.guard('courierWaitingAtDoor', async () => {
+      const order = await this.order(orderId);
+      if (!order) return;
+      await this.push.send([order.customerId], {
+        content: (l) => customerCopy.courierWaiting({ ref: orderReference(order.id), minutes }, l),
+        url: customerOrderUrl(order.id),
+        channel: 'orders',
+      });
+    });
+  }
+
+  /**
+   * Nobody came during the wait: the order is delivered, at the door. Said in
+   * place of the usual « livrée », and for the same reason as the notice
+   * before it, whatever the switches say: an order outside a door is not an
+   * update, it is where someone's groceries are.
+   */
+  async orderLeftAtDoor(orderId: string): Promise<void> {
+    await this.guard('orderLeftAtDoor', async () => {
+      const order = await this.order(orderId);
+      if (!order) return;
+      await this.push.send([order.customerId], {
+        content: (l) => customerCopy.leftAtDoor({ ref: orderReference(order.id) }, l),
+        url: customerOrderUrl(order.id),
+        channel: 'orders',
+      });
+    });
+  }
+
+  /** The back office wrote to the courier on the incident they reported: it is the courier's turn to answer. */
+  async courierIssueReplied(orderId: string): Promise<void> {
+    await this.toCourierOfOrder('courierIssueReplied', orderId, (ref) => (l) => courierCopy.issueReplied({ ref }, l));
+  }
+
+  /** The back office closed the incident the courier reported. */
+  async courierIssueResolved(orderId: string): Promise<void> {
+    await this.toCourierOfOrder('courierIssueResolved', orderId, (ref) => (l) => courierCopy.issueResolved({ ref }, l));
+  }
+
+  /**
+   * The courier carrying an order, about that order. Opens the run — a screen
+   * every build of the app has; the incident and its conversation are one tap
+   * from it.
+   */
+  private async toCourierOfOrder(what: string, orderId: string, content: (ref: string) => PushMessage['content']): Promise<void> {
+    await this.guard(what, async () => {
+      const delivery = await unwrap<{ courier: { userId: string } | { userId: string }[] | null } | null>(
+        this.db.from('order_deliveries').select('courier:couriers(userId:user_id)').eq('order_id', orderId).maybeSingle(),
+      );
+      const courier = Array.isArray(delivery?.courier) ? delivery?.courier[0] : delivery?.courier;
+      if (!courier) return;
+      await this.push.send([courier.userId], {
+        content: content(orderReference(orderId)),
+        url: `/(courier)/delivery/${orderId}`,
+        channel: 'orders',
+      });
+    });
+  }
+
   /** The back office approved or refused the change a courier asked to their file (migration 0084). */
   async courierChangeDecided(courierId: string, approved: boolean): Promise<void> {
     await this.toCourierProfile('courierChangeDecided', courierId, (l) => courierCopy.changeDecided({ approved }, l));

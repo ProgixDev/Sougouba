@@ -1,6 +1,6 @@
 'use client';
 import { useCallback, useEffect, useState } from 'react';
-import { BadgePercent, Clock, Gift, Save, Settings, Store, type LucideIcon } from 'lucide-react';
+import { BadgePercent, Clock, DoorClosed, Gift, Save, Settings, Store, type LucideIcon } from 'lucide-react';
 import { Card } from '@/components/ui/Card';
 import { Text } from '@/components/ui/Text';
 import { Button } from '@/components/ui/Button';
@@ -43,6 +43,8 @@ interface FieldState {
   shopConfirmCancelMin: string;
   courierLateRemindMin: string;
   courierLateReleaseMin: string;
+  /** Empty when the API does not have it yet: its card is hidden and it is not sent. */
+  customerAbsentWaitMin: string;
 }
 
 function toFields(s: PlatformSettings): FieldState {
@@ -61,6 +63,7 @@ function toFields(s: PlatformSettings): FieldState {
     shopConfirmCancelMin: s.shopConfirmCancelMin === undefined ? '' : String(s.shopConfirmCancelMin),
     courierLateRemindMin: s.courierLateRemindMin === undefined ? '' : String(s.courierLateRemindMin),
     courierLateReleaseMin: s.courierLateReleaseMin === undefined ? '' : String(s.courierLateReleaseMin),
+    customerAbsentWaitMin: s.customerAbsentWaitMin === undefined ? '' : String(s.customerAbsentWaitMin),
   };
 }
 
@@ -85,6 +88,7 @@ function toPatch(f: FieldState, doublePointsActive: boolean): PlatformSettings {
     ...(f.courierLateRemindMin !== '' && f.courierLateReleaseMin !== ''
       ? { courierLateRemindMin: Math.round(num(f.courierLateRemindMin)), courierLateReleaseMin: Math.round(num(f.courierLateReleaseMin)) }
       : {}),
+    ...(f.customerAbsentWaitMin !== '' ? { customerAbsentWaitMin: Math.round(num(f.customerAbsentWaitMin)) } : {}),
   };
 }
 
@@ -102,7 +106,15 @@ const SECTIONS: { key: SectionKey; icon: LucideIcon; fields: (keyof FieldState)[
   {
     key: 'delays',
     icon: Clock,
-    fields: ['shopConfirmRemindMin', 'shopConfirmCancelMin', 'courierLateRemindMin', 'courierLateReleaseMin', 'noCourierAlertMin', 'noCourierCancelMin'],
+    fields: [
+      'shopConfirmRemindMin',
+      'shopConfirmCancelMin',
+      'courierLateRemindMin',
+      'courierLateReleaseMin',
+      'noCourierAlertMin',
+      'noCourierCancelMin',
+      'customerAbsentWaitMin',
+    ],
   },
 ];
 
@@ -393,6 +405,18 @@ export default function SettingsPage() {
                   </SettingRow>
                   <SettingRow label={t('settings.noCourier.cancelAfter')} hint={t('settings.noCourier.cancelHelper')} htmlFor="setting-noCourierCancelMin">
                     <NumberField {...field('noCourierCancelMin')} unit={t('settings.units.minutes')} min={0} max={1440} />
+                  </SettingRow>
+                </SettingsSection>
+              )}
+              {/* A customer who does not answer the door: how long the courier waits before leaving the order there. */}
+              {fields.customerAbsentWaitMin !== '' && (
+                <SettingsSection icon={DoorClosed} title={t('settings.customerAbsent.title')} subtitle={t('settings.customerAbsent.intro')}>
+                  <DelayTimeline
+                    start={t('settings.delays.customerTold')}
+                    steps={[{ label: t('settings.delays.leftAtDoor'), minutes: minutesOf(fields.customerAbsentWaitMin) }]}
+                  />
+                  <SettingRow label={t('settings.customerAbsent.waitFor')} hint={t('settings.customerAbsent.waitHelper')} htmlFor="setting-customerAbsentWaitMin">
+                    <NumberField {...field('customerAbsentWaitMin')} unit={t('settings.units.minutes')} min={1} max={30} />
                   </SettingRow>
                 </SettingsSection>
               )}

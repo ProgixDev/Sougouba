@@ -81,6 +81,8 @@ export const dynamicRoutes = {
   /** Proof of delivery capture — photo, signature or PIN. */
   courierProof: '/(courier)/proof/[id]',
   courierReport: '/(courier)/report/[id]',
+  /** A customer who does not answer the door: write, wait, leave the order there with a photo. */
+  courierAbsent: '/(courier)/absent/[id]',
   courierRelease: '/(courier)/release/[id]',
   /** The order's chat, from either end. Push notifications open these same paths. */
   customerChat: '/(customer)/chat/[id]',

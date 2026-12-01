@@ -205,8 +205,21 @@ export const completeDeliverySchema = z
     imagePath: z.string().trim().optional(),
     note: z.string().trim().max(500).optional(),
     tipCad: z.number().min(0).max(1000).optional(),
+    /**
+     * The customer could not be reached and the order was left at the door,
+     * after the wait (`DeliveryService.customerAbsent`). Only with a photo: it
+     * is the one proof there is of a delivery nobody received.
+     */
+    leftAtDoor: z.boolean().optional(),
   })
   .superRefine((values, ctx) => {
+    if (values.leftAtDoor && values.method !== 'photo') {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['method'],
+        message: bothText('Une commande déposée à la porte se prouve par une photo', 'An order left at the door is proved with a photo'),
+      });
+    }
     if (values.method === 'pin' && !values.pin) {
       ctx.addIssue({ code: 'custom', path: ['pin'], message: bothText('NIP requis', 'PIN required') });
     }
@@ -282,3 +295,14 @@ export const releaseRunSchema = z
   });
 
 export type ReleaseRunInput = z.infer<typeof releaseRunSchema>;
+
+/** A courier's message on the incident they reported, while it is open (migration 0085). */
+export const courierIssueMessageSchema = z.object({
+  body: z
+    .string()
+    .trim()
+    .min(1, bothText('Message vide', 'Empty message'))
+    .max(2000, bothText('Message trop long (2000 caractères au plus)', 'Message too long (2000 characters at most)')),
+});
+
+export type CourierIssueMessageInput = z.infer<typeof courierIssueMessageSchema>;

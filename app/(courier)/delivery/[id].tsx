@@ -1,5 +1,5 @@
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
-import { DoorOpen, Hand, KeyRound, MapPin, MessageSquare, Navigation, NotebookPen, Store, TriangleAlert, Undo2 } from 'lucide-react-native';
+import { DoorClosed, DoorOpen, Hand, KeyRound, MapPin, MessageSquare, Navigation, NotebookPen, Store, TriangleAlert, Undo2 } from 'lucide-react-native';
 import { useCallback, useState } from 'react';
 import { Pressable, ScrollView, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -253,6 +253,27 @@ export default function CourierDeliveryScreen() {
                 </Pressable>
               ) : null}
 
+              {/* With the order in hand: nobody at the door is a procedure to
+                  follow — write, wait, leave it there with a photo — not a report. */}
+              {order.status === 'out_for_delivery' ? (
+                <Pressable
+                  accessibilityRole="button"
+                  onPress={() => router.push({ pathname: dynamicRoutes.courierAbsent, params: { id: order.id } })}
+                  className="flex-row items-center gap-2.5 rounded-2xl border border-border p-4 active:bg-muted"
+                >
+                  <DoorClosed size={16} color={colors.mutedForeground} strokeWidth={2} />
+                  <View className="flex-1 gap-0.5">
+                    <Text variant="caption" tone="muted" className="text-[13px]">
+                      {t('courier.absent.action')}
+                    </Text>
+                    <Text variant="caption" tone="muted" className="text-[11px] leading-[15px]">
+                      {t('courier.absent.actionHint')}
+                    </Text>
+                  </View>
+                </Pressable>
+              ) : null}
+
+              {/* Reported already: the same screen is then the conversation with Sougouba. */}
               <Pressable
                 accessibilityRole="button"
                 onPress={() =>
@@ -262,7 +283,7 @@ export default function CourierDeliveryScreen() {
               >
                 <TriangleAlert size={16} color={colors.mutedForeground} strokeWidth={2} />
                 <Text variant="caption" tone="muted" className="flex-1 text-[13px]">
-                  {t('courier.delivery.reportProblem')}
+                  {t(order.courierIssue ? 'courier.incident.see' : 'courier.delivery.reportProblem')}
                 </Text>
               </Pressable>
             </View>

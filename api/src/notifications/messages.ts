@@ -233,6 +233,33 @@ export const customerCopy = {
         body: 'Open support to read the answer.',
       },
     )) as Copy<Record<string, never>>,
+  /** The courier is at the door and cannot reach the shopper: they wait, then leave the order there. */
+  courierWaiting: (({ ref, minutes }, l) =>
+    pick(
+      l,
+      {
+        title: 'Votre livreur est à votre porte',
+        body: `Commande ${ref} — il vous attend ${minutes} min, puis déposera la commande à la porte.`,
+      },
+      {
+        title: 'Your courier is at your door',
+        body: `Order ${ref} — they will wait ${minutes} min, then leave the order at the door.`,
+      },
+    )) as Copy<{ ref: string; minutes: number }>,
+
+  /** Nobody came: the order is at the door, with a photo of where. */
+  leftAtDoor: (({ ref }, l) =>
+    pick(
+      l,
+      {
+        title: 'Commande déposée à votre porte',
+        body: `Commande ${ref} — vous étiez injoignable : votre livreur l’a laissée à la porte, photo à l’appui.`,
+      },
+      {
+        title: 'Order left at your door',
+        body: `Order ${ref} — we could not reach you: your courier left it at the door, with a photo.`,
+      },
+    )) as Copy<{ ref: string }>,
 };
 
 /** Merchant-facing. */
@@ -548,6 +575,22 @@ export const applicationCopy = {
 
 /** Courier-facing. */
 export const courierCopy = {
+  /** The back office wrote on the incident the courier reported: it is the courier's turn. */
+  issueReplied: (({ ref }, l) =>
+    pick(
+      l,
+      { title: 'Sougouba vous a répondu', body: `Course ${ref} — lisez le message et répondez dans l’application.` },
+      { title: 'Sougouba replied to you', body: `Run ${ref} — read the message and answer in the app.` },
+    )) as Copy<{ ref: string }>,
+
+  /** The back office closed the incident the courier reported. */
+  issueResolved: (({ ref }, l) =>
+    pick(
+      l,
+      { title: 'Votre signalement a été traité', body: `Course ${ref} — lisez la réponse de Sougouba dans l’application.` },
+      { title: 'Your report was dealt with', body: `Run ${ref} — read Sougouba’s answer in the app.` },
+    )) as Copy<{ ref: string }>,
+
   /**
    * The back office answered the change a courier asked to their file. Not the
    * reason of a refusal: the app shows it, and a lock screen is somewhere other

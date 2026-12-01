@@ -20,11 +20,19 @@ import { LoyaltyService } from '../loyalty/loyalty.service.js';
 import { NotifyService } from '../notifications/notify.service.js';
 import { assertTransition, type OrderStatus, STATUS_MOVED_MEANWHILE } from '../orders/order-status.js';
 import { hydrateOrders } from '../orders/order-view.js';
+import {
+  absentWaitFrom,
+  absentWaitLeftMin,
+  postCourierIssueMessage,
+  readAbsentWait,
+  readCourierIssue,
+} from './courier-issue-thread.js';
 import { courierFare, earningsOnFare, pinMatches } from './courier-pay.js';
 import { SettingsService } from '../loyalty/settings.service.js';
 import {
   PROOF_PHOTO_TYPES,
   type CompleteDeliveryInput,
+  type CourierIssueMessageInput,
   type LocationPingInput,
   type ProofUploadInput,
   type ReleaseRunInput,
@@ -278,6 +286,9 @@ export class DeliveryService {
       throw new BadRequestException(both('NIP incorrect', 'Incorrect PIN'));
     }
     if (input.method !== 'pin') await this.assertProofImage(orderId, input.imagePath!);
+    // Left at the door: only after the customer was told and the wait is over,
+    // by this server's clock — a phone's cannot shorten it.
+    if (input.leftAtDoor) await this.assertWaitOver(orderId);
 
     const now = new Date();
     const tipCad = input.tipCad ?? 0;
@@ -308,6 +319,8 @@ export class DeliveryService {
         p_note: (input.note ?? null) as string,
         p_tip_cad: tipCad,
         p_earnings_cad: earningsCad,
+        // Named only when it is so: a database from before 0085 does not know the argument.
+        ...(input.leftAtDoor ? { p_left_at_door: true } : {}),
       }),
       (error) => {
         if (error.code === STATUS_MOVED) throw new ConflictException(STATUS_MOVED_MEANWHILE);
@@ -327,8 +340,102 @@ export class DeliveryService {
       this.logger.error(`Order ${orderId} delivered but loyalty credit failed — needs a replay: ${String(error)}`);
     }
 
-    const [view] = await Promise.all([this.run(courierId, orderId), this.notify.orderStatusChanged(orderId, 'delivered')]);
+    const [view] = await Promise.all([
+      this.run(courierId, orderId),
+      // Someone who was not there is told where their order is, not only that it is delivered.
+      input.leftAtDoor ? this.notify.orderLeftAtDoor(orderId) : this.notify.orderStatusChanged(orderId, 'delivered'),
+    ]);
     return view;
+  }
+
+  /** The wait at the door must have been started, and be over. */
+  private async assertWaitOver(orderId: string) {
+    const wait = await readAbsentWait(this.db, orderId);
+    if (!wait) {
+      throw new ConflictException(
+        both(
+          'Prévenez d’abord le client et lancez l’attente avant de déposer la commande.',
+          'Tell the customer and start the wait before leaving the order.'
+        )
+      );
+    }
+    const left = absentWaitLeftMin(wait);
+    if (left > 0) {
+      throw new ConflictException(
+        both(`Attendez encore ${left} min avant de déposer la commande.`, `Wait ${left} more min before leaving the order.`)
+      );
+    }
+  }
+
+  // ── a customer who is not there, and what is said about an incident ────────
+
+  /**
+   * The courier is at the door and nobody answers: start the wait.
+   *
+   * What the big platforms do, and what replaces a report nobody was reading:
+   * the customer is told the courier is there and for how long, the wait is
+   * kept on the delivery by the database's clock, and once it is over the
+   * courier may leave the order at the door with a photo (`complete`,
+   * `leftAtDoor`) — paid as for any delivery. No one in the back office has to
+   * be awake for any of it; they see it happening, as an incident that the
+   * delivery closes by itself.
+   *
+   * Asked twice, it answers the same wait: the customer is told once.
+   */
+  async customerAbsent(courierId: string, orderId: string) {
+    await this.ownedRun(courierId, orderId);
+    const before = await readAbsentWait(this.db, orderId);
+    // The length of the wait is the back office's setting at this moment; the
+    // database reads it and keeps it on the delivery with the start.
+    const started = await unwrapRpc<{ startedAt: string; minutes: number }>(
+      this.db.rpc('delivery_customer_absent', { p_order_id: orderId, p_courier_id: courierId }),
+      (error) => {
+        if (error.code === NOT_AT_THE_DOOR) {
+          throw new ConflictException(
+            both(
+              'Cette commande n’est pas à la porte du client : récupérez-la d’abord, ou elle est déjà livrée.',
+              'This order is not at the customer’s door: pick it up first, or it is already delivered.'
+            )
+          );
+        }
+        if (error.code === NOT_THIS_COURIERS) throw new NotFoundException(both('Course introuvable', 'Run not found'));
+        throw unexpectedDbError(error);
+      }
+    );
+    const wait = absentWaitFrom(started.startedAt, started.minutes);
+    if (!before) {
+      this.logger.warn(`Courier ${courierId} cannot reach the customer of order ${orderId}: waiting ${wait.minutes} min at the door`);
+      await this.notify.courierWaitingAtDoor(orderId, wait.minutes);
+    }
+    return { issue: await readCourierIssue(this.db, orderId), wait, waitMinutes: wait.minutes };
+  }
+
+  /**
+   * The incident on this run with its conversation, and the wait at the door
+   * if one was started. Both null on a run where nothing went wrong.
+   *
+   * `waitMinutes` is how long a wait is: the one running, or — before any —
+   * the one the back office has set, so the screen can say what it will ask.
+   */
+  async incident(courierId: string, orderId: string) {
+    await this.ownedRun(courierId, orderId);
+    const [issue, wait, setting] = await Promise.all([
+      readCourierIssue(this.db, orderId),
+      readAbsentWait(this.db, orderId),
+      this.settings.customerAbsentWaitMin(),
+    ]);
+    return { issue, wait, waitMinutes: wait?.minutes ?? setting };
+  }
+
+  /**
+   * The courier adds to the incident they reported — an answer to the back
+   * office's question, or what has changed since. It becomes the platform's
+   * turn. Refused once the incident is closed.
+   */
+  async replyToIssue(courierId: string, userId: string, orderId: string, input: CourierIssueMessageInput) {
+    await this.ownedRun(courierId, orderId);
+    await postCourierIssueMessage(this.db, { orderId, author: 'courier', authorId: userId, body: input.body });
+    return this.incident(courierId, orderId);
   }
 
   /**
@@ -403,6 +510,10 @@ export class DeliveryService {
 
 /** `delivery_mark_picked_up` / `delivery_complete` raise this when the order moved under the courier. */
 const STATUS_MOVED = 'SGB04';
+/** `delivery_customer_absent`: the order is not picked up yet, or already delivered. */
+const NOT_AT_THE_DOOR = 'SGB06';
+/** `delivery_customer_absent`: this courier does not carry this order. */
+const NOT_THIS_COURIERS = 'SGB05';
 /** `delivery_release` raises this when the run is no longer this courier's to hand back. */
 const NOT_RELEASABLE = 'SGB12';
 /** Postgres's own code for "unique violation". */

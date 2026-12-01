@@ -421,8 +421,53 @@ export type Database = {
           },
         ]
       }
+      courier_issue_messages: {
+        Row: {
+          author: Database["public"]["Enums"]["courier_issue_author"]
+          author_id: string | null
+          body: string
+          created_at: string
+          id: string
+          order_id: string
+        }
+        Insert: {
+          author: Database["public"]["Enums"]["courier_issue_author"]
+          author_id?: string | null
+          body: string
+          created_at?: string
+          id?: string
+          order_id: string
+        }
+        Update: {
+          author?: Database["public"]["Enums"]["courier_issue_author"]
+          author_id?: string | null
+          body?: string
+          created_at?: string
+          id?: string
+          order_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "courier_issue_messages_author_id_fkey"
+            columns: ["author_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "courier_issue_messages_order_id_fkey"
+            columns: ["order_id"]
+            isOneToOne: false
+            referencedRelation: "courier_issues"
+            referencedColumns: ["order_id"]
+          },
+        ]
+      }
       courier_issues: {
         Row: {
+          automatic: boolean
+          awaiting_courier: boolean
+          resolution: string | null
           at: string
           message: string
           order_id: string
@@ -432,6 +477,9 @@ export type Database = {
           status: Database["public"]["Enums"]["courier_issue_status"]
         }
         Insert: {
+          automatic?: boolean
+          awaiting_courier?: boolean
+          resolution?: string | null
           at?: string
           message: string
           order_id: string
@@ -441,6 +489,9 @@ export type Database = {
           status?: Database["public"]["Enums"]["courier_issue_status"]
         }
         Update: {
+          automatic?: boolean
+          awaiting_courier?: boolean
+          resolution?: string | null
           at?: string
           message?: string
           order_id?: string
@@ -632,6 +683,7 @@ export type Database = {
       }
       delivery_proofs: {
         Row: {
+          left_at_door: boolean
           at: string
           image_path: string | null
           method: Database["public"]["Enums"]["proof_method"]
@@ -639,6 +691,7 @@ export type Database = {
           order_id: string
         }
         Insert: {
+          left_at_door?: boolean
           at: string
           image_path?: string | null
           method: Database["public"]["Enums"]["proof_method"]
@@ -646,6 +699,7 @@ export type Database = {
           order_id: string
         }
         Update: {
+          left_at_door?: boolean
           at?: string
           image_path?: string | null
           method?: Database["public"]["Enums"]["proof_method"]
@@ -1243,6 +1297,8 @@ export type Database = {
       }
       order_deliveries: {
         Row: {
+          absent_wait_min: number | null
+          absent_wait_started_at: string | null
           accepted_at: string
           courier_id: string
           delivered_at: string | null
@@ -1262,6 +1318,8 @@ export type Database = {
           tip_cad: number
         }
         Insert: {
+          absent_wait_min?: number | null
+          absent_wait_started_at?: string | null
           accepted_at: string
           courier_id: string
           delivered_at?: string | null
@@ -1281,6 +1339,8 @@ export type Database = {
           tip_cad?: number
         }
         Update: {
+          absent_wait_min?: number | null
+          absent_wait_started_at?: string | null
           accepted_at?: string
           courier_id?: string
           delivered_at?: string | null
@@ -1817,6 +1877,7 @@ export type Database = {
       }
       platform_settings: {
         Row: {
+          customer_absent_wait_min: number
           commission_rate: number
           courier_late_release_min: number
           courier_base_fare_cad: number
@@ -1854,6 +1915,7 @@ export type Database = {
           updated_at: string
         }
         Insert: {
+          customer_absent_wait_min?: number
           commission_rate?: number
           courier_late_release_min?: number
           courier_base_fare_cad?: number
@@ -1891,6 +1953,7 @@ export type Database = {
           updated_at?: string
         }
         Update: {
+          customer_absent_wait_min?: number
           commission_rate?: number
           courier_late_release_min?: number
           courier_base_fare_cad?: number
@@ -2884,9 +2947,12 @@ export type Database = {
         Args: { p_admin_id: string; p_note: string; p_order_id: string }
         Returns: {
           at: string
+          automatic: boolean
+          awaiting_courier: boolean
           message: string
           order_id: string
           reason: Database["public"]["Enums"]["courier_issue_reason"]
+          resolution: string | null
           resolved_at: string | null
           resolved_by: string | null
           status: Database["public"]["Enums"]["courier_issue_status"]
@@ -3139,18 +3205,45 @@ export type Database = {
           vendor_name: string
         }[]
       }
+      courier_issue_post: {
+        Args: {
+          p_author: Database["public"]["Enums"]["courier_issue_author"]
+          p_author_id: string
+          p_body: string
+          p_order_id: string
+        }
+        Returns: {
+          author: Database["public"]["Enums"]["courier_issue_author"]
+          author_id: string | null
+          body: string
+          created_at: string
+          id: string
+          order_id: string
+        }
+        SetofOptions: {
+          from: "*"
+          to: "courier_issue_messages"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
       delivery_complete: {
         Args: {
           p_courier_id: string
           p_earnings_cad: number
           p_from: string
           p_image_path: string
+          p_left_at_door?: boolean
           p_method: string
           p_note: string
           p_order_id: string
           p_tip_cad: number
         }
         Returns: undefined
+      }
+      delivery_customer_absent: {
+        Args: { p_courier_id: string; p_order_id: string }
+        Returns: Json
       }
       delivery_mark_picked_up: {
         Args: { p_from: string; p_order_id: string }
@@ -3694,6 +3787,7 @@ export type Database = {
         | "order_incomplete"
         | "other"
       courier_change_status: "pending" | "approved" | "rejected" | "cancelled"
+      courier_issue_author: "courier" | "admin"
       courier_issue_status: "open" | "resolved"
       courier_status:
         | "pending"
@@ -3900,6 +3994,7 @@ export const Constants = {
         "other",
       ],
       courier_change_status: ["pending", "approved", "rejected", "cancelled"],
+      courier_issue_author: ["courier", "admin"],
       courier_issue_status: ["open", "resolved"],
       courier_status: [
         "pending",

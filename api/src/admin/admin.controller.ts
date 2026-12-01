@@ -37,6 +37,7 @@ import {
   auditQuerySchema,
   cancelOrderAdminSchema,
   courierIssueQuerySchema,
+  courierIssueReplySchema,
   createAdminSchema,
   createSpecialtySchema,
   disputeQuerySchema,
@@ -69,6 +70,7 @@ import {
   type AuditQuery,
   type CancelOrderAdminInput,
   type CourierIssueQuery,
+  type CourierIssueReplyInput,
   type CreateAdminInput,
   type CreateSpecialtyInput,
   type DisputeQuery,
@@ -287,6 +289,17 @@ export class AdminController {
     @Body(new ZodValidationPipe(resolveCourierIssueSchema)) body: ResolveCourierIssueInput
   ) {
     return this.admin.resolveCourierIssue(adminId, orderId, body);
+  }
+
+  /** A message to the courier on their incident, without closing it. Whoever may close an incident may write on it. */
+  @RequirePermission('courier_issues.resolve')
+  @Post('courier-issues/:orderId/messages')
+  replyToCourierIssue(
+    @CurrentUser() adminId: string,
+    @Param('orderId', ParseUUIDPipe) orderId: string,
+    @Body(new ZodValidationPipe(courierIssueReplySchema)) body: CourierIssueReplyInput
+  ) {
+    return this.admin.replyToCourierIssue(adminId, orderId, body);
   }
 
   // ── shop issues ───────────────────────────────────────────────────────────

@@ -336,6 +336,57 @@ export interface CourierIssue {
 }
 
 /**
+ * One line of a courier's incident, as a conversation with Sougouba.
+ *
+ * `kind` marks a line nobody typed — the wait at a door nobody answered opening
+ * the incident, the delivery closing it. Its `body` is a sentence the server
+ * stored; a screen says the line in its own language instead.
+ */
+export interface CourierIssueMessage {
+  id: string;
+  author: 'courier' | 'admin';
+  body: string;
+  at: string;
+  /** The closing answer: the last line of a closed incident. */
+  closing?: boolean;
+  kind?: 'absent_wait' | 'left_at_door' | 'handed_over';
+}
+
+/** The incident on a run as its courier reads it: where it stands, whose turn it is, and everything said. */
+export interface CourierIncidentIssue {
+  reason: CourierIssueReason;
+  message: string;
+  at: string;
+  status: 'open' | 'resolved';
+  /** Opened by the wait at the door, not typed by the courier. */
+  automatic: boolean;
+  /** On an open incident: true when Sougouba wrote last and the courier is to answer. */
+  awaitingCourier: boolean;
+  resolution: string | null;
+  resolvedAt: string | null;
+  messages: CourierIssueMessage[];
+}
+
+/** The wait at a door nobody opens, by the server's clock: the order may be left there from `readyAt`. */
+export interface AbsentWait {
+  startedAt: string;
+  minutes: number;
+  readyAt: string;
+}
+
+/** What went wrong on a run, if anything: the incident and its conversation, and the wait at the door. */
+export interface CourierIncident {
+  issue: CourierIncidentIssue | null;
+  wait: AbsentWait | null;
+  /**
+   * How long a wait at the door is, in minutes: the one running, or — before
+   * any — the one the back office has set. For the screen to say what it is
+   * about to ask.
+   */
+  waitMinutes?: number;
+}
+
+/**
  * Why a shop reported an order to the platform.
  *
  * Its own list again: what a shop cannot settle with anyone but Sougouba — the

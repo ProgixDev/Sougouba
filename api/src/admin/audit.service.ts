@@ -28,6 +28,7 @@ export type AdminAction =
   | 'dispute.resolve'
   | 'dispute.request'
   | 'courier_issue.resolve'
+  | 'courier_issue.message'
   | 'vendor_issue.resolve'
   | 'vendor_issue.message'
   | 'settings.update'
@@ -69,6 +70,8 @@ export const ADMIN_ACTIONS: AdminAction[] = [
   // A question put to one side of a dispute — written by `dispute_post_message`.
   'dispute.request',
   'courier_issue.resolve',
+  // A message to the courier on their incident — written by `courier_issue_post`, against the incident.
+  'courier_issue.message',
   // A shop's report closed — written by `admin_resolve_vendor_issue`, against the order.
   'vendor_issue.resolve',
   // A message to the shop on its report — written by `vendor_issue_post`, against the order.

@@ -22,6 +22,7 @@ import type {
   CourierIssueQuery,
   DisputeQuery,
   OrderListQuery,
+  CourierIssueReplyInput,
   ResolveCourierIssueInput,
   ResolveDisputeInput,
   ResolveShopIssueInput,
@@ -42,6 +43,13 @@ import {
   shopIssueThread,
   type ShopIssueEnds,
 } from '../orders/shop-issue-thread.js';
+import {
+  courierIssueThread,
+  loadCourierIssueThreads,
+  postCourierIssueMessage,
+  readAbsentWait,
+  type CourierIssueEnds,
+} from '../courier/courier-issue-thread.js';
 import { PayoutRetryService } from '../billing/payout-retry.service.js';
 import { both } from '../common/i18n/bilingual.js';
 
@@ -365,12 +373,38 @@ export class AdminService {
 
   // ── courier issues ────────────────────────────────────────────────────────
 
-  /** Same projection as the queue, for the same reason as `disputeDetail`. */
+  /**
+   * An incident, with what acting on it needs in view: the conversation with
+   * the courier (0085), the order as a dispute shows it, and how to reach the
+   * three people on it — a courier standing at a door is helped by a call to
+   * the customer, not by a note.
+   */
   async courierIssueDetail(orderId: string) {
     const page = await this.listCourierIssues({ limit: 1, offset: 0, orderId });
-    const [row] = page.items;
+    const [row] = page.items as (Record<string, unknown> & CourierIssueEnds)[];
     if (!row) throw new NotFoundException(both('Aucun incident livreur sur cette commande', 'No courier issue on this order'));
-    return row;
+    const ends = { ...row, orderId };
+    // Who closed it is for the thread to read (nobody: the delivery did), not for the page.
+    const issue: Record<string, unknown> = { ...row };
+    delete issue.resolvedBy;
+    const [context, contacts, threads, wait] = await Promise.all([
+      this.disputeContext(orderId),
+      this.orderContacts(orderId),
+      loadCourierIssueThreads(this.db, [ends]),
+      readAbsentWait(this.db, orderId),
+    ]);
+    return { ...issue, messages: threads.get(orderId) ?? courierIssueThread(ends), wait, context, contacts };
+  }
+
+  /**
+   * The back office writes to the courier on their incident — an instruction,
+   * a question — without closing it. The courier is told, and it becomes their
+   * turn. Refused once the incident is closed.
+   */
+  async replyToCourierIssue(adminId: string, orderId: string, input: CourierIssueReplyInput) {
+    await postCourierIssueMessage(this.db, { orderId, author: 'admin', authorId: adminId, body: input.body });
+    await this.notify.courierIssueReplied(orderId);
+    return this.courierIssueDetail(orderId);
   }
 
   async listCourierIssues(query: CourierIssueQuery): Promise<Page<unknown>> {
@@ -383,6 +417,7 @@ export class AdminService {
       .from('courier_issues')
       .select(
         `orderId:order_id, reason, message, status, at, resolvedAt:resolved_at,
+         resolution, resolvedBy:resolved_by, awaitingCourier:awaiting_courier, automatic,
          orders!inner(
            orderStatus:status,
            deliveryAddressStreet:delivery_address_street,
@@ -415,6 +450,13 @@ export class AdminService {
           status: r.status,
           at: r.at,
           resolvedAt: r.resolvedAt,
+          // How it was closed, and by whom: nobody, when the delivery closed it (0085).
+          resolution: r.resolution ?? null,
+          resolvedBy: r.resolvedBy ?? null,
+          // On an open incident: true when the back office wrote last and the courier is to answer.
+          awaitingCourier: Boolean(r.awaitingCourier),
+          // Opened by the wait at a door nobody answered: `message` is a stored sentence, not the courier's words.
+          automatic: Boolean(r.automatic),
           orderStatus: order?.orderStatus,
           deliveryAddressStreet: order?.deliveryAddressStreet,
           deliveryAddressCity: order?.deliveryAddressCity,
@@ -439,11 +481,14 @@ export class AdminService {
    * dinner, and the order is not resolved until it is somewhere — the mock made
    * exactly this argument and it survives. Closing the report says a human dealt
    * with the courier, not that the delivery happened.
+   *
+   * The note is the answer the courier reads (`resolution`, 0085), and they are
+   * told it is there.
    */
   async resolveCourierIssue(adminId: string, orderId: string, input: ResolveCourierIssueInput) {
     // Same one-transaction guarantee as `resolveDispute`: the resolution and
-    // its audit entry, or neither. The note is appended to the courier's own
-    // message rather than replacing it — what they reported is evidence.
+    // its audit entry, or neither. The note is kept beside the courier's own
+    // message, never over it — what they reported is evidence.
     const row = await unwrapRpc<Record<string, unknown>>(
       this.db.rpc('admin_resolve_courier_issue', {
         p_admin_id: adminId,
@@ -457,6 +502,7 @@ export class AdminService {
         throw unexpectedDbError(error);
       }
     );
+    await this.notify.courierIssueResolved(orderId);
     return camelize(row);
   }
 

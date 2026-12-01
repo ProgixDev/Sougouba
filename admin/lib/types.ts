@@ -135,6 +135,36 @@ export interface AdminCourierIssue {
   /** Null when the issue was reported before a courier accepted the run. */
   courierId: ID | null;
   courierName: string | null;
+  /** How it was closed: the team's answer, or how the delivery ended. Null while open; absent from an older API. */
+  resolution?: string | null;
+  /** On an open incident: true when the team wrote last and the courier is to answer. Absent from an older API. */
+  awaitingCourier?: boolean;
+  /** Opened by the wait at a door nobody answered: `message` is a stored sentence, not the courier's words. */
+  automatic?: boolean;
+}
+
+/**
+ * One line of a courier's incident. `kind` marks a line nobody typed — the wait
+ * at the door opening it, the delivery closing it — which a screen says in its
+ * own language instead of showing `body`.
+ */
+export interface CourierIssueMessage {
+  id: string;
+  author: 'courier' | 'admin';
+  body: string;
+  at: string;
+  closing?: boolean;
+  kind?: 'absent_wait' | 'left_at_door' | 'handed_over';
+}
+
+/** `GET /admin/courier-issues/:orderId` — the incident, its conversation, the order, and how to reach the people on it. */
+export interface AdminCourierIssueDetail extends AdminCourierIssue {
+  /** Oldest first: the report, what followed, the closing answer. Absent from an older API. */
+  messages?: CourierIssueMessage[];
+  /** The wait at the door, when the courier started one: from when the order may be left there. */
+  wait?: { startedAt: string; minutes: number; readyAt: string } | null;
+  context?: AdminDisputeDetail['context'];
+  contacts?: AdminShopIssueDetail['contacts'];
 }
 
 /**
@@ -666,4 +696,6 @@ export interface PlatformSettings {
    */
   courierLateRemindMin?: number;
   courierLateReleaseMin?: number;
+  /** How long a courier waits at a door nobody answers before the order may be left there (1–30). Absent from an older API. */
+  customerAbsentWaitMin?: number;
 }

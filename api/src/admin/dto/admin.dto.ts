@@ -121,6 +121,17 @@ export const resolveCourierIssueSchema = z.object({
 
 export type ResolveCourierIssueInput = z.infer<typeof resolveCourierIssueSchema>;
 
+/** The back office writes to the courier on their incident, without closing it (migration 0085). */
+export const courierIssueReplySchema = z.object({
+  body: z
+    .string()
+    .trim()
+    .min(1, bothText('Message vide', 'Empty message'))
+    .max(2000, bothText('Message trop long (2000 caractères au plus)', 'Message too long (2000 characters at most)')),
+});
+
+export type CourierIssueReplyInput = z.infer<typeof courierIssueReplySchema>;
+
 /** A courier reports what stopped a delivery. Ported from the mock's `reportCourierIssue`. */
 export const reportCourierIssueSchema = z.object({
   reason: z.enum(['customer_absent', 'wrong_address', 'access_problem', 'shop_not_ready', 'order_incomplete', 'other'], {
@@ -330,6 +341,17 @@ export const updateSettingsSchema = z
      */
     courierLateRemindMin: z.number().int().min(0).max(240).optional(),
     courierLateReleaseMin: z.number().int().min(0).max(1440).optional(),
+    /**
+     * How long a courier waits at a door nobody answers, once the customer is
+     * told, before the order may be left there (migration 0085). Never 0: a
+     * customer is always given the time to come down.
+     */
+    customerAbsentWaitMin: z
+      .number()
+      .int(bothText('Nombre entier', 'Whole number'))
+      .min(1, bothText('Au moins 1 minute', 'At least 1 minute'))
+      .max(30, bothText('30 minutes au plus', '30 minutes at most'))
+      .optional(),
     /**
      * The weekly payout's day, 0 Sunday … 6 Saturday, and hour, `HH:MM`
      * (migration 0075), on a clock in `payoutTimeZone` (migration 0077).

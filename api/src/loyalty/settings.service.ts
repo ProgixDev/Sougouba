@@ -10,6 +10,7 @@ import { unwrap, unwrapRpc } from '../db/unwrap.js';
 import { DEFAULT_DELIVERY_PRICING, deliveryPricingOf, deliveryTiersJson, deliveryTiersOf, type DeliveryPricing } from '../orders/pricing.js';
 import { DEFAULT_LOYALTY_RATES, type LoyaltyRates } from './loyalty-rules.js';
 import { both } from '../common/i18n/bilingual.js';
+import { absentWaitMinutes, DEFAULT_CUSTOMER_ABSENT_WAIT_MIN } from '../courier/courier-issue-thread.js';
 
 /** The camelCase shape `camelize` produces from a `platform_settings` row. */
 type SettingsRow = Record<string, any>;
@@ -88,7 +89,26 @@ export class SettingsService {
       // (migration 0081). Left out against a database without it: the back
       // office hides the field, and the leg is capped at the default.
       ...(row.courierPickupMaxKm === undefined ? {} : { courierPickupMaxKm: Number(row.courierPickupMaxKm) }),
+      // How long a courier waits at a door nobody answers (migration 0085).
+      // Left out against a database without it: the back office hides the
+      // field, and the wait is the default.
+      ...(row.customerAbsentWaitMin === undefined ? {} : { customerAbsentWaitMin: Number(row.customerAbsentWaitMin) }),
     };
+  }
+
+  /**
+   * How many minutes a courier waits at a door nobody answers before the order
+   * may be left there — what a screen says *before* a wait starts. A wait that
+   * has started carries its own figure (`order_deliveries.absent_wait_min`).
+   * Never throws: a settings row that cannot be read is not a reason to leave a
+   * courier at a door with no figure at all.
+   */
+  async customerAbsentWaitMin(): Promise<number> {
+    try {
+      return absentWaitMinutes((await this.readRow())?.customerAbsentWaitMin);
+    } catch {
+      return DEFAULT_CUSTOMER_ABSENT_WAIT_MIN;
+    }
   }
 
   async loyaltyRates(): Promise<LoyaltyRates> {

@@ -54,6 +54,8 @@ export const settings = {
     alert: 'Alerte à l’équipe',
     cancel: 'Annulation et remboursement',
     release: 'Course retirée',
+    customerTold: 'Client prévenu',
+    leftAtDoor: 'Dépôt à la porte possible',
   },
   monetization: {
     title: 'Monétisation',
@@ -246,5 +248,12 @@ export const settings = {
     alertHelper: 'Un courriel à l’équipe, et la commande s’affiche en haut de la page Commandes.',
     cancelAfter: 'Annuler et rembourser après',
     cancelHelper: 'Doit être plus long que le délai d’alerte. 0 = jamais automatiquement : l’équipe décide.',
+  },
+  customerAbsent: {
+    title: 'Client absent à la livraison',
+    intro:
+      'Le livreur est à la porte et personne ne répond. Il prévient le client depuis l’application : le client reçoit une notification, et l’attente commence. Une fois l’attente écoulée, le livreur peut déposer la commande à la porte, photo à l’appui ; la course lui est payée normalement.',
+    waitFor: 'Attente à la porte avant de déposer la commande',
+    waitHelper: 'De 1 à 30 minutes. Le client lit ce délai dans sa notification ; une attente déjà commencée garde le délai annoncé.',
   },
 };

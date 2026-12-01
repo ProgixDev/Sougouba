@@ -11,6 +11,7 @@ import { uploadMediaImage, type MediaImageType } from './media';
 import type {
   Address,
   Courier,
+  CourierIncident,
   ID,
   Order,
   OrderItem,
@@ -413,7 +414,15 @@ export async function markPickedUp(orderId: ID, _at: string): Promise<Order | un
 
 export async function completeDelivery(
   orderId: ID,
-  input: { method: 'pin' | 'photo' | 'signature'; pin?: string; imagePath?: string; note?: string; tipCad?: number }
+  input: {
+    method: 'pin' | 'photo' | 'signature';
+    pin?: string;
+    imagePath?: string;
+    note?: string;
+    tipCad?: number;
+    /** Left at the door after the wait, the customer unreachable: only with a photo, and only once the wait is over. */
+    leftAtDoor?: boolean;
+  }
 ): Promise<Order | undefined> {
   return (await tryPost<Order>(`/couriers/me/runs/${orderId}/complete`, input)) ?? undefined;
 }
@@ -476,6 +485,35 @@ export async function reportCourierIssue(
   input: { reason: string; message: string }
 ): Promise<Order | undefined> {
   return (await tryPost<Order>(`/couriers/me/runs/${orderId}/issue`, input)) ?? undefined;
+}
+
+/**
+ * The incident on a run with its conversation, and the wait at the door if one
+ * was started. `undefined` from a server that has neither yet (404), so a
+ * screen can fall back to what the order itself says.
+ */
+export async function getCourierIncident(orderId: ID): Promise<CourierIncident | undefined> {
+  try {
+    return await api<CourierIncident>(`/couriers/me/runs/${orderId}/issue`);
+  } catch (error) {
+    if (error instanceof ApiError && error.status === 404) return undefined;
+    throw error;
+  }
+}
+
+/** The courier adds to their incident while it is open. Throws with the server's sentence once it is closed. */
+export async function sendCourierIssueMessage(orderId: ID, body: string): Promise<CourierIncident> {
+  return api<CourierIncident>(`/couriers/me/runs/${orderId}/issue/messages`, { method: 'POST', body: { body } });
+}
+
+/**
+ * Nobody answers at the door: the customer is told the courier is there, and
+ * the wait starts — on the server, whose clock decides when the order may be
+ * left. Asked twice it answers the same wait. Throws with the server's sentence
+ * when the order is not at the door.
+ */
+export async function startCustomerAbsentWait(orderId: ID): Promise<CourierIncident> {
+  return api<CourierIncident>(`/couriers/me/runs/${orderId}/customer-absent`, { method: 'POST', body: {} });
 }
 
 // ── merchant analytics ──────────────────────────────────────────────────────

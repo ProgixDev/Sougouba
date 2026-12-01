@@ -17,6 +17,7 @@ import {
   completeDeliverySchema,
   courierChangeRequestSchema,
   courierDocumentUploadSchema,
+  courierIssueMessageSchema,
   locationPingSchema,
   proofUploadSchema,
   releaseRunSchema,
@@ -27,6 +28,7 @@ import {
   type CompleteDeliveryInput,
   type CourierChangeRequestInput,
   type CourierDocumentUploadInput,
+  type CourierIssueMessageInput,
   type LocationPingInput,
   type ProofUploadInput,
   type ReleaseRunInput,
@@ -277,6 +279,35 @@ export class CourierController {
   ) {
     const courierId = await this.couriers.courierIdFor(userId);
     return this.delivery.reportIssue(courierId, orderId, body);
+  }
+
+  /** The incident on this run with its conversation, and the wait at the door if one was started. */
+  @Get('me/runs/:orderId/issue')
+  async incident(@CurrentUser() userId: string, @Param('orderId', ParseUUIDPipe) orderId: string) {
+    const courierId = await this.couriers.courierIdFor(userId);
+    return this.delivery.incident(courierId, orderId);
+  }
+
+  /** The courier writes on the incident they reported, while it is open. */
+  @Post('me/runs/:orderId/issue/messages')
+  async replyToIssue(
+    @CurrentUser() userId: string,
+    @Param('orderId', ParseUUIDPipe) orderId: string,
+    @Body(new ZodValidationPipe(courierIssueMessageSchema)) body: CourierIssueMessageInput
+  ) {
+    const courierId = await this.couriers.courierIdFor(userId);
+    return this.delivery.replyToIssue(courierId, userId, orderId, body);
+  }
+
+  /**
+   * Nobody answers at the door: the customer is told, and the wait starts.
+   * Once it is over the order may be left there (`complete`, `leftAtDoor`).
+   */
+  @Post('me/runs/:orderId/customer-absent')
+  @HttpCode(200)
+  async customerAbsent(@CurrentUser() userId: string, @Param('orderId', ParseUUIDPipe) orderId: string) {
+    const courierId = await this.couriers.courierIdFor(userId);
+    return this.delivery.customerAbsent(courierId, orderId);
   }
 
   @Post('me/runs/:orderId/location')

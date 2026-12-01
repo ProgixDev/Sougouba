@@ -34,6 +34,7 @@ function actionLabel(action: string): string {
     'courier_issue.resolve': t('audit.actions.courier_issue_resolve'),
     'vendor_issue.resolve': t('audit.actions.vendor_issue_resolve'),
     'vendor_issue.message': t('audit.actions.vendor_issue_message'),
+    'courier_issue.message': t('audit.actions.courier_issue_message'),
     'order.refund': t('audit.actions.order_refund'),
     'order.receipt_resend': t('audit.actions.order_receipt_resend'),
     'settings.update': t('audit.actions.settings_update'),

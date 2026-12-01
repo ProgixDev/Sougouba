@@ -53,6 +53,8 @@ export const settings: Shape<typeof fr> = {
     alert: 'Team alerted',
     cancel: 'Cancelled and refunded',
     release: 'Delivery withdrawn',
+    customerTold: 'Customer alerted',
+    leftAtDoor: 'Order may be left at the door',
   },
   monetization: {
     title: 'Monetization',
@@ -244,5 +246,12 @@ export const settings: Shape<typeof fr> = {
     alertHelper: 'An email to the team, and the order appears at the top of the Orders page.',
     cancelAfter: 'Cancel and refund after',
     cancelHelper: 'Must be longer than the alert delay. 0 = never automatically: the team decides.',
+  },
+  customerAbsent: {
+    title: 'Customer not there at delivery',
+    intro:
+      'The courier is at the door and nobody answers. They alert the customer from the app: the customer gets a notification, and the wait starts. Once the wait is over, the courier may leave the order at the door, with a photo; the run is paid as usual.',
+    waitFor: 'Wait at the door before leaving the order',
+    waitHelper: 'From 1 to 30 minutes. The customer reads this delay in their notification; a wait already started keeps the delay it announced.',
   },
 };

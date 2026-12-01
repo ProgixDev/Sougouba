@@ -201,7 +201,8 @@ export function ShopIssueComposer({
   label: string;
   placeholder: string;
   hint?: string;
-  upload: (file: File) => Promise<string>;
+  /** Puts one photo in Storage and gives its path. Without it the box takes words only — a courier's incident has no photos. */
+  upload?: (file: File) => Promise<string>;
   onSend: (body: string, attachments: string[]) => Promise<void>;
 }) {
   useLocale();
@@ -222,7 +223,7 @@ export function ShopIssueComposer({
     setBusy(true);
     setError(null);
     try {
-      await onSend(body.trim(), await uploadPickedPhotos(photos, upload));
+      await onSend(body.trim(), upload ? await uploadPickedPhotos(photos, upload) : []);
       photos.forEach((p) => URL.revokeObjectURL(p.preview));
       setBody('');
       setPhotos([]);
@@ -260,7 +261,7 @@ export function ShopIssueComposer({
           'outline-none focus:border-primary focus:shadow-[0_0_0_4px_rgb(var(--color-ring)/0.12)] disabled:opacity-60'
         )}
       />
-      <ShopIssuePhotoPicks photos={photos} onChange={setPhotos} onError={setError} disabled={busy} />
+      {upload && <ShopIssuePhotoPicks photos={photos} onChange={setPhotos} onError={setError} disabled={busy} />}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <Text variant="caption" tone={error ? 'destructive' : 'muted'} className="min-w-0 flex-1" data-composer-note>
           {error ?? hint ?? ''}
