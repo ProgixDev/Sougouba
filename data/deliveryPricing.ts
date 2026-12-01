@@ -95,6 +95,11 @@ export interface DeliveryPricing {
   mode: DeliveryFeeMode;
   tiers: DeliveryTier[];
   rates: CourierRates;
+  /**
+   * Whether a courier is also paid, at those rates, for the leg to the shop —
+   * the server's rule (migration 0080): yes while the fee is by bands.
+   */
+  pickupLegPaid: boolean;
 }
 
 /** What the app shows until the server answers, or when it cannot: the bands, and the rates it was built with. */
@@ -102,11 +107,13 @@ export const DEFAULT_DELIVERY_PRICING: DeliveryPricing = {
   mode: 'bands',
   tiers: DELIVERY_TIERS,
   rates: { baseFareCad: BASE_FARE_CAD, perKmCad: PER_KM_CAD, perMinCad: 0 },
+  // Not promised until the server says so: one from before the rule does not pay it.
+  pickupLegPaid: false,
 };
 
 /** The server's answer as the app reads it. A server from before the switch sends the bands alone: `bands`, default rates. */
 export function deliveryPricingOf(raw: unknown): DeliveryPricing {
-  const body = (raw ?? {}) as { mode?: unknown; tiers?: unknown; rates?: Record<string, unknown> | null };
+  const body = (raw ?? {}) as { mode?: unknown; tiers?: unknown; rates?: Record<string, unknown> | null; pickupLegPaid?: unknown };
   const rate = (value: unknown, fallback: number) => {
     const n = value === null || value === undefined || value === '' ? NaN : Number(value);
     return Number.isFinite(n) && n >= 0 ? n : fallback;
@@ -120,6 +127,7 @@ export function deliveryPricingOf(raw: unknown): DeliveryPricing {
       perKmCad: rate(body.rates?.perKmCad, defaults.perKmCad),
       perMinCad: rate(body.rates?.perMinCad, defaults.perMinCad),
     },
+    pickupLegPaid: body.pickupLegPaid === true,
   };
 }
 

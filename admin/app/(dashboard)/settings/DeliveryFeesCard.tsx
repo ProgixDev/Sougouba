@@ -61,7 +61,8 @@ const round2 = (n: number) => Math.round(n * 100) / 100;
  *
  * - **bands** — a fixed fee per band of road distance from the shop. Nearest
  *   band first; the last has no upper limit. The courier is paid their own
- *   fare, and Sougouba covers the difference.
+ *   fare and their way to the shop (migration 0080), and Sougouba covers the
+ *   difference.
  * - **courier fare** — the shopper pays exactly what the courier is paid: a
  *   flat part, a part per road kilometre, a part per minute of driving. The
  *   rates are the card below (`CourierRatesCard`).

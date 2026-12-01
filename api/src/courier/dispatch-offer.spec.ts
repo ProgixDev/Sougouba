@@ -6,7 +6,7 @@ import type { NotifyService } from '../notifications/notify.service.js';
 import { DispatchService } from './dispatch.service.js';
 import type { GeoService, RoadLeg } from '../geo/geo.service.js';
 import type { SettingsService } from '../loyalty/settings.service.js';
-import { DEFAULT_DELIVERY_PRICING } from '../orders/pricing.js';
+import { DEFAULT_DELIVERY_PRICING, type DeliveryPricing } from '../orders/pricing.js';
 
 /**
  * A cancelled order is neither offered nor taken (migration 0072).
@@ -32,6 +32,7 @@ const LIVE_OFFER = {
   outcome: null,
   distanceToPickupKm: '1.20',
   distanceToDropoffKm: '3.40',
+  pickupPayCad: '1.08',
 };
 
 /** One courier near the shop, as the database proposes them: nearest by the straight line first. */
@@ -44,6 +45,10 @@ function world(
     candidates?: Record<string, unknown>[];
     /** What Mapbox answers for the road from each candidate to the shop; null: it did not answer. */
     roadLegs?: (RoadLeg | null)[] | null;
+    /** The fare kept on the order when it was placed. None unless given. */
+    orderFareCad?: number;
+    /** How deliveries are priced. The defaults — by bands — unless given. */
+    pricing?: DeliveryPricing;
   } = {}
 ) {
   const rpc = vi.fn(async (name: string, _args?: Record<string, unknown>) => {
@@ -67,7 +72,12 @@ function world(
       select: () => q,
       eq: () => q,
       maybeSingle: async () => ({
-        data: table === 'dispatch_offers' ? LIVE_OFFER : { order_id: 'order-1', distance_km: '3.40', tip_cad: '0', earnings_cad: '7.50' },
+        data:
+          table === 'dispatch_offers'
+            ? LIVE_OFFER
+            : table === 'orders'
+              ? { km: '3.40', min: 9, fare: setup.orderFareCad ?? null }
+              : { order_id: 'order-1', distance_km: '3.40', tip_cad: '0', earnings_cad: '7.50' },
         error: null,
       }),
       single: async () => ({ data: { vehicle: 'car' }, error: null }),
@@ -75,8 +85,8 @@ function world(
     return q;
   };
   const offerMade = vi.fn(async () => undefined);
-  // No fare is kept on this order: the run is priced on the rates the back office holds — here, the defaults.
-  const settings = { deliveryPricing: async () => DEFAULT_DELIVERY_PRICING } as unknown as SettingsService;
+  // Unless a fare is kept on the order, the run is priced on the rates the back office holds — the defaults, unless given.
+  const settings = { deliveryPricing: async () => setup.pricing ?? DEFAULT_DELIVERY_PRICING } as unknown as SettingsService;
   const roadLegsTo = vi.fn(async () => setup.roadLegs ?? null);
   const service = new DispatchService(
     { rpc, from } as unknown as Db,
@@ -97,8 +107,9 @@ describe('offering a waiting order', () => {
       p_order_id: 'order-1',
       p_courier_id: 'courier-1',
       p_vendor_id: 'shop-1',
-      // Rounded as it is stored: two decimals.
-      p_distance_to_pickup_km: 1.23,
+      // Mapbox was not asked for an answer here: the straight line (1,2345 km)
+      // lengthened to what the road usually is, rounded as it is stored.
+      p_distance_to_pickup_km: 1.67,
     });
     expect(h.offerMade).toHaveBeenCalledTimes(1);
     expect(h.offerMade).toHaveBeenCalledWith(expect.objectContaining({ courierId: 'courier-1', vendorId: 'shop-1' }));
@@ -142,10 +153,11 @@ describe('choosing the courier by the road', () => {
     expect(offered(h)).toMatchObject({ p_courier_id: 'courier-far-by-road', p_distance_to_pickup_km: 1.4 });
   });
 
-  it('falls back to the straight line when Mapbox does not answer', async () => {
+  it('falls back to the straight line’s nearest when Mapbox does not answer — at the road’s usual length', async () => {
     const h = world({ candidates: [ACROSS_THE_RIVER, SAME_BANK], roadLegs: null });
     await expect(h.service.tick()).resolves.toEqual({ expired: 0, offered: 1 });
-    expect(offered(h)).toMatchObject({ p_courier_id: 'courier-far-by-road', p_distance_to_pickup_km: 1 });
+    // 1 km as the crow flies × 1,35.
+    expect(offered(h)).toMatchObject({ p_courier_id: 'courier-far-by-road', p_distance_to_pickup_km: 1.35 });
   });
 
   it('passes over a courier no road joins to the shop', async () => {
@@ -158,12 +170,57 @@ describe('choosing the courier by the road', () => {
     const h = world({ candidates: [{ id: 'courier-1', vehicle: 'car', distance_to_pickup_km: 1.2345 }] });
     await h.service.tick();
     expect(h.roadLegsTo).not.toHaveBeenCalled();
-    expect(offered(h)).toMatchObject({ p_courier_id: 'courier-1', p_distance_to_pickup_km: 1.23 });
+    expect(offered(h)).toMatchObject({ p_courier_id: 'courier-1', p_distance_to_pickup_km: 1.67 });
   });
 
   it('offers nothing, and asks Mapbox nothing, when no courier is eligible', async () => {
     const h = world({ candidates: [] });
     await expect(h.service.tick()).resolves.toEqual({ expired: 0, offered: 0 });
+    expect(h.roadLegsTo).not.toHaveBeenCalled();
+  });
+});
+
+describe('paying the leg to the shop', () => {
+  // A courier 3 km by road from a shop whose order is 8,00 $ of fare.
+  const THREE_KM_AWAY = [{ id: 'courier-1', vehicle: 'car', distance_to_pickup_km: 2.2, lat: 45.51, lng: -73.575 }];
+  const ROAD = [{ distanceKm: 3, durationMin: 8 }];
+  const offered = (h: ReturnType<typeof world>) => h.rpc.mock.calls.find(([name]) => name === 'dispatch_offer')?.[1];
+
+  it('offers the fare plus the kilometres to the shop, while the fee is by bands', async () => {
+    const h = world({ candidates: THREE_KM_AWAY, roadLegs: ROAD, orderFareCad: 8 });
+    await h.service.tick();
+    // 3 km × 0,90 $ on top of the order's 8,00 $.
+    expect(offered(h)).toMatchObject({ p_distance_to_pickup_km: 3, p_pickup_pay_cad: 2.7, p_estimated_earnings_cad: 10.7 });
+    expect(h.offerMade).toHaveBeenCalledWith(expect.objectContaining({ earningsCad: 10.7 }));
+  });
+
+  it('counts the minutes to the shop once a minute has a price', async () => {
+    const pricing = { ...DEFAULT_DELIVERY_PRICING, rates: { baseFareCad: 3.5, perKmCad: 0.9, perMinCad: 0.25 } };
+    const h = world({ candidates: THREE_KM_AWAY, roadLegs: ROAD, orderFareCad: 8, pricing });
+    await h.service.tick();
+    // 3 × 0,90 $ + 8 min × 0,25 $.
+    expect(offered(h)).toMatchObject({ p_pickup_pay_cad: 4.7, p_estimated_earnings_cad: 12.7 });
+  });
+
+  it('offers the fare alone when the shopper pays the courier’s fare', async () => {
+    const pricing: DeliveryPricing = { ...DEFAULT_DELIVERY_PRICING, mode: 'courier_fare' };
+    const h = world({ candidates: THREE_KM_AWAY, roadLegs: ROAD, orderFareCad: 8, pricing });
+    await h.service.tick();
+    expect(offered(h)).toMatchObject({ p_distance_to_pickup_km: 3, p_pickup_pay_cad: 0, p_estimated_earnings_cad: 8 });
+  });
+
+  it('pays the road’s usual length when Mapbox does not answer', async () => {
+    const h = world({ candidates: [{ ...THREE_KM_AWAY[0], distance_to_pickup_km: 2 }], roadLegs: null, orderFareCad: 8 });
+    await h.service.tick();
+    // 2 km as the crow flies × 1,35 = 2,7 km, × 0,90 $.
+    expect(offered(h)).toMatchObject({ p_distance_to_pickup_km: 2.7, p_pickup_pay_cad: 2.43, p_estimated_earnings_cad: 10.43 });
+  });
+
+  it('keeps what the offer stated when the courier accepts', async () => {
+    const h = world({ orderFareCad: 8 });
+    await h.service.accept('courier-1', 'offer-1');
+    // The order's 8,00 $ and the offer's 1,08 $ for the leg — not a second look at the map.
+    expect(h.rpc.mock.calls.find(([name]) => name === 'dispatch_accept')?.[1]).toMatchObject({ p_earnings_cad: 9.08 });
     expect(h.roadLegsTo).not.toHaveBeenCalled();
   });
 });

@@ -60,6 +60,7 @@ export class DeliveryService {
         .select(
           `orderId:order_id, courierId:courier_id, pickedUpAt:picked_up_at,
            deliveredAt:delivered_at, distanceKm:distance_km, dropoffEtaMin:dropoff_eta_min, pin,
+           pickupPayCad:pickup_pay_cad,
            orders!inner(status)`
         )
         .eq('order_id', orderId)
@@ -274,15 +275,17 @@ export class DeliveryService {
     const now = new Date();
     const tipCad = input.tipCad ?? 0;
     // Frozen here, once, from the fare kept on the order when it was placed —
-    // the amount the shopper paid, when the fee is the courier's fare — and the
-    // tip as it finally landed. An order without a fare (placed before they
-    // were kept) is paid on today's rates and the distance recorded at
-    // assignment. Never re-derived afterwards: recomputing pay from today's
-    // rates would rewrite a courier's history the day a rate changes.
+    // the amount the shopper paid, when the fee is the courier's fare — the leg
+    // to the shop as the offer stated it (0 where that leg is not paid,
+    // migration 0080), and the tip as it finally landed. An order without a
+    // fare (placed before they were kept) is paid on today's rates and the
+    // distance recorded at assignment. Never re-derived afterwards: recomputing
+    // pay from today's rates would rewrite a courier's history the day a rate
+    // changes.
     const fareCad =
       (await this.orderFare(orderId)) ??
       courierFare(Number(run.distanceKm), Number(run.dropoffEtaMin ?? 0), (await this.settings.deliveryPricing()).rates);
-    const earningsCad = earningsOnFare(fareCad, tipCad);
+    const earningsCad = earningsOnFare(fareCad + Number(run.pickupPayCad ?? 0), tipCad);
 
     // Status, timestamps, frozen pay, the proof, the history row and the
     // courier's run counter — one transaction. Proof and status must not drift

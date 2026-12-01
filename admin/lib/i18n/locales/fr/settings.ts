@@ -135,20 +135,20 @@ export const settings = {
       inForce: 'En vigueur',
       bands: {
         title: 'Tranches de distance',
-        body: 'Un prix fixe par tranche de distance. Le livreur reçoit sa course ; Sougouba paie la différence.',
+        body: 'Un prix fixe par tranche de distance. Le livreur reçoit sa course, trajet jusqu’au commerce compris ; Sougouba paie la différence.',
         saved: 'Les frais de livraison se calculent maintenant par tranches de distance.',
         confirmTitle: 'Revenir aux tranches de distance ?',
         confirmBody:
-          'Dès l’enregistrement, le client paie le prix de la tranche de distance. Le livreur reste payé sa course, et Sougouba paie la différence. Les commandes déjà passées ne changent pas.',
+          'Dès l’enregistrement, le client paie le prix de la tranche de distance. Le livreur reste payé sa course, son trajet jusqu’au commerce l’est aussi, et Sougouba paie la différence. Les commandes déjà passées ne changent pas.',
         confirm: 'Passer aux tranches',
       },
       courier_fare: {
         title: 'Course du livreur',
-        body: 'Le client paie exactement ce que reçoit le livreur : prise en charge, distance et temps de trajet.',
+        body: 'Le client paie exactement ce que reçoit le livreur : prise en charge, distance et temps de trajet. Le trajet du livreur jusqu’au commerce n’est pas payé.',
         saved: 'Le client paie maintenant la course du livreur.',
         confirmTitle: 'Faire payer la course du livreur ?',
         confirmBody:
-          'Dès l’enregistrement, les frais de livraison de chaque commande sont la course du livreur : prise en charge, distance par la route et temps de trajet. Ils sont en général plus élevés que les tranches. Les commandes déjà passées ne changent pas.',
+          'Dès l’enregistrement, les frais de livraison de chaque commande sont la course du livreur : prise en charge, distance par la route et temps de trajet. Ils sont en général plus élevés que les tranches. Le trajet du livreur jusqu’au commerce n’est alors plus payé. Les commandes déjà passées ne changent pas.',
         confirm: 'Passer à la course du livreur',
       },
     },
@@ -171,15 +171,18 @@ export const settings = {
   },
   courierRates: {
     title: 'Course du livreur',
-    introBands: 'Ce que le livreur reçoit pour une course, avant le pourboire. Le client, lui, paie les tranches de distance ci-dessus. Les commandes déjà passées gardent la course calculée à ce moment-là.',
+    introBands:
+      'Ce que le livreur reçoit pour une course, avant le pourboire. Le client, lui, paie les tranches de distance ci-dessus. Le trajet du livreur jusqu’au commerce est payé aussi, aux mêmes tarifs : c’est Sougouba qui le paie, pas le client. Les commandes déjà passées gardent la course calculée à ce moment-là.',
     introFare:
       'Ce que le livreur reçoit pour une course, avant le pourboire — et, en ce moment, ce que le client paie pour la livraison. Les commandes déjà passées gardent la course calculée à ce moment-là.',
     base: 'Prise en charge',
     baseHint: 'Montant fixe par course.',
     perKm: 'Par kilomètre',
     perKmHint: 'Distance par la route, du commerce au client.',
+    perKmHintBands: 'Distance par la route : du livreur au commerce, puis du commerce au client.',
     perMin: 'Par minute',
     perMinHint: 'Temps de trajet en voiture avec la circulation, du commerce au client. 0 pour ne pas compter le temps.',
+    perMinHintBands: 'Temps de trajet en voiture : du livreur au commerce, puis du commerce au client. 0 pour ne pas compter le temps.',
     save: 'Enregistrer',
     saved: 'Tarifs de la course du livreur enregistrés.',
     bad: 'Chaque tarif doit être un montant de 0 ou plus.',

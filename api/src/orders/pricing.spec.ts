@@ -16,6 +16,7 @@ import {
   roundCad,
   taxesOn,
   toStripeAmount,
+  pickupLegPaid,
 } from './pricing.js';
 
 describe('taxesOn', () => {
@@ -375,5 +376,15 @@ describe('priceDelivery — the two ways a delivery is priced', () => {
     expect(priced.deliveryFeeCad).toBe(10.17);
     // 20.00 + 1.00 GST + 2.00 QST + 10.17
     expect(priced.totalCad).toBe(33.17);
+  });
+});
+
+describe('pickupLegPaid — who pays the courier’s way to the shop', () => {
+  it('is paid while the fee is by bands: Sougouba carries it', () => {
+    expect(pickupLegPaid('bands')).toBe(true);
+  });
+
+  it('is not when the shopper pays the courier’s fare: the two amounts stay equal', () => {
+    expect(pickupLegPaid('courier_fare')).toBe(false);
   });
 });

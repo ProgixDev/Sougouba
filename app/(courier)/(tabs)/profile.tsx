@@ -66,7 +66,7 @@ export default function CourierProfileScreen() {
   // earnings, distances and join date on this screen need.
   const t = useT();
   // The rates the back office holds — what a run is actually paid on.
-  const { rates } = useDeliveryPricing();
+  const { rates, pickupLegPaid } = useDeliveryPricing();
   const tabBarInset = useTabBarInset();
   const colors = useThemeColors();
   const user = useSessionStore((s) => s.user);
@@ -271,6 +271,11 @@ export default function CourierProfileScreen() {
               <Rate label="Distance" value={t('courier.perKm', { amount: formatCad(rates.perKmCad) })} />
               {rates.perMinCad > 0 ? <Rate label="Temps de trajet" value={t('courier.perMin', { amount: formatCad(rates.perMinCad) })} /> : null}
               <Rate label="Pourboires" value={t('courier.allYours')} />
+              {pickupLegPaid ? (
+                <Text variant="caption" tone="muted" className="text-[12px] leading-[18px]">
+                  {t('courier.pickupLegPaid')}
+                </Text>
+              ) : null}
               <View className="h-px bg-border mt-0.5" />
               <View className="flex-row items-baseline justify-between">
                 <Text variant="caption" weight="bold" className="text-[14px]">

@@ -166,6 +166,7 @@ export const courier = {
   insuranceLine: '%{insurer} — échéance %{expiry}',
   perKm: '%{amount} du kilomètre',
   perMin: '%{amount} la minute',
+  pickupLegPaid: 'Le trajet jusqu’au commerce est payé aussi, au même tarif.',
   mapPreview: 'Aperçu du trajet — la carte s’activera avec la clé Mapbox.',
   perRun: 'Par course',
   baseFarePerRun: '%{amount} par course',

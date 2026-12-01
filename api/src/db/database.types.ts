@@ -634,6 +634,7 @@ export type Database = {
           offered_at: string
           order_id: string
           outcome: Database["public"]["Enums"]["dispatch_offer_outcome"] | null
+          pickup_pay_cad: number
           vendor_id: string
         }
         Insert: {
@@ -646,6 +647,7 @@ export type Database = {
           offered_at?: string
           order_id: string
           outcome?: Database["public"]["Enums"]["dispatch_offer_outcome"] | null
+          pickup_pay_cad?: number
           vendor_id: string
         }
         Update: {
@@ -658,6 +660,7 @@ export type Database = {
           offered_at?: string
           order_id?: string
           outcome?: Database["public"]["Enums"]["dispatch_offer_outcome"] | null
+          pickup_pay_cad?: number
           vendor_id?: string
         }
         Relationships: [
@@ -1160,7 +1163,9 @@ export type Database = {
           order_id: string
           paid_out_at: string | null
           picked_up_at: string | null
+          pickup_distance_km: number | null
           pickup_eta_min: number
+          pickup_pay_cad: number
           pin: string
           stripe_transfer_id: string | null
           tip_cad: number
@@ -1176,7 +1181,9 @@ export type Database = {
           order_id: string
           paid_out_at?: string | null
           picked_up_at?: string | null
+          pickup_distance_km?: number | null
           pickup_eta_min: number
+          pickup_pay_cad?: number
           pin: string
           stripe_transfer_id?: string | null
           tip_cad?: number
@@ -1192,7 +1199,9 @@ export type Database = {
           order_id?: string
           paid_out_at?: string | null
           picked_up_at?: string | null
+          pickup_distance_km?: number | null
           pickup_eta_min?: number
+          pickup_pay_cad?: number
           pin?: string
           stripe_transfer_id?: string | null
           tip_cad?: number
@@ -3018,6 +3027,7 @@ export type Database = {
           p_estimated_earnings_cad: number
           p_expires_at: string
           p_order_id: string
+          p_pickup_pay_cad?: number
           p_vendor_id: string
         }
         Returns: string

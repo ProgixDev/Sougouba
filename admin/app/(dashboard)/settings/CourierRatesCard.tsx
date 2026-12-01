@@ -34,6 +34,10 @@ function rate(value: string, max: number): number | null {
  * part, a part per road kilometre from the shop to the customer, a part per
  * minute of driving with traffic.
  *
+ * While the fee is by bands, the kilometres and minutes to the shop are paid
+ * at the same rates on top (migration 0080) — Sougouba's cost, which is what
+ * the hints then say.
+ *
  * It is also the customer's delivery fee while "the courier's fare" is the way
  * in force (`DeliveryFeesCard`) — so a change here then moves what customers
  * pay as well. Orders already placed keep the fare they were priced with.
@@ -89,10 +93,10 @@ export function CourierRatesCard({
       <SettingRow label={t('settings.courierRates.base')} hint={t('settings.courierRates.baseHint')} htmlFor="setting-courierBaseFareCad">
         <NumberField id="setting-courierBaseFareCad" value={draft.base} onChange={(v) => setDraft((d) => ({ ...d, base: v }))} unit={t('settings.units.cad')} step={0.05} min={0} max={100} disabled={disabled} />
       </SettingRow>
-      <SettingRow label={t('settings.courierRates.perKm')} hint={t('settings.courierRates.perKmHint')} htmlFor="setting-courierPerKmCad">
+      <SettingRow label={t('settings.courierRates.perKm')} hint={t(customersPayIt ? 'settings.courierRates.perKmHint' : 'settings.courierRates.perKmHintBands')} htmlFor="setting-courierPerKmCad">
         <NumberField id="setting-courierPerKmCad" value={draft.perKm} onChange={(v) => setDraft((d) => ({ ...d, perKm: v }))} unit={t('settings.units.cadPerKm')} step={0.05} min={0} max={20} disabled={disabled} />
       </SettingRow>
-      <SettingRow label={t('settings.courierRates.perMin')} hint={t('settings.courierRates.perMinHint')} htmlFor="setting-courierPerMinCad">
+      <SettingRow label={t('settings.courierRates.perMin')} hint={t(customersPayIt ? 'settings.courierRates.perMinHint' : 'settings.courierRates.perMinHintBands')} htmlFor="setting-courierPerMinCad">
         <NumberField id="setting-courierPerMinCad" value={draft.perMin} onChange={(v) => setDraft((d) => ({ ...d, perMin: v }))} unit={t('settings.units.cadPerMin')} step={0.05} min={0} max={10} disabled={disabled} />
       </SettingRow>
       {canManage && (

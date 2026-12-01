@@ -94,6 +94,16 @@ export type DeliveryFeeMode = 'bands' | 'courier_fare';
 
 export const DELIVERY_FEE_MODES: DeliveryFeeMode[] = ['bands', 'courier_fare'];
 
+/**
+ * Whether a courier is also paid for the leg to the shop (`pickupLegPay`,
+ * migration 0080). Only while the fee is by bands: Sougouba pays that leg, and
+ * when the shopper pays the courier's fare the two amounts are equal by rule —
+ * a leg nobody can know at checkout can be in neither.
+ */
+export function pickupLegPaid(mode: DeliveryFeeMode): boolean {
+  return mode === 'bands';
+}
+
 /** Everything a delivery is priced on, as the back office set it. */
 export interface DeliveryPricing {
   mode: DeliveryFeeMode;

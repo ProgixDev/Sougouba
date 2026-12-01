@@ -13,20 +13,25 @@ import { camelize } from '../db/case.js';
 import { DB } from '../db/db.module.js';
 import { one } from '../db/embed.js';
 import { unwrap, unwrapRpc } from '../db/unwrap.js';
-import { courierFare, generateDeliveryPin, legDurationMin, type VehicleType, dropoffMinutes } from './courier-pay.js';
+import { courierFare, generateDeliveryPin, legDurationMin, legMinutes, pickupLegPay, type VehicleType } from './courier-pay.js';
 import { SettingsService } from '../loyalty/settings.service.js';
+import { pickupLegPaid } from '../orders/pricing.js';
 import { HEARTBEAT_TTL_MS, MAX_PICKUP_DISTANCE_KM, offerExpiryFrom, ROAD_RANKED_CANDIDATES } from './dispatch-rules.js';
 import { GeoService } from '../geo/geo.service.js';
+import { ROAD_FACTOR } from '../geo/route.js';
 import { NotifyService } from '../notifications/notify.service.js';
 
 /** A courier `dispatch_next_courier` proposes: who, on what, how far from the shop, and from where. */
 interface Candidate {
   id: string;
   vehicle: string;
+  /** The straight line as the database gives it; the road once `nearestByRoad` has been through. */
   distance_to_pickup_km: number;
   /** Their last position. Absent from a database migration 0079 has not reached. */
   lat?: number | null;
   lng?: number | null;
+  /** Mapbox's driving minutes to the shop. Absent when it did not answer. */
+  road_min?: number | null;
 }
 
 /**
@@ -156,13 +161,24 @@ export class DispatchService {
       return false;
     }
 
-    // The road route the order was priced on: the courier is offered — and so
-    // paid — on the kilometres the shopper paid for. The straight line only
-    // for an order placed before routes were recorded.
+    // The road route the order was priced on: from the shop on, the courier is
+    // offered — and so paid — on the kilometres the shopper paid for. The
+    // straight line only for an order placed before routes were recorded.
     const route = await this.orderRoute(order.orderId);
+    const vehicle = candidate.vehicle as VehicleType;
     const toDropoff = route.km ?? haversine(order.pickupLat, order.pickupLng, order.dropoffLat, order.dropoffLng);
-    const minutes = dropoffMinutes(toDropoff, candidate.vehicle as VehicleType, route.min);
-    const fareCad = await this.fareFor(route.fareCad, toDropoff, minutes);
+    const pricing = await this.settings.deliveryPricing();
+    // The fare kept on the order when it was placed; today's rates for an order without one.
+    const fareCad = route.fareCad ?? courierFare(toDropoff, legMinutes(toDropoff, vehicle, route.min), pricing.rates);
+
+    // The leg to the shop, paid on top while the fee is by bands
+    // (`pickupLegPaid`): on the kilometres the offer states, rounded as they
+    // are stored, so the distance a courier reads is the one they are paid.
+    const toPickup = round2(Number(candidate.distance_to_pickup_km));
+    const pickupPayCad = pickupLegPaid(pricing.mode)
+      ? pickupLegPay(toPickup, legMinutes(toPickup, vehicle, candidate.road_min), pricing.rates)
+      : 0;
+    const earningsCad = round2(fareCad + pickupPayCad);
 
     // The offer is made by the database, with the order's row locked: the list
     // this tick works from is a moment old, and an order cancelled in that
@@ -175,11 +191,14 @@ export class DispatchService {
         p_courier_id: candidate.id,
         p_vendor_id: order.vendorId,
         p_expires_at: offerExpiryFrom().toISOString(),
-        p_distance_to_pickup_km: round2(Number(candidate.distance_to_pickup_km)),
+        p_distance_to_pickup_km: toPickup,
         p_distance_to_dropoff_km: round2(toDropoff),
         // The tip is unknown at offer time and is not promised here. Quoting a
         // number that later shrinks is worse than quoting the floor.
-        p_estimated_earnings_cad: fareCad,
+        p_estimated_earnings_cad: earningsCad,
+        // Kept on the offer, then on the delivery when it is accepted: the run
+        // pays the leg as it was offered (migration 0080).
+        p_pickup_pay_cad: pickupPayCad,
       })
     );
     if (!offerId) return false;
@@ -189,11 +208,47 @@ export class DispatchService {
     await this.notify.offerMade({
       courierId: candidate.id,
       vendorId: order.vendorId,
-      distanceToPickupKm: Number(candidate.distance_to_pickup_km),
-      earningsCad: fareCad,
+      distanceToPickupKm: toPickup,
+      earningsCad,
     });
 
     return true;
+  }
+
+  /**
+   * Of the few couriers nearest the shop as the crow flies, the one nearest by
+   * the road — with that road distance as their distance to the pickup, which
+   * is what the offer states, the pickup time is worked out on, and the leg
+   * to the shop is paid on.
+   *
+   * The straight line's own nearest when Mapbox does not answer or a candidate
+   * comes without a position (a database migration 0079 has not reached): an
+   * order is never left waiting for a map. Their distance is then the straight
+   * line lengthened to what the road usually is — the order's own fallback
+   * (`estimatedRoute`) — so a courier is not paid a shorter leg for an outage.
+   * A courier no road joins to the shop goes after those one does.
+   */
+  private async nearestByRoad(candidates: Candidate[], pickup: { lat: number; lng: number }): Promise<Candidate | null> {
+    if (candidates.length === 0) return null;
+    const located = candidates.every((c) => c.lat != null && c.lng != null);
+    const legs = located
+      ? await this.geo.roadLegsTo(pickup, candidates.map((c) => ({ lat: Number(c.lat), lng: Number(c.lng) })))
+      : null;
+    if (!legs || legs.every((leg) => leg === null)) {
+      const nearest = candidates[0];
+      return { ...nearest, distance_to_pickup_km: Number(nearest.distance_to_pickup_km) * ROAD_FACTOR };
+    }
+
+    let best: Candidate | null = null;
+    for (const [i, candidate] of candidates.entries()) {
+      const leg = legs[i];
+      if (!leg) continue;
+      // Strictly nearer only: on a tie the straight line's order stands.
+      if (!best || leg.distanceKm < Number(best.distance_to_pickup_km)) {
+        best = { ...candidate, distance_to_pickup_km: leg.distanceKm, road_min: leg.durationMin };
+      }
+    }
+    return best;
   }
 
   /**
@@ -203,36 +258,6 @@ export class DispatchService {
    * a deploy and migration 0073 — is offered on the straight line rather than
    * not offered at all.
    */
-  /**
-   * Of the few couriers nearest the shop as the crow flies, the one nearest by
-   * the road — with that road distance as their distance to the pickup, which
-   * is what the offer states and the pickup time is worked out on.
-   *
-   * The straight line's own nearest, with the straight line's distance, when
-   * Mapbox does not answer or a candidate comes without a position (a database
-   * migration 0079 has not reached): an order is never left waiting for a map.
-   * A courier no road joins to the shop goes after those one does.
-   */
-  private async nearestByRoad(candidates: Candidate[], pickup: { lat: number; lng: number }): Promise<Candidate | null> {
-    if (candidates.length === 0) return null;
-    const located = candidates.every((c) => c.lat != null && c.lng != null);
-    const legs = located
-      ? await this.geo.roadLegsTo(pickup, candidates.map((c) => ({ lat: Number(c.lat), lng: Number(c.lng) })))
-      : null;
-    if (!legs || legs.every((leg) => leg === null)) return candidates[0];
-
-    let best: Candidate | null = null;
-    for (const [i, candidate] of candidates.entries()) {
-      const leg = legs[i];
-      if (!leg) continue;
-      // Strictly nearer only: on a tie the straight line's order stands.
-      if (!best || leg.distanceKm < Number(best.distance_to_pickup_km)) {
-        best = { ...candidate, distance_to_pickup_km: leg.distanceKm };
-      }
-    }
-    return best;
-  }
-
   private async orderRoute(orderId: string): Promise<{ km: number | null; min: number | null; fareCad: number | null }> {
     const { data, error } = await this.db
       .from('orders')
@@ -245,9 +270,11 @@ export class DispatchService {
   }
 
   /**
-   * What the run pays before the tip: the fare kept on the order when it was
-   * placed — the amount the shopper paid, when the fee is the courier's fare —
-   * or, for an order without one, today's rates on its kilometres and minutes.
+   * The run's fare, from the shop to the shopper — before the tip, and before
+   * the leg to the shop where that is paid: the fare kept on the order when it
+   * was placed — the amount the shopper paid, when the fee is the courier's
+   * fare — or, for an order without one, today's rates on its kilometres and
+   * minutes.
    */
   private async fareFor(orderFareCad: number | null, km: number, minutes: number): Promise<number> {
     if (orderFareCad != null) return orderFareCad;
@@ -314,12 +341,14 @@ export class DispatchService {
       outcome: string | null;
       distanceToPickupKm: string;
       distanceToDropoffKm: string;
+      pickupPayCad: string | number | null;
     } | null>(
       this.db
         .from('dispatch_offers')
         .select(
           `id, orderId:order_id, expiresAt:expires_at, outcome,
-           distanceToPickupKm:distance_to_pickup_km, distanceToDropoffKm:distance_to_dropoff_km`
+           distanceToPickupKm:distance_to_pickup_km, distanceToDropoffKm:distance_to_dropoff_km,
+           pickupPayCad:pickup_pay_cad`
         )
         .eq('id', offerId)
         .eq('courier_id', courierId)
@@ -340,7 +369,7 @@ export class DispatchService {
     // The offer's: the order's road kilometres since routes were recorded.
     const toDropoff = Number(offer.distanceToDropoffKm);
     const route = await this.orderRoute(offer.orderId);
-    const minutes = dropoffMinutes(toDropoff, courier.vehicle as VehicleType, route.min);
+    const minutes = legMinutes(toDropoff, courier.vehicle as VehicleType, route.min);
 
     // The claim is the insert: `order_deliveries.order_id` is unique, so the
     // second courier to tap Accepter inserts nothing and is told, rather than
@@ -359,7 +388,9 @@ export class DispatchService {
         // order id, which travels in URLs and push payloads.
         p_pin: generateDeliveryPin(),
         // Provisional: frozen for real at completion, once the tip is known.
-        p_earnings_cad: await this.fareFor(route.fareCad, toDropoff, minutes),
+        // The fare, and the leg to the shop as the offer stated it — which the
+        // database copies onto the delivery from the offer's own row.
+        p_earnings_cad: round2((await this.fareFor(route.fareCad, toDropoff, minutes)) + Number(offer.pickupPayCad ?? 0)),
       }),
       (error) => {
         if (error.code === ALREADY_TAKEN) throw new ConflictException(error.message);

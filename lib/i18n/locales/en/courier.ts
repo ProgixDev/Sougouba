@@ -162,6 +162,7 @@ export const courier: Widen<typeof reference> = {
   insuranceLine: '%{insurer} — expires %{expiry}',
   perKm: '%{amount} per kilometre',
   perMin: '%{amount} per minute',
+  pickupLegPaid: 'The trip to the shop is paid too, at the same rate.',
   mapPreview: 'Route preview — the map activates with the Mapbox key.',
   perRun: 'Per run',
   baseFarePerRun: '%{amount} per run',

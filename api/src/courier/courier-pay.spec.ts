@@ -10,6 +10,8 @@ import {
   legDurationMin,
   pinMatches,
   VEHICLE_SPEED_KMH,
+  pickupLegPay,
+  legMinutes,
 } from './courier-pay.js';
 
 describe('courierFare', () => {
@@ -108,3 +110,33 @@ describe('the rates the back office sets', () => {
     expect(earningsOnFare(10.17, -5)).toBe(10.17);
   });
 });
+
+describe('the leg to the shop', () => {
+  const rates = courierRatesOf({ courierBaseFareCad: '4.00', courierPerKmCad: '1.00', courierPerMinCad: '0.25' });
+
+  it('pays its kilometres at the fare’s own rate, without the flat part', () => {
+    // 3 km × 0,90 $ — the courier 3 km from a shop 5 km from its customer is paid for 8.
+    expect(pickupLegPay(3)).toBe(2.7);
+    expect(round2(courierFare(5) + pickupLegPay(3))).toBe(10.7);
+  });
+
+  it('pays its minutes too, once a minute has a price', () => {
+    // 3 × 1.00 + 8 × 0.25
+    expect(pickupLegPay(3, 8, rates)).toBe(5);
+  });
+
+  it('pays nothing for a courier already at the counter, and never a negative leg', () => {
+    expect(pickupLegPay(0)).toBe(0);
+    expect(pickupLegPay(-2, -5, rates)).toBe(0);
+  });
+
+  it('takes Mapbox’s minutes for a car, the vehicle’s speed for a bike or when there are none', () => {
+    expect(legMinutes(3, 'car', 9)).toBe(9);
+    expect(legMinutes(3, 'bike', 9)).toBe(12);
+    expect(legMinutes(3, 'car', null)).toBe(8);
+  });
+});
+
+function round2(value: number): number {
+  return Math.round(value * 100) / 100;
+}

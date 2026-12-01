@@ -40,8 +40,13 @@ export function EarningsSummary({ runs, rangeLabel }: EarningsSummaryProps) {
   const t = useT();
   // The rates the back office holds. The split below is by today's base fare;
   // what a minute pays, when it has a price, sits in the distance line.
-  const { rates } = useDeliveryPricing();
-  const km = runs.reduce((sum, o) => sum + (o.delivery?.distanceKm ?? 0), 0);
+  const { rates, pickupLegPaid } = useDeliveryPricing();
+  // The kilometres that were paid: shop to shopper, and the leg to the shop on
+  // the runs that paid it.
+  const km = runs.reduce(
+    (sum, o) => sum + (o.delivery?.distanceKm ?? 0) + ((o.delivery?.pickupPayCad ?? 0) > 0 ? (o.delivery?.pickupDistanceKm ?? 0) : 0),
+    0
+  );
   const tips = round2(runs.reduce((sum, o) => sum + (o.delivery?.tipCad ?? 0), 0));
   const base = round2(runs.length * rates.baseFareCad);
   const total = round2(runs.reduce((sum, o) => sum + (o.delivery?.earningsCad ?? 0), 0));
@@ -77,6 +82,7 @@ export function EarningsSummary({ runs, rangeLabel }: EarningsSummaryProps) {
               base: formatCad(rates.baseFareCad),
               perKm: formatCad(rates.perKmCad),
             })}
+        {pickupLegPaid ? ` ${t('courier.pickupLegPaid')}` : ''}
       </Text>
     </View>
   );

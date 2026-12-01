@@ -597,6 +597,10 @@ export interface OrderDelivery {
   dropoffEtaMin: number;
   /** Shop -> shopper, in kilometres. What the courier is paid on. */
   distanceKm: number;
+  /** Courier -> shop, in road kilometres, when the run was offered. Absent on a run from before it was kept. */
+  pickupDistanceKm?: number | null;
+  /** What that leg paid, already in `earningsCad`. 0 or absent when it is not paid. */
+  pickupPayCad?: number;
   /**
    * Four digits the shopper reads out, checked by the server. Only in the
    * shopper's view — and a courier's on their own demonstration run.

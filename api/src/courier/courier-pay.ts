@@ -52,10 +52,23 @@ export function courierRatesOf(input: { courierBaseFareCad?: unknown; courierPer
 
 /**
  * Shop-to-shopper only: its road kilometres (the order's route) and minutes.
- * The leg to the shop is the cost of doing business.
+ * The leg to the shop is paid apart, when it is paid — `pickupLegPay`.
  */
 export function courierFare(distanceKm: number, minutes = 0, rates: CourierRates = DEFAULT_COURIER_RATES): number {
   return round2(rates.baseFareCad + Math.max(0, distanceKm) * rates.perKmCad + Math.max(0, minutes) * rates.perMinCad);
+}
+
+/**
+ * What the leg to the shop pays, on top of the fare: its road kilometres and
+ * its minutes at the fare's own rates, without the flat part — that is paid
+ * once per run (migration 0080).
+ *
+ * Sougouba's cost, never the shopper's: nobody knows who will carry an order,
+ * or from where, when it is paid for. Whether the leg is paid at all is
+ * `pickupLegPaid` (`orders/pricing.ts`).
+ */
+export function pickupLegPay(distanceKm: number, minutes = 0, rates: CourierRates = DEFAULT_COURIER_RATES): number {
+  return round2(Math.max(0, distanceKm) * rates.perKmCad + Math.max(0, minutes) * rates.perMinCad);
 }
 
 /**
@@ -103,11 +116,11 @@ export function legDurationMin(distanceKm: number, vehicle: VehicleType): number
 }
 
 /**
- * The shop-to-shopper leg in minutes for this courier: Mapbox's driving time
- * with traffic (the order's route) for a car or a scooter, which ride the same
- * roads; the vehicle's speed for a bike, which does not.
+ * A leg in minutes for this courier — to the shop, or from it to the shopper:
+ * Mapbox's driving time for a car or a scooter, which ride the same roads; the
+ * vehicle's speed for a bike, which does not, or when Mapbox gave no time.
  */
-export function dropoffMinutes(distanceKm: number, vehicle: VehicleType, drivingMin?: number | null): number {
+export function legMinutes(distanceKm: number, vehicle: VehicleType, drivingMin?: number | null): number {
   if (vehicle !== 'bike' && drivingMin != null && drivingMin > 0) return drivingMin;
   return legDurationMin(distanceKm, vehicle);
 }

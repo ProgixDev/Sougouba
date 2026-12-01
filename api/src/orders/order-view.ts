@@ -228,7 +228,7 @@ export async function hydrateOrders(
       db
         .from('order_deliveries')
         .select(
-          'order_id, courier_id, accepted_at, picked_up_at, delivered_at, pickup_eta_min, dropoff_eta_min, distance_km, pin, tip_cad, earnings_cad'
+          'order_id, courier_id, accepted_at, picked_up_at, delivered_at, pickup_eta_min, dropoff_eta_min, distance_km, pin, tip_cad, earnings_cad, pickup_distance_km, pickup_pay_cad'
         )
         .in('order_id', ids)
     ),
@@ -291,6 +291,9 @@ export async function hydrateOrders(
       distanceKm: Number(rest.distanceKm),
       tipCad: Number(rest.tipCad),
       earningsCad: Number(rest.earningsCad),
+      // The leg to the shop: its road kilometres, and what it paid — 0 when it is not paid (migration 0080).
+      pickupDistanceKm: rest.pickupDistanceKm == null ? null : Number(rest.pickupDistanceKm),
+      pickupPayCad: Number(rest.pickupPayCad ?? 0),
       ...(opts.revealPin ? { pin } : {}),
       ...(cardById.has(rest.courierId) ? { courier: cardById.get(rest.courierId) } : {}),
     };
