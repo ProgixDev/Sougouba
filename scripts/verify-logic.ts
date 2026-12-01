@@ -43,6 +43,10 @@ import {
   matchRank,
   withRecentSearch,
 } from '../lib/searchSuggestions';
+import { canCustomerCancel, canMerchantCancel, canReleaseRun, canRequestHandover } from '../lib/cancellation';
+import { pickupPlaceOf } from '../lib/handover';
+import { canCancelAs } from '../api/src/orders/order-status';
+import type { Order, OrderStatus } from '../data/types';
 import { addressSchema } from '../lib/validation/profile';
 import { parseDayMonthYear, shopDocumentsSchema } from '../lib/validation/merchant';
 import { parseTags, productSchema } from '../lib/validation/product';
@@ -194,6 +198,44 @@ for (const status of orderProgression) {
 }
 check('the courier has an action where they have a move', Boolean(courierActionKey('ready')));
 check('no courier action where they have no move', courierActionKey('pending') === null);
+
+// ── who gets a cancel button ─────────────────────────────────────────────────
+// The shop cancels while it holds the bag; once the order is ready a courier is
+// coming for it or has it. The screen used to offer the button on every order
+// in flight, and the server refused it — so the rule is checked against the
+// server's own, status by status: a button the server would refuse is a defect.
+const ALL_STATUSES: OrderStatus[] = [...orderProgression, 'cancelled'];
+const at = (status: OrderStatus) => ({ status }) as Order;
+check('the shop can cancel an order it has not accepted yet', canMerchantCancel(at('pending')));
+check('the shop can cancel while it prepares', canMerchantCancel(at('confirmed')) && canMerchantCancel(at('preparing')));
+check('the shop cannot cancel a ready order', !canMerchantCancel(at('ready')));
+check('the shop cannot cancel an order on the road', !canMerchantCancel(at('out_for_delivery')));
+check('nobody cancels a finished order', !canMerchantCancel(at('delivered')) && !canMerchantCancel(at('cancelled')));
+check('every status is covered', ALL_STATUSES.length === 7, ALL_STATUSES.join());
+for (const status of ALL_STATUSES) {
+  check(`shop cancel button at ${status} matches the server`, canMerchantCancel(at(status)) === canCancelAs(status, 'merchant'));
+  check(`customer cancel button at ${status} matches the server`, canCustomerCancel(at(status)) === canCancelAs(status, 'customer'));
+}
+
+// ── a courier who cannot go on ───────────────────────────────────────────────
+// Before the pickup a run is handed back; with the order in hand the courier
+// says they cannot deliver, once, and Sougouba sends another. Never both.
+const run = (status: OrderStatus, delivery: Partial<NonNullable<Order['delivery']>> | null) => ({ status, delivery }) as Order;
+check('a run not picked up is handed back, not broken down', canReleaseRun(run('ready', {})) && !canRequestHandover(run('ready', {})));
+check('a courier carrying the order can say they cannot go on', canRequestHandover(run('out_for_delivery', { pickedUpAt: '2026-12-01T14:40:00Z' })));
+check('…and can no longer hand the run back', !canReleaseRun(run('out_for_delivery', { pickedUpAt: '2026-12-01T14:40:00Z' })));
+check('it is said once', !canRequestHandover(run('out_for_delivery', { pickedUpAt: '2026-12-01T14:40:00Z', handoverRequestedAt: '2026-12-01T15:00:00Z' })));
+check('a delivered run has nothing to hand over', !canRequestHandover(run('delivered', { pickedUpAt: '2026-12-01T14:40:00Z' })));
+check('an order nobody carries has nobody to say so', !canRequestHandover(run('out_for_delivery', null)));
+// The run taken over is collected where the first courier stands, not at the shop.
+const someShop = { name: 'Marché Teranga', address: { street: '12 rue Test', city: 'Montréal', postalCode: 'H2X 1Y4', lat: 45.5264, lng: -73.7142 } } as never;
+const takenOver = { handover: { at: '', lat: 45.5301, lng: -73.6012, pending: true, from: { fullName: 'Mohamed', phone: null } } } as Order;
+const placed = pickupPlaceOf(takenOver, someShop);
+check('a run taken over is collected where the goods are', placed?.address.lat === 45.5301 && placed?.address.lng === -73.6012 && placed?.name === 'Marché Teranga');
+check('an ordinary run is collected at the shop', pickupPlaceOf({ handover: null } as Order, someShop) === someShop && pickupPlaceOf({} as Order, someShop) === someShop);
+check('a hand-over with no known place falls back to the shop', pickupPlaceOf({ handover: { at: '', lat: null, lng: null, pending: true } } as Order, someShop) === someShop);
+const named = pickupPlaceOf(takenOver, someShop, ((key: string, params?: { name?: string }) => `${key}:${params?.name ?? ''}`) as never);
+check('…and named after the courier who has them, where there is only room for a name', named?.name === 'courier.breakdown.collectFrom:Mohamed' && named?.address.lat === 45.5301);
 
 // ── delivery pay and timing ──────────────────────────────────────────────────
 // Recomputed from the rates, not through the helper, so the assertion fails if

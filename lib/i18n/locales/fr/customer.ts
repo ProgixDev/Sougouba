@@ -240,6 +240,11 @@ export const customer = {
     commentHint: 'Visible par le commerce.',
     submit: 'Envoyer mon avis',
   },
+  /** The courier broke down and another is collecting the order. */
+  handover: {
+    title: 'Un autre livreur prend le relais',
+    body: 'Votre livreur a eu un problème en route. Un autre livreur récupère votre commande et vous l’apporte : vous n’avez rien à faire.',
+  },
   /** An order on the road, past its time: the shopper says it has not come. */
   notReceived: {
     action: 'Je n’ai pas reçu ma commande',

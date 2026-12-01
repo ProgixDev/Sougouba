@@ -12,6 +12,8 @@ import type {
   Address,
   Courier,
   CourierIncident,
+  HandoverReason,
+  HeldOrder,
   ID,
   Order,
   OrderItem,
@@ -489,6 +491,32 @@ export async function saveDeliverySignature(orderId: ID, strokes: SignatureStrok
  */
 export async function releaseRun(orderId: ID, input: { reason: string; note?: string }): Promise<void> {
   await api<{ released: true }>(`/couriers/me/runs/${orderId}/release`, { method: 'POST', body: input });
+}
+
+/**
+ * With the order in hand and no way to deliver it — a breakdown, an accident.
+ * The run stays the courier's; Sougouba is told at once and sends another
+ * courier or cancels. Answers with the run as it now stands.
+ *
+ * Throws when the server refuses, with the server's own sentence.
+ */
+export async function requestHandover(
+  orderId: ID,
+  input: { reason: HandoverReason; note?: string; lat?: number; lng?: number }
+): Promise<Order> {
+  return api<Order>(`/couriers/me/runs/${orderId}/handover`, { method: 'POST', body: input });
+}
+
+/**
+ * The order this courier still holds for another to collect, and who is
+ * coming. Null when there is none — and from a server that does not know.
+ */
+export async function getHeldOrder(): Promise<HeldOrder | null> {
+  try {
+    return (await api<{ held: HeldOrder | null }>('/couriers/me/handover')).held ?? null;
+  } catch {
+    return null;
+  }
 }
 
 export async function reportCourierIssue(

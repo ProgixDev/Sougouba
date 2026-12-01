@@ -974,11 +974,12 @@ export class AdminService {
     // Read apart from the main query on purpose: an embed of a table the
     // database does not have yet fails the whole read, and the order page is
     // the one staff open when something is already going wrong.
-    const [releases, cancelledByName, shopKeepsCad, customerReportedAt] = await Promise.all([
+    const [releases, cancelledByName, shopKeepsCad, customerReportedAt, holder] = await Promise.all([
       this.releasesOf(id),
       row.cancelledById ? this.nameOf(row.cancelledById) : Promise.resolve(null),
       row.status === 'cancelled' ? this.saleKeptOn(id) : Promise.resolve(null),
       row.status === 'out_for_delivery' ? this.customerReportedAt(id) : Promise.resolve(null),
+      row.handoverAt && row.handoverCourierId ? this.courierContact(row.handoverCourierId) : Promise.resolve(null),
     ]);
 
     return {
@@ -1050,6 +1051,17 @@ export class AdminService {
       // The customer said the order had not arrived, while it was on the road (migration 0087).
       customerReportedAt,
 
+      // Its courier broke down and another was sent (migration 0088).
+      handover: row.handoverAt
+        ? {
+            at: row.handoverAt,
+            lat: row.handoverLat == null ? null : Number(row.handoverLat),
+            lng: row.handoverLng == null ? null : Number(row.handoverLng),
+            pending: row.status === 'ready',
+            courier: holder,
+          }
+        : null,
+
       releases,
 
       deliveryAddress: {
@@ -1084,6 +1096,16 @@ export class AdminService {
             tipCad: num(delivery.tipCad),
             earningsCad: num(delivery.earningsCad),
             paidOutAt: delivery.paidOutAt,
+            // The courier said they cannot go on (migration 0088): why, and where they were.
+            handoverRequest: delivery.handoverRequestedAt
+              ? {
+                  at: delivery.handoverRequestedAt,
+                  reason: delivery.handoverReason ?? null,
+                  note: delivery.handoverNote ?? null,
+                  lat: delivery.handoverLat == null ? null : Number(delivery.handoverLat),
+                  lng: delivery.handoverLng == null ? null : Number(delivery.handoverLng),
+                }
+              : null,
             proof: one<any>(delivery.proof)
               ? {
                   method: one<any>(delivery.proof).method,
@@ -1130,7 +1152,7 @@ export class AdminService {
   private async releasesOf(orderId: string): Promise<AdminOrderDetail['releases']> {
     const { data, error } = await this.db
       .from('delivery_releases')
-      .select('reason, note, acceptedAt:accepted_at, pickedUpAt:picked_up_at, releasedAt:released_at, courier:couriers(id, fullName:full_name)')
+      .select('*, courier:couriers(id, fullName:full_name)')
       .eq('order_id', orderId)
       .order('released_at', { ascending: true });
     if (error) return [];
@@ -1140,9 +1162,12 @@ export class AdminService {
         courier: courier ? { id: courier.id, fullName: courier.fullName } : null,
         reason: row.reason,
         note: row.note,
-        acceptedAt: row.acceptedAt,
-        pickedUpAt: row.pickedUpAt,
-        releasedAt: row.releasedAt,
+        acceptedAt: row.accepted_at,
+        pickedUpAt: row.picked_up_at,
+        releasedAt: row.released_at,
+        // Absent from a database older than 0088: nothing was paid for an ended run there.
+        payCad: Number(row.pay_cad ?? 0),
+        doneKm: row.done_km == null ? null : Number(row.done_km),
       };
     });
   }
@@ -1156,6 +1181,14 @@ export class AdminService {
     const row = data as { sale_kept_at?: string | null; share_cad: number | string; refund_cad: number | string } | null;
     if (error || !row?.sale_kept_at) return null;
     return roundCad(Number(row.share_cad) - Number(row.refund_cad));
+  }
+
+  /** A courier's name and phone, for the order page — or null when the file is gone. */
+  private async courierContact(courierId: string): Promise<{ id: string; fullName: string; phone: string | null } | null> {
+    const { data, error } = await this.db.from('couriers').select('id, fullName:full_name, phone').eq('id', courierId).maybeSingle();
+    if (error || !data) return null;
+    const courier = data as { id: string; fullName: string; phone: string | null };
+    return { id: courier.id, fullName: courier.fullName, phone: courier.phone ?? null };
   }
 
   /** When the customer said this order had not arrived, or null. */

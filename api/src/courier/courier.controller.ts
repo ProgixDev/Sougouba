@@ -10,6 +10,7 @@ import { ZodValidationPipe } from '../common/pipes/zod-validation.pipe.js';
 import { CourierChangesService } from './courier-changes.service.js';
 import { CouriersService } from './couriers.service.js';
 import { DeliveryService } from './delivery.service.js';
+import { HandoverService } from './handover.service.js';
 import { DispatchScheduler } from './dispatch.scheduler.js';
 import { DispatchService } from './dispatch.service.js';
 import {
@@ -21,6 +22,7 @@ import {
   locationPingSchema,
   proofUploadSchema,
   releaseRunSchema,
+  requestHandoverSchema,
   setShiftSchema,
   signatureSchema,
   updateCourierSchema,
@@ -32,6 +34,7 @@ import {
   type LocationPingInput,
   type ProofUploadInput,
   type ReleaseRunInput,
+  type RequestHandoverInput,
   type SetShiftInput,
   type SignatureInput,
   type UpdateCourierInput,
@@ -63,6 +66,7 @@ export class CourierController {
     private readonly changes: CourierChangesService,
     private readonly dispatch: DispatchService,
     private readonly delivery: DeliveryService,
+    private readonly handover: HandoverService,
     /**
      * Only ever used for `nudge`, which runs a dispatch tick on hosts with no
      * always-on timer. A no-op on a VPS — see `dispatch.scheduler.ts`.
@@ -269,6 +273,34 @@ export class CourierController {
     // Offer it onward now, for the same reason a decline does.
     await this.dispatcher.nudge();
     return result;
+  }
+
+  /**
+   * With the order in hand and no way to deliver it — a breakdown, an
+   * accident. The run stays the courier's; the team is told at once and
+   * decides: another courier comes for the order, or it is cancelled. Answers
+   * with the run as it now stands.
+   */
+  @Post('me/runs/:orderId/handover')
+  @HttpCode(200)
+  async requestHandover(
+    @CurrentUser() userId: string,
+    @Param('orderId', ParseUUIDPipe) orderId: string,
+    @Body(new ZodValidationPipe(requestHandoverSchema)) body: RequestHandoverInput
+  ) {
+    const courierId = await this.couriers.courierIdFor(userId);
+    await this.handover.request(courierId, orderId, body);
+    return this.delivery.run(courierId, orderId);
+  }
+
+  /**
+   * The order this courier still holds for another to collect, after the back
+   * office sent one — and who is coming. `null` when there is none.
+   */
+  @Get('me/handover')
+  async heldOrder(@CurrentUser() userId: string) {
+    const courierId = await this.couriers.courierIdFor(userId);
+    return { held: await this.handover.heldBy(courierId) };
   }
 
   @Post('me/runs/:orderId/issue')

@@ -27,7 +27,7 @@ export interface PayoutCardProps {
 export function PayoutCard({ payouts }: PayoutCardProps) {
   const t = useT();
   const colors = useThemeColors();
-  const { state, pendingCad, pendingRuns, nextPayoutOn, setUp, settingUp, error } = payouts;
+  const { state, pendingCad, pendingRuns, interruptedCad, nextPayoutOn, setUp, settingUp, error } = payouts;
   // The day the back office sets, from the server; this phone's own guess only until it answers.
   const nextDay = nextPayoutOn ? `${nextPayoutOn}T12:00:00` : nextPayoutDate().toISOString();
 
@@ -48,6 +48,12 @@ export function PayoutCard({ payouts }: PayoutCardProps) {
             {formatDate(nextDay)}
             {pendingRuns > 0 ? ` · ${t('courier.runCount', { count: pendingRuns })}` : ''}
           </Text>
+          {/* Why the amount is more than the delivered runs add up to. */}
+          {interruptedCad > 0 ? (
+            <Text variant="caption" tone="muted" className="text-[11px] leading-[15px]">
+              {t('courier.breakdown.interruptedPay', { amount: formatCad(interruptedCad) })}
+            </Text>
+          ) : null}
         </View>
         {pendingCad === null ? (
           <Skeleton width={72} height={22} radius={8} />

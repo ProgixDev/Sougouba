@@ -319,7 +319,21 @@ export interface AdminOrderDetail {
     acceptedAt: string;
     pickedUpAt: string | null;
     releasedAt: string;
+    /** What the ended run pays: the distance done before a breakdown. Absent from an older API. */
+    payCad?: number;
+    doneKm?: number | null;
   }[];
+  /**
+   * The order's courier broke down and another was sent: where the goods were,
+   * who had them, and — `pending` — whether they still wait there. Absent from an older API.
+   */
+  handover?: {
+    at: string;
+    lat: number | null;
+    lng: number | null;
+    pending: boolean;
+    courier: { id: ID; fullName: string; phone: string | null } | null;
+  } | null;
   deliveryAddress: { label: string; street: string; city: string; postalCode: string; lat: number; lng: number };
   /** Copied from the address at checkout; absent from an API older than migration 0050. */
   deliveryInstructions?: { unit: string | null; doorCode: string | null; notes: string | null; dropoff: 'hand' | 'door' };
@@ -335,6 +349,8 @@ export interface AdminOrderDetail {
     tipCad: number;
     earningsCad: number;
     paidOutAt: string | null;
+    /** The courier said they cannot go on — a breakdown, an accident — and where they were. Absent from an older API. */
+    handoverRequest?: { at: string; reason: string | null; note: string | null; lat: number | null; lng: number | null } | null;
     proof: { method: string; imagePath: string | null; note: string | null; at: string } | null;
   } | null;
   dispute: {

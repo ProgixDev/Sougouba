@@ -66,6 +66,7 @@ export const business = {
     noDisputes: 'Aucun litige',
     noOrders: 'Aucune commande',
     awaitingCourier: 'En attente d’un livreur',
+    handover: 'Le livreur a eu un problème : un autre récupère la commande auprès de lui.',
     delivering: 'Livraison en cours',
     courierEta: 'Arrive dans environ %{minutes} min',
     cancelTitle: 'Annuler la commande ?',
@@ -180,6 +181,10 @@ export const business = {
     toPrepare: 'À préparer',
     reportedByCourier: 'Signalé par le livreur',
     cancelOrder: 'Annuler la commande',
+    /** Once the order is ready: where the cancel button was. */
+    cannotCancel: 'Une commande prête ne peut plus être annulée ici : un livreur vient la chercher ou l’a déjà. En cas de problème, prévenez Sougouba.',
+    seeReport: 'Voir mon signalement',
+    statusRefused: 'Commande non modifiée',
     courier: 'Livreur',
     reportAction: 'Signaler un problème à Sougouba',
     reportHint: 'Livreur, client ou paiement : l’équipe Sougouba vous répond.',

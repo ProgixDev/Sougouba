@@ -1,16 +1,16 @@
 import { router, useFocusEffect } from 'expo-router';
 import { Hourglass, PackageX, Power, Wallet } from 'lucide-react-native';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { StyleSheet, View, type LayoutChangeEvent } from 'react-native';
 
-import { CourierGate, CourierHeader, CourierSetupCard, MissionSheet, OfferCard } from '@/components/courier';
+import { CourierGate, CourierHeader, CourierSetupCard, HeldOrderCard, MissionSheet, OfferCard } from '@/components/courier';
 import { dialog } from '@/lib/dialog';
 import { useT } from '@/lib/i18n/useT';
 import { DeliveryMap } from '@/components/map';
 import { Text } from '@/components/ui';
 import { couriersApi, ordersApi, vendorsApi } from '@/data/api';
 import { ApiError } from '@/data/http';
-import type { Order, Vendor } from '@/data/types';
+import type { HeldOrder, Order, Vendor } from '@/data/types';
 import { useCourierEarnings } from '@/hooks/useCourierEarnings';
 import { useCourierProfile } from '@/hooks/useCourierProfile';
 import { useCourierPhoto } from '@/hooks/useCourierPhoto';
@@ -19,6 +19,7 @@ import { useDeliveryProgress } from '@/hooks/useDeliveryProgress';
 import { useDispatchEngine } from '@/hooks/useDispatchEngine';
 import { useOwnPosition } from '@/hooks/useOwnPosition';
 import { useTabBarInset } from '@/hooks/useTabBarInset';
+import { pickupPlaceOf } from '@/lib/handover';
 import { nextStatusFor } from '@/lib/orderStatus';
 import { dynamicRoutes } from '@/lib/routes';
 import { useDispatchStore } from '@/store/useDispatchStore';
@@ -72,7 +73,35 @@ export default function MissionsScreen() {
   // The courier's real position while they are working — online and waiting,
   // or carrying a run. Off shift the GPS is left alone.
   const own = useOwnPosition(online || Boolean(activeOrderId));
-  const progress = useDeliveryProgress(order, vendor, courier, own);
+  // A run taken over from a courier who broke down is collected where they
+  // stand, and named after them: the sheet and the map only know a pickup.
+  const pickupPlace = useMemo(() => pickupPlaceOf(order, vendor, t), [order, vendor, t]);
+  const progress = useDeliveryProgress(order, pickupPlace, courier, own);
+
+  // The other end of a hand-over: this courier's run was ended by a breakdown
+  // and they still have the bag. Asked for while nothing else is on screen —
+  // on arriving here, and every so often, since who is coming changes.
+  const [held, setHeld] = useState<HeldOrder | null>(null);
+  const idle = courier?.status === 'approved' && !activeOrderId;
+  useFocusEffect(
+    useCallback(() => {
+      if (!idle) {
+        setHeld(null);
+        return;
+      }
+      let active = true;
+      const read = () =>
+        void ordersApi.getHeldOrder().then((found) => {
+          if (active) setHeld(found);
+        });
+      read();
+      const timer = setInterval(read, HELD_ORDER_POLL_MS);
+      return () => {
+        active = false;
+        clearInterval(timer);
+      };
+    }, [idle])
+  );
 
   // The offer names a shop; the card needs the shop's name.
   useEffect(() => {
@@ -275,6 +304,12 @@ export default function MissionsScreen() {
           pointerEvents="box-none"
           onLayout={(e: LayoutChangeEvent) => setDockHeight(e.nativeEvent.layout.height)}
         >
+          {/* Still holding an order whose run was ended: said above whatever else is docked. */}
+          {held && !order ? (
+            <View className="mb-3">
+              <HeldOrderCard held={held} />
+            </View>
+          ) : null}
           {/* The run outranks the offer. The dispatcher will not offer anything
               while one is active, so an offer sitting here alongside a run is
               by definition stale — the engine clears it within a tick, and
@@ -282,7 +317,7 @@ export default function MissionsScreen() {
           {order ? (
             <MissionSheet
               order={order}
-              vendor={vendor}
+              vendor={pickupPlace}
               progress={progress}
               onOpen={() =>
                 router.push({ pathname: dynamicRoutes.courierDelivery, params: { id: order.id } })
@@ -310,6 +345,9 @@ export default function MissionsScreen() {
     </View>
   );
 }
+
+/** How often the app asks whether a courier still holds an order, and who is coming for it. */
+const HELD_ORDER_POLL_MS = 15_000;
 
 /**
  * Why nothing is happening.

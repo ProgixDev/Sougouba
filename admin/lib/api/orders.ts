@@ -80,6 +80,24 @@ export async function cancelOrder(id: ID, reason: string, decisions: Cancellatio
   return apiPost<CancellationOutcome>(`/admin/orders/${id}/cancel`, { reason, ...decisions });
 }
 
+/** What sending another courier did: whose run ended, what it pays, and the road left for the next one. */
+export interface HandoverOutcome {
+  courierId: ID;
+  payCad: number;
+  doneKm: number;
+  leftKm: number;
+}
+
+/**
+ * Send another courier for an order whose courier cannot go on. The first run
+ * ends, paid for the distance done; the order goes back to the search, to be
+ * collected where that courier is. Audited. Refused (409) when the order is
+ * not on the road, or when nobody knows where the courier is.
+ */
+export async function handOverOrder(id: ID): Promise<HandoverOutcome> {
+  return apiPost<HandoverOutcome>(`/admin/orders/${id}/handover`, {});
+}
+
 /** A packed order no courier has taken. */
 export interface StalledOrder {
   orderId: ID;
@@ -92,6 +110,8 @@ export interface StalledOrder {
   alerted: boolean;
   /** Couriers offered the run so far. 0 means nobody was even in range. */
   offers: number;
+  /** The goods are with a courier who broke down, not at the shop: another is being looked for. Absent from an older API. */
+  handover?: boolean;
 }
 
 /**
@@ -171,6 +191,9 @@ export interface LateDelivery {
   hasOpenIssue: boolean;
   /** The customer said the order has not arrived. Listed then whatever its lateness. Absent from an older API. */
   customerReported?: boolean;
+  /** The courier said they cannot go on (a breakdown, an accident). Listed then whatever its lateness. */
+  handoverRequested?: boolean;
+  handoverReason?: string | null;
 }
 
 /**

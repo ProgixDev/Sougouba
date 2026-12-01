@@ -516,6 +516,34 @@ export interface Order {
    * commissions were recorded.
    */
   shopShare?: ShopShare | null;
+  /** Its courier broke down and another was sent. Null otherwise; absent from an older server. */
+  handover?: OrderHandover | null;
+}
+
+/** Why a courier with the order in hand cannot go on. The API's list (`HANDOVER_REASONS`); labels in `lib/cancellation.ts`. */
+export type HandoverReason = 'breakdown' | 'accident' | 'other';
+
+/**
+ * An order whose courier broke down, for which Sougouba sent another: where
+ * the goods were handed over, and — `pending` — whether they still wait there
+ * for the next courier. `from` is who has them, sent only to the courier
+ * coming to collect them.
+ */
+export interface OrderHandover {
+  at: string;
+  lat: number | null;
+  lng: number | null;
+  pending: boolean;
+  from?: { fullName: string; phone: string | null };
+}
+
+/** What a courier still holds for another to collect, after their run was ended by a breakdown. */
+export interface HeldOrder {
+  orderId: ID;
+  vendorName: string;
+  since: string;
+  /** The courier who accepted the hand-over, once one has. */
+  takenBy: { fullName: string; phone: string | null } | null;
 }
 
 /** The shop's part of one order — `api/src/orders/order-view.ts`. */
@@ -692,6 +720,13 @@ export interface OrderDelivery {
   notReceivedFrom?: string;
   /** When the shopper said it had not arrived. The team was told then. */
   customerReportedAt?: string | null;
+  /**
+   * When the courier carrying the order said they cannot go on — a breakdown,
+   * an accident — and why. The run is still theirs: Sougouba sends another
+   * courier or cancels the order.
+   */
+  handoverRequestedAt?: string | null;
+  handoverReason?: HandoverReason | null;
   /** Shop -> shopper, in kilometres. What the courier is paid on. */
   distanceKm: number;
   /** Courier -> shop, in road kilometres, when the run was offered. Absent on a run from before it was kept. */

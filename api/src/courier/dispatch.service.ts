@@ -265,15 +265,39 @@ export class DispatchService {
    * a deploy and migration 0073 — is offered on the straight line rather than
    * not offered at all.
    */
-  private async orderRoute(orderId: string): Promise<{ km: number | null; min: number | null; fareCad: number | null }> {
+  private async orderRoute(
+    orderId: string
+  ): Promise<{ km: number | null; min: number | null; fareCad: number | null; handoverFrom: string | null }> {
     const { data, error } = await this.db
       .from('orders')
-      .select('km:delivery_distance_km, min:delivery_duration_min, fare:courier_fare_cad')
+      .select(
+        `km:delivery_distance_km, min:delivery_duration_min, fare:courier_fare_cad,
+         handoverAt:handover_at, handoverKm:handover_distance_km, handoverMin:handover_duration_min, handoverFrom:handover_courier_id`
+      )
       .eq('id', orderId)
       .maybeSingle();
-    if (error || !data) return { km: null, min: null, fareCad: null };
-    const row = data as { km: number | string | null; min: number | null; fare: number | string | null };
-    return { km: row.km == null ? null : Number(row.km), min: row.min ?? null, fareCad: row.fare == null ? null : Number(row.fare) };
+    if (error || !data) return { km: null, min: null, fareCad: null, handoverFrom: null };
+    const row = data as {
+      km: number | string | null;
+      min: number | null;
+      fare: number | string | null;
+      handoverAt?: string | null;
+      handoverKm?: number | string | null;
+      handoverMin?: number | null;
+      handoverFrom?: string | null;
+    };
+    // Handed over after a breakdown (migration 0088): what is left to ride is
+    // the road from where the goods are, not the order's — and it is paid at
+    // today's rates on those kilometres, the order's fare being the whole trip's.
+    if (row.handoverAt) {
+      return {
+        km: row.handoverKm == null ? null : Number(row.handoverKm),
+        min: row.handoverMin ?? null,
+        fareCad: null,
+        handoverFrom: row.handoverFrom ?? null,
+      };
+    }
+    return { km: row.km == null ? null : Number(row.km), min: row.min ?? null, fareCad: row.fare == null ? null : Number(row.fare), handoverFrom: null };
   }
 
   /**
@@ -299,7 +323,8 @@ export class DispatchService {
            estimatedEarningsCad:estimated_earnings_cad,
            vendors!inner(vendorName:name),
            orders!inner(deliveryAddressStreet:delivery_address_street,
-                        deliveryAddressCity:delivery_address_city)`
+                        deliveryAddressCity:delivery_address_city,
+                        handoverAt:handover_at)`
         )
         .eq('courier_id', courierId)
         .is('outcome', null)
@@ -323,6 +348,8 @@ export class DispatchService {
         estimatedEarningsCad: Number(r.estimatedEarningsCad),
         deliveryAddressStreet: order?.deliveryAddressStreet,
         deliveryAddressCity: order?.deliveryAddressCity,
+        // The order is collected from a courier who broke down, not at the shop (migration 0088).
+        handover: Boolean(order?.handoverAt),
       };
     });
   }
@@ -368,8 +395,8 @@ export class DispatchService {
     // and silently coerce.
     if (Date.parse(offer.expiresAt) <= Date.now()) throw new ConflictException(both('Cette offre a expiré', 'This offer has expired'));
 
-    const courier = await unwrap<{ vehicle: string }>(
-      this.db.from('couriers').select('vehicle').eq('id', courierId).single()
+    const courier = await unwrap<{ vehicle: string; fullName: string }>(
+      this.db.from('couriers').select('vehicle, fullName:full_name').eq('id', courierId).single()
     );
 
     const toPickup = Number(offer.distanceToPickupKm);
@@ -413,6 +440,9 @@ export class DispatchService {
         throw unexpectedDbError(error);
       }
     );
+
+    // A hand-over: the courier who still has the goods is told who is coming for them.
+    if (route.handoverFrom) await this.notify.handoverTaken(orderId, route.handoverFrom, courier.fullName);
 
     return { orderId, delivery: await this.deliveryFor(orderId) };
   }

@@ -84,6 +84,8 @@ export const dynamicRoutes = {
   /** A customer who does not answer the door: write, wait, leave the order there with a photo. */
   courierAbsent: '/(courier)/absent/[id]',
   courierRelease: '/(courier)/release/[id]',
+  /** With the order in hand and no way to deliver it: a breakdown, an accident. */
+  courierBreakdown: '/(courier)/breakdown/[id]',
   /** The order's chat, from either end. Push notifications open these same paths. */
   customerChat: '/(customer)/chat/[id]',
   courierChat: '/(courier)/chat/[id]',

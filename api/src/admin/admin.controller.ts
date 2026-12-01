@@ -97,6 +97,7 @@ import {
   type UserQuery,
 } from './dto/admin.dto.js';
 import { RefundsService } from './refunds.service.js';
+import { HandoverService } from '../courier/handover.service.js';
 import { OrderCancellationService } from '../orders/order-cancellation.service.js';
 import { ReceiptsService } from '../orders/receipts/receipts.service.js';
 import { StalledOrdersService } from '../orders/stalled-orders.service.js';
@@ -153,6 +154,7 @@ export class AdminController {
     private readonly adminAccounts: AdminAccountsService,
     private readonly receipts: ReceiptsService,
     private readonly cancellation: OrderCancellationService,
+    private readonly handover: HandoverService,
     private readonly stalledOrders: StalledOrdersService,
     private readonly subscriptionEnforcement: SubscriptionEnforcementService,
     private readonly connect: ConnectService
@@ -943,6 +945,23 @@ export class AdminController {
     @Body(new ZodValidationPipe(cancelOrderAdminSchema)) body: CancelOrderAdminInput
   ) {
     return this.cancellation.byAdmin(adminId, orderId, body.reason, { shopKeepsSale: body.shopKeepsSale, courierAtFault: body.courierAtFault });
+  }
+
+  /**
+   * Send another courier for an order whose courier cannot go on — a
+   * breakdown, an accident. The first run ends, paid for the distance done;
+   * the order goes back to dispatch, to be collected where that courier is.
+   * Audited as `order.handover`.
+   *
+   * Under `courier_issues.resolve`: it is the answer to a courier's problem,
+   * and moves nobody's money but the courier's own pay. Cancelling instead is
+   * the route above, and its permission.
+   */
+  @RequirePermission('courier_issues.resolve')
+  @Post('orders/:orderId/handover')
+  @HttpCode(200)
+  handOver(@CurrentUser() adminId: string, @Param('orderId', ParseUUIDPipe) orderId: string) {
+    return this.handover.sendAnotherCourier(adminId, orderId);
   }
 
   // ── receipts ──────────────────────────────────────────────────────────────

@@ -53,6 +53,11 @@ export const status: Shape<typeof fr> = {
     no_courier: 'No courier available',
     shop_no_response: 'The shop did not respond in time',
   },
+  handoverReason: {
+    breakdown: 'breakdown or flat tyre',
+    accident: 'accident',
+    other: 'another reason',
+  },
   releaseReason: {
     vehicle_problem: 'Vehicle problem',
     too_far: 'Too far',
@@ -62,6 +67,7 @@ export const status: Shape<typeof fr> = {
     order_cancelled: 'Order cancelled',
     no_show: 'Did not come to pick up the order',
     not_delivered: 'Picked up the order and did not deliver it',
+    breakdown: 'Could not finish the delivery',
   },
   courierIssueReason: {
     customer_absent: 'Customer absent',

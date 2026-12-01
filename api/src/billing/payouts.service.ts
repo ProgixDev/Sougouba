@@ -54,9 +54,16 @@ export class PayoutsService {
         .not('delivered_at', 'is', null)
         .is('paid_out_at', null)
     );
+    // Runs a breakdown interrupted, paid for the distance done (migration
+    // 0088): owed like the others, and said apart so the courier can see why
+    // the amount is more than their delivered runs add up to. Nothing of them
+    // against a database that has no such pay yet.
+    const interrupted = await this.db.from('delivery_releases').select('pay_cad').eq('courier_id', courierId).gt('pay_cad', 0).is('paid_out_at', null);
+    const interruptedCad = interrupted.error ? 0 : (interrupted.data ?? []).reduce((sum, r) => sum + Number(r.pay_cad), 0);
     return {
-      pendingCad: rows.reduce((sum, r) => sum + Number(r.earningsCad), 0),
+      pendingCad: roundCad(rows.reduce((sum, r) => sum + Number(r.earningsCad), 0) + interruptedCad),
       runCount: rows.length,
+      interruptedCad: roundCad(interruptedCad),
     };
   }
 
@@ -176,14 +183,11 @@ export class PayoutsService {
 
         try {
           // Only now. The same `paid_out_at is null` predicate, so a run that
-          // somehow got settled between the roll-up and here is not re-stamped.
-          await unwrap(
-            this.db
-              .from('order_deliveries')
-              .update({ paid_out_at: now.toISOString(), stripe_transfer_id: transferId })
-              .eq('courier_id', row.courier_id)
-              .not('delivered_at', 'is', null)
-              .is('paid_out_at', null)
+          // somehow got settled between the roll-up and here is not re-stamped —
+          // and delivered runs and interrupted ones (migration 0088) in one
+          // write, so neither is paid twice because the other's stamp failed.
+          await unwrapRpc<number>(
+            this.db.rpc('payout_stamp_paid', { p_courier_id: row.courier_id, p_paid_at: now.toISOString(), p_transfer_id: transferId })
           );
         } catch (error) {
           this.logger.error(`Courier ${row.courier_id} paid by ${transferId} but the runs were not stamped: ${String(error)}`);

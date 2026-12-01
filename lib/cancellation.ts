@@ -1,4 +1,4 @@
-import type { CustomerCancelReason, Order, RunReleaseReason } from '@/data/types';
+import type { CustomerCancelReason, HandoverReason, Order, RunReleaseReason } from '@/data/types';
 import type { MessageKey } from '@/lib/i18n';
 
 /**
@@ -33,6 +33,20 @@ export function canCustomerCancel(order: Order): boolean {
 }
 
 /**
+ * The shop may cancel while it still holds the bag: until it marks the order
+ * ready. From there a courier is on the way to it, or carrying it, and ending
+ * the order is the back office's to decide — the shop reports the problem
+ * (`canReportShopIssue`) instead.
+ *
+ * ⚠️ The server's rule (`canCancelAs(status, 'merchant')` in the API). The
+ * screen used to offer the button on every order in flight, and the server
+ * refused it on a ready one.
+ */
+export function canMerchantCancel(order: Order): boolean {
+  return order.status === 'pending' || order.status === 'confirmed' || order.status === 'preparing';
+}
+
+/**
  * Whether the shopper is offered « Je n’ai pas reçu ma commande ».
  *
  * Only on an order the courier has, once it is late — the server says from
@@ -59,6 +73,23 @@ export function runReleaseReasonKey(reason: RunReleaseReason): MessageKey {
  */
 export function canReleaseRun(order: Order): boolean {
   return order.status === 'ready' && Boolean(order.delivery) && !order.delivery?.pickedUpAt;
+}
+
+/** Why a courier who has the order cannot go on, in the order they are offered. Labels: `domain.handoverReason.*`. */
+export const handoverReasons: HandoverReason[] = ['breakdown', 'accident', 'other'];
+
+export function handoverReasonKey(reason: HandoverReason): MessageKey {
+  return `domain.handoverReason.${reason}` as MessageKey;
+}
+
+/**
+ * A courier who has picked the order up and cannot deliver it — a breakdown,
+ * an accident — says so, once. Before the pickup the run is simply handed
+ * back (`canReleaseRun`); here the goods are in their hands, so Sougouba sends
+ * another courier to collect them, or cancels the order.
+ */
+export function canRequestHandover(order: Order): boolean {
+  return order.status === 'out_for_delivery' && Boolean(order.delivery?.pickedUpAt) && !order.delivery?.handoverRequestedAt;
 }
 
 /** "Cancelled by …", as one line. Falls back to a plain "cancelled" on an order that never recorded who. */

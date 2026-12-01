@@ -1,7 +1,7 @@
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
-import { DoorClosed, DoorOpen, Hand, KeyRound, MapPin, MessageSquare, Navigation, NotebookPen, Store, TriangleAlert, Undo2 } from 'lucide-react-native';
-import { useCallback, useState } from 'react';
-import { Pressable, ScrollView, View } from 'react-native';
+import { Bike, DoorClosed, DoorOpen, Hand, KeyRound, MapPin, MessageSquare, Navigation, NotebookPen, Phone, Store, TriangleAlert, Undo2, Wrench } from 'lucide-react-native';
+import { useCallback, useMemo, useState } from 'react';
+import { Linking, Pressable, ScrollView, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { DeliveryMap } from '@/components/map';
@@ -13,8 +13,9 @@ import { useDeliveryProgress } from '@/hooks/useDeliveryProgress';
 import { useItinerary } from '@/hooks/useItinerary';
 import { useOrderChatUnread } from '@/hooks/useOrderChatUnread';
 import { useOwnPosition } from '@/hooks/useOwnPosition';
-import { canReleaseRun } from '@/lib/cancellation';
+import { canReleaseRun, canRequestHandover } from '@/lib/cancellation';
 import { formatCad } from '@/lib/format';
+import { pickupPlaceOf } from '@/lib/handover';
 import { useT } from '@/lib/i18n/useT';
 import { formatDistance } from '@/lib/geo';
 import { courierActionKey, nextStatusFor } from '@/lib/orderStatus';
@@ -47,7 +48,12 @@ export default function CourierDeliveryScreen() {
   const [busy, setBusy] = useState(false);
 
   const own = useOwnPosition(Boolean(order?.delivery) && order?.status !== 'delivered' && order?.status !== 'cancelled');
-  const progress = useDeliveryProgress(order, vendor, courier, own);
+  // A run taken over from a courier who broke down: the order is collected
+  // where they stand, not at the shop — so that place is this run's pickup,
+  // for the map, the route and the itinerary alike.
+  const handover = order?.handover && order.handover.lat != null && order.handover.lng != null ? order.handover : null;
+  const pickupPlace = useMemo(() => pickupPlaceOf(order, vendor), [order, vendor]);
+  const progress = useDeliveryProgress(order, pickupPlace, courier, own);
   const running = Boolean(order?.delivery) && order?.status !== 'delivered' && order?.status !== 'cancelled';
   const chatUnread = useOrderChatUnread('courier', order?.id, running);
 
@@ -89,7 +95,6 @@ export default function CourierDeliveryScreen() {
   const actionKey = order ? courierActionKey(order.status) : null;
   const actionLabel = actionKey ? t(actionKey) : null;
   const towardsShop = progress?.phase === 'to_pickup' || progress?.phase === 'awaiting_pickup';
-  const target = towardsShop ? vendor?.address : order?.deliveryAddress;
 
   return (
     <SafeAreaView className="flex-1 bg-background" edges={['top', 'bottom']}>
@@ -128,19 +133,59 @@ export default function CourierDeliveryScreen() {
             </View>
 
             <View className="px-5 gap-5">
-              <Stop
-                icon={Store}
-                tint={colors.primary}
-                active={Boolean(towardsShop)}
-                title={vendor?.name ?? t('common.genericShop')}
-                lines={[vendor?.address.street ?? '', `${vendor?.address.city ?? ''}`]}
-                etaMin={towardsShop ? (progress?.etaMin ?? undefined) : undefined}
-                onNavigate={
-                  vendor
-                    ? () => itinerary({ lat: vendor.address.lat, lng: vendor.address.lng, label: vendor.name })
-                    : undefined
-                }
-              />
+              {handover ? (
+                // Collected from a courier, not at a counter: who, and that the shop is not where to go.
+                <>
+                  <Stop
+                    icon={Bike}
+                    tint={colors.primary}
+                    active={Boolean(towardsShop)}
+                    title={
+                      handover.from
+                        ? t('courier.breakdown.collectFrom', { name: handover.from.fullName })
+                        : t('courier.breakdown.collectFromCourier')
+                    }
+                    lines={[t('courier.breakdown.collectHint'), vendor?.name ?? '']}
+                    etaMin={towardsShop ? (progress?.etaMin ?? undefined) : undefined}
+                    onNavigate={
+                      pickupPlace
+                        ? () =>
+                            itinerary({
+                              lat: pickupPlace.address.lat,
+                              lng: pickupPlace.address.lng,
+                              label: handover.from?.fullName ?? pickupPlace.name,
+                            })
+                        : undefined
+                    }
+                  />
+                  {towardsShop && handover.from?.phone ? (
+                    <Pressable
+                      accessibilityRole="button"
+                      onPress={() => void Linking.openURL(`tel:${(handover.from?.phone ?? '').replace(/\s/g, '')}`)}
+                      className="flex-row items-center gap-2.5 rounded-2xl bg-card p-4 active:opacity-80"
+                    >
+                      <Phone size={16} color={colors.primary} strokeWidth={2} />
+                      <Text variant="caption" weight="semibold" className="flex-1 text-[14px]">
+                        {t('courier.breakdown.call', { name: handover.from.fullName })}
+                      </Text>
+                    </Pressable>
+                  ) : null}
+                </>
+              ) : (
+                <Stop
+                  icon={Store}
+                  tint={colors.primary}
+                  active={Boolean(towardsShop)}
+                  title={vendor?.name ?? t('common.genericShop')}
+                  lines={[vendor?.address.street ?? '', `${vendor?.address.city ?? ''}`]}
+                  etaMin={towardsShop ? (progress?.etaMin ?? undefined) : undefined}
+                  onNavigate={
+                    vendor
+                      ? () => itinerary({ lat: vendor.address.lat, lng: vendor.address.lng, label: vendor.name })
+                      : undefined
+                  }
+                />
+              )}
 
               <Stop
                 icon={MapPin}
@@ -271,6 +316,38 @@ export default function CourierDeliveryScreen() {
                     </Text>
                   </View>
                 </Pressable>
+              ) : null}
+
+              {/* With the order in hand and no way to deliver it: Sougouba sends
+                  another courier for it. Said once — after that, what to do meanwhile. */}
+              {canRequestHandover(order) ? (
+                <Pressable
+                  accessibilityRole="button"
+                  onPress={() => router.push({ pathname: dynamicRoutes.courierBreakdown, params: { id: order.id } })}
+                  className="flex-row items-center gap-2.5 rounded-2xl border border-border p-4 active:bg-muted"
+                >
+                  <Wrench size={16} color={colors.mutedForeground} strokeWidth={2} />
+                  <View className="flex-1 gap-0.5">
+                    <Text variant="caption" tone="muted" className="text-[13px]">
+                      {t('courier.breakdown.action')}
+                    </Text>
+                    <Text variant="caption" tone="muted" className="text-[11px] leading-[15px]">
+                      {t('courier.breakdown.actionHint')}
+                    </Text>
+                  </View>
+                </Pressable>
+              ) : order.status === 'out_for_delivery' && order.delivery.handoverRequestedAt ? (
+                <View className="flex-row items-start gap-2.5 rounded-2xl bg-card p-4">
+                  <Wrench size={16} color={colors.primary} strokeWidth={2} />
+                  <View className="flex-1 gap-0.5">
+                    <Text variant="caption" weight="bold" className="text-[13px]">
+                      {t('courier.breakdown.reportedTitle')}
+                    </Text>
+                    <Text variant="caption" tone="muted" className="text-[12px] leading-[17px]">
+                      {t('courier.breakdown.reportedBody')}
+                    </Text>
+                  </View>
+                </View>
               ) : null}
 
               {/* Reported already: the same screen is then the conversation with Sougouba. */}

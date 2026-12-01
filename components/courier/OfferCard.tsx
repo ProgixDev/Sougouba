@@ -145,6 +145,12 @@ export function OfferCard({
             <Text variant="caption" tone="muted" className="text-[12px]">
               {t('courier.offer.toPickup', { distance: formatDistance(offer.distanceToPickupKm) })}
             </Text>
+            {/* Not at the shop: with a courier who broke down — said before the courier accepts. */}
+            {offer.handover ? (
+              <Text variant="caption" weight="semibold" className="text-[12px] leading-[16px]" style={{ color: colors.secondary }}>
+                {t('courier.breakdown.offerBadge')}
+              </Text>
+            ) : null}
           </View>
         </View>
 

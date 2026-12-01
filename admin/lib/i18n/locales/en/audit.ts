@@ -48,6 +48,7 @@ export const audit: Shape<typeof fr> = {
     courier_issue_message: 'Message to a courier on their incident',
     order_refund: 'Order refunded',
     order_cancel: 'Order cancelled',
+    order_handover: 'Another courier sent',
     order_receipt_resend: 'Receipt resent',
     settings_update: 'Settings changed',
     specialty_create: 'Specialty added',

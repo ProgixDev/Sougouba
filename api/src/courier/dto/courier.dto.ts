@@ -296,6 +296,29 @@ export const releaseRunSchema = z
 
 export type ReleaseRunInput = z.infer<typeof releaseRunSchema>;
 
+/**
+ * Why a courier who has the order cannot go on (migration 0088). Not the
+ * reasons for handing a run back: by now the goods are in their hands, and
+ * « too far » is no longer an answer.
+ */
+export const HANDOVER_REASONS = ['breakdown', 'accident', 'other'] as const;
+
+export const requestHandoverSchema = z
+  .object({
+    reason: z.enum(HANDOVER_REASONS, { message: bothText('Choisissez un motif', 'Choose a reason') }),
+    note: z.string().trim().max(500, bothText('Trop long', 'Too long')).optional(),
+    // Where the phone says it is. Both or neither; without them the last position reported on the run is used.
+    lat: z.number().min(-90).max(90).optional(),
+    lng: z.number().min(-180).max(180).optional(),
+  })
+  .superRefine((value, ctx) => {
+    if (value.reason === 'other' && (value.note ?? '').length < 5) {
+      ctx.addIssue({ code: 'custom', path: ['note'], message: bothText('Précisez le motif en quelques mots', 'Give the reason in a few words') });
+    }
+  });
+
+export type RequestHandoverInput = z.infer<typeof requestHandoverSchema>;
+
 /** A courier's message on the incident they reported, while it is open (migration 0085). */
 export const courierIssueMessageSchema = z.object({
   body: z

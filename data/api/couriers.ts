@@ -386,7 +386,7 @@ export async function getPayoutStatus(): Promise<PayoutStatus> {
  * transfer carries — and that transfer's day, `yyyy-mm-dd`, as the back office
  * sets it. The day is absent from a server older than that setting.
  */
-export async function getPendingPayout(): Promise<{ pendingCad: number; runCount: number; nextPayoutOn?: string }> {
+export async function getPendingPayout(): Promise<{ pendingCad: number; runCount: number; nextPayoutOn?: string; interruptedCad?: number }> {
   return api('/couriers/me/payouts/pending');
 }
 

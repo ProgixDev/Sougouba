@@ -34,6 +34,7 @@ export type AdminAction =
   | 'settings.update'
   | 'order.refund'
   | 'order.cancel'
+  | 'order.handover'
   | 'order.receipt_resend'
   | 'user.block'
   | 'user.unblock'
@@ -79,6 +80,8 @@ export const ADMIN_ACTIONS: AdminAction[] = [
   'settings.update',
   'order.refund',
   'order.cancel',
+  // Another courier sent for an order whose courier cannot go on — written by `admin_delivery_handover`.
+  'order.handover',
   'order.receipt_resend',
   'user.block',
   'user.unblock',

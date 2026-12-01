@@ -108,6 +108,8 @@ export class NotifyService {
       courierId?: string | null;
       /** The courier had left with the order and the shop keeps its sale (migration 0087). */
       saleKept?: boolean;
+      /** A courier who broke down and still has the goods, the order waiting for another (migration 0088). */
+      holderId?: string | null;
     },
   ): Promise<void> {
     await this.guard('orderCancelled', async () => {
@@ -146,6 +148,20 @@ export class NotifyService {
           sends.push(
             this.push.send([courier.userId], {
               content: (l) => courierCopy.runCancelled({ ref, vendor }, l),
+              url: '/(courier)/(tabs)/missions',
+              channel: 'orders',
+            }),
+          );
+        }
+      }
+      if (event.holderId) {
+        const holder = await unwrap<{ userId: string } | null>(
+          this.db.from('couriers').select('userId:user_id').eq('id', event.holderId).maybeSingle(),
+        );
+        if (holder) {
+          sends.push(
+            this.push.send([holder.userId], {
+              content: (l) => courierCopy.heldOrderCancelled({ ref }, l),
               url: '/(courier)/(tabs)/missions',
               channel: 'orders',
             }),
@@ -217,6 +233,57 @@ export class NotifyService {
       await this.push.send([courier.userId], {
         content: (l) => courierCopy.deliveryLate({ ref: orderReference(orderId), lateMin }, l),
         url: `/(courier)/delivery/${orderId}`,
+        channel: 'orders',
+      });
+    });
+  }
+
+  /**
+   * The back office sent another courier for an order whose courier cannot go
+   * on (migration 0088). The customer is told why their courier changes — sent
+   * whatever switches they turned off: it is their order that is waiting — and
+   * the courier holding the order is told to keep it and stay put.
+   */
+  async handoverDecided(orderId: string, fromCourierId: string): Promise<void> {
+    await this.guard('handoverDecided', async () => {
+      const [order, courier] = await Promise.all([
+        this.order(orderId),
+        unwrap<{ userId: string } | null>(this.db.from('couriers').select('userId:user_id').eq('id', fromCourierId).maybeSingle()),
+      ]);
+      const ref = orderReference(orderId);
+      const sends: Promise<unknown>[] = [];
+      if (order) {
+        sends.push(
+          this.push.send([order.customerId], {
+            content: (l) => customerCopy.courierChanging({ ref, vendor: order.vendor?.name ?? 'Sougouba' }, l),
+            url: customerOrderUrl(order.id),
+            channel: 'orders',
+          }),
+        );
+      }
+      if (courier) {
+        sends.push(
+          this.push.send([courier.userId], {
+            content: (l) => courierCopy.handoverDecided({ ref }, l),
+            url: '/(courier)/(tabs)/missions',
+            channel: 'orders',
+          }),
+        );
+      }
+      await Promise.all(sends);
+    });
+  }
+
+  /** A courier accepted a hand-over: the one still holding the order is told who is coming for it. */
+  async handoverTaken(orderId: string, fromCourierId: string, takerName: string): Promise<void> {
+    await this.guard('handoverTaken', async () => {
+      const courier = await unwrap<{ userId: string } | null>(
+        this.db.from('couriers').select('userId:user_id').eq('id', fromCourierId).maybeSingle(),
+      );
+      if (!courier) return;
+      await this.push.send([courier.userId], {
+        content: (l) => courierCopy.handoverTaken({ ref: orderReference(orderId), name: takerName }, l),
+        url: '/(courier)/(tabs)/missions',
         channel: 'orders',
       });
     });

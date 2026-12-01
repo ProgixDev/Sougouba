@@ -13,6 +13,7 @@ export {
 export { EarningsChart } from './EarningsChart';
 export { EarningsSummary } from './EarningsSummary';
 export type { CourierSignupFormProps, CourierSignupValues } from './CourierSignupForm';
+export { HeldOrderCard } from './HeldOrderCard';
 export { MissionSheet } from './MissionSheet';
 export { OfferCard } from './OfferCard';
 export { ProofCapture } from './ProofCapture';

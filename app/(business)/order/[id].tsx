@@ -13,7 +13,7 @@ import type { Courier, Order } from '@/data/types';
 import { customerName } from '@/lib/customerNames';
 import { dialog } from '@/lib/dialog';
 import { useT } from '@/lib/i18n/useT';
-import { cancellationReasonKey, cancelledByKey } from '@/lib/cancellation';
+import { canMerchantCancel, cancellationReasonKey, cancelledByKey } from '@/lib/cancellation';
 import { canReportShopIssue, courierIssueKey } from '@/lib/disputes';
 import { formatCad, formatDate, formatTime } from '@/lib/format';
 import {
@@ -72,14 +72,35 @@ export default function BusinessOrderDetailScreen() {
     if (updated) setOrder(updated);
   }
 
+  /**
+   * Move the order, and whatever the server answers leave the screen usable.
+   * A refusal means the order is not where this screen thought it was — the
+   * customer cancelled, another phone of the shop moved it — so it is said in
+   * the server's own words and the order is read again.
+   */
+  async function setStatus(status: Order['status']) {
+    if (!order) return;
+    setUpdating(true);
+    try {
+      const updated = await ordersApi.updateOrderStatus(order.id, status, new Date().toISOString());
+      setOrder(updated ?? order);
+    } catch (error) {
+      const fresh = await ordersApi.getOrderById(order.id).catch(() => undefined);
+      if (fresh) setOrder(fresh);
+      dialog.notice({
+        title: t('business.orderDetail.statusRefused'),
+        message: error instanceof Error ? error.message : undefined,
+        tone: 'warning',
+      });
+    } finally {
+      setUpdating(false);
+    }
+  }
+
   async function advance() {
     if (!order) return;
     const next = nextStatusFor(order.status, 'merchant');
-    if (!next) return;
-    setUpdating(true);
-    const updated = await ordersApi.updateOrderStatus(order.id, next, new Date().toISOString());
-    setOrder(updated ?? order);
-    setUpdating(false);
+    if (next) await setStatus(next);
   }
 
   function confirmCancel() {
@@ -93,12 +114,7 @@ export default function BusinessOrderDetailScreen() {
       confirmLabel: t('business.orderDetail.cancelOrder'),
       cancelLabel: t('common.ui.back'),
       destructive: true,
-      onConfirm: async () => {
-        setUpdating(true);
-        const updated = await ordersApi.updateOrderStatus(order.id, 'cancelled', new Date().toISOString());
-        setOrder(updated ?? order);
-        setUpdating(false);
-      },
+      onConfirm: () => setStatus('cancelled'),
     });
   }
 
@@ -358,18 +374,44 @@ export default function BusinessOrderDetailScreen() {
                 <Clock3 size={16} color={colors.mutedForeground} strokeWidth={2} />
               )}
               <Text variant="caption" tone="muted">
-                {order.delivery ? t('business.queue.delivering') : t('business.queue.awaitingCourier')}
+                {/* Back to « prête » after a breakdown: the bag is not on this counter. */}
+                {order.handover?.pending
+                  ? t('business.queue.handover')
+                  : order.delivery
+                    ? t('business.queue.delivering')
+                    : t('business.queue.awaitingCourier')}
               </Text>
             </View>
           )}
-          <Button
-            label={t('business.orderDetail.cancelOrder')}
-            variant="ghost"
-            size="md"
-            fullWidth
-            disabled={updating}
-            onPress={confirmCancel}
-          />
+          {canMerchantCancel(order) ? (
+            <Button
+              label={t('business.orderDetail.cancelOrder')}
+              variant="ghost"
+              size="md"
+              fullWidth
+              disabled={updating}
+              onPress={confirmCancel}
+            />
+          ) : (
+            // Packed: a courier is coming for it or has it, and the shop can no
+            // longer end it alone. Said here, where the button was — with the
+            // way to the people who can.
+            <View className="gap-1 pb-1">
+              <Text variant="caption" tone="muted" className="text-center text-[12px] leading-[17px]">
+                {t('business.orderDetail.cannotCancel')}
+              </Text>
+              {order.shopIssue !== undefined ? (
+                <Button
+                  label={order.shopIssue ? t('business.orderDetail.seeReport') : t('business.orderDetail.reportAction')}
+                  variant="ghost"
+                  size="md"
+                  fullWidth
+                  disabled={updating}
+                  onPress={() => router.push({ pathname: dynamicRoutes.businessOrderReport, params: { id: order.id } })}
+                />
+              ) : null}
+            </View>
+          )}
         </View>
       ) : null}
     </SafeAreaView>

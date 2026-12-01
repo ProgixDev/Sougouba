@@ -1,5 +1,5 @@
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
-import { CircleX, Headset, MapPin, MessageSquareWarning, PackageX, ReceiptText, Sparkles, Star, Store } from 'lucide-react-native';
+import { CircleX, Headset, MapPin, MessageSquareWarning, PackageX, ReceiptText, Repeat2, Sparkles, Star, Store } from 'lucide-react-native';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Pressable, ScrollView, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -275,6 +275,18 @@ export default function OrderDetailScreen() {
                     onMessage={() => router.push({ pathname: dynamicRoutes.customerChat, params: { id: order.id } })}
                     unread={chatUnread}
                   />
+                </View>
+              </Section>
+            ) : null}
+
+            {/* Its courier broke down and another is collecting it: why the order reads « prête » again. */}
+            {order.handover?.pending ? (
+              <Section title={t('customer.handover.title')}>
+                <View className="flex-row items-start gap-3">
+                  <Repeat2 size={18} color={colors.primary} strokeWidth={2} />
+                  <Text variant="caption" className="flex-1 text-[13px] leading-[19px]">
+                    {t('customer.handover.body')}
+                  </Text>
                 </View>
               </Section>
             ) : null}

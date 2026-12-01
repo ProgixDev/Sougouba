@@ -72,6 +72,20 @@ interface OrderParams {
  * `ready` does not promise a courier, because one may not have accepted yet.
  */
 export const customerCopy = {
+  /** The courier carrying the order cannot go on; another is being sent (migration 0088). */
+  courierChanging: (({ ref, vendor }, l) =>
+    pick(
+      l,
+      {
+        title: 'Un autre livreur prend le relais',
+        body: `Commande ${ref} (${vendor}) : votre livreur a eu un problème en route. Un autre livreur récupère votre commande et vous l’apporte.`,
+      },
+      {
+        title: 'Another courier is taking over',
+        body: `Order ${ref} (${vendor}): your courier ran into a problem on the way. Another courier is collecting your order and bringing it to you.`,
+      },
+    )) as Copy<{ ref: string; vendor: string }>,
+
   confirmed: (({ ref, vendor }, l) =>
     pick(
       l,
@@ -580,6 +594,48 @@ export const applicationCopy = {
 
 /** Courier-facing. */
 export const courierCopy = {
+  /** The back office is sending another courier for the order this one cannot deliver (migration 0088). */
+  handoverDecided: (({ ref }, l) =>
+    pick(
+      l,
+      {
+        title: 'Un autre livreur prend le relais',
+        body: `Commande ${ref} : gardez-la avec vous et restez sur place. Nous vous prévenons dès qu’un livreur vient la chercher.`,
+      },
+      {
+        title: 'Another courier is taking over',
+        body: `Order ${ref}: keep it with you and stay where you are. We will tell you as soon as a courier is coming for it.`,
+      },
+    )) as Copy<{ ref: string }>,
+
+  /** The order a courier was holding for another to collect was cancelled: nobody is coming for it. */
+  heldOrderCancelled: (({ ref }, l) =>
+    pick(
+      l,
+      {
+        title: 'Commande annulée',
+        body: `Commande ${ref} : personne ne viendra la chercher. Vous l’avez encore — Sougouba vous dit quoi en faire.`,
+      },
+      {
+        title: 'Order cancelled',
+        body: `Order ${ref}: nobody is coming for it. You still have it — Sougouba will tell you what to do with it.`,
+      },
+    )) as Copy<{ ref: string }>,
+
+  /** A courier accepted the hand-over: the one holding the order is told who is coming. */
+  handoverTaken: (({ ref, name }, l) =>
+    pick(
+      l,
+      {
+        title: `${name} vient chercher la commande`,
+        body: `Commande ${ref} : remettez-la-lui dès son arrivée. Votre course est payée pour la distance parcourue.`,
+      },
+      {
+        title: `${name} is coming for the order`,
+        body: `Order ${ref}: hand it over when they arrive. Your run is paid for the distance done.`,
+      },
+    )) as Copy<{ ref: string; name: string }>,
+
   /** The customer has said the order the courier is carrying has not arrived. */
   customerWaiting: (({ ref }, l) =>
     pick(

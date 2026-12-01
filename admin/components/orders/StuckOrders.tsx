@@ -69,7 +69,12 @@ export function StuckOrders({ waiting, lateDeliveries, latePickups, unanswered }
       person: customer(o.customerName),
       amount: o.totalCad,
       minutes: o.waitingMin,
-      note: o.offers === 0 ? t('orders.list.waiting.noCourierInRange') : t('orders.list.waiting.couriersAsked', { count: o.offers }),
+      // In the street with a courier who broke down: said first, it is why this one cannot wait.
+      note: o.handover
+        ? t('orders.list.waiting.handover')
+        : o.offers === 0
+          ? t('orders.list.waiting.noCourierInRange')
+          : t('orders.list.waiting.couriersAsked', { count: o.offers }),
     })),
     lateDeliveries: (lateDeliveries?.deliveries ?? []).map((d) => ({
       orderId: d.orderId,
@@ -78,9 +83,11 @@ export function StuckOrders({ waiting, lateDeliveries, latePickups, unanswered }
       amount: d.totalCad,
       minutes: d.lateMin,
       // What the customer said comes first: it is the reason to open this one now.
-      note: d.customerReported
-        ? t('orders.list.lateDeliveries.customerReported')
-        : d.hasOpenIssue
+      note: d.handoverRequested
+        ? t('orders.list.lateDeliveries.cannotGoOn')
+        : d.customerReported
+          ? t('orders.list.lateDeliveries.customerReported')
+          : d.hasOpenIssue
           ? t('orders.list.latePickups.issueReported')
           : undefined,
     })),

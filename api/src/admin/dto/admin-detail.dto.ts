@@ -153,7 +153,24 @@ export interface AdminOrderDetail {
     acceptedAt: Date;
     pickedUpAt: Date | null;
     releasedAt: Date;
+    /** What the ended run pays: the distance done before a breakdown (reason `breakdown`). 0 otherwise. */
+    payCad: number;
+    /** The kilometres done from the shop, on a run a breakdown interrupted. */
+    doneKm: number | null;
   }[];
+
+  /**
+   * The order's courier broke down and the back office sent another (migration
+   * 0088): when, where the goods were then, and who had them. `pending` while
+   * the order waits there for its next courier. Null on every other order.
+   */
+  handover: {
+    at: string;
+    lat: number | null;
+    lng: number | null;
+    pending: boolean;
+    courier: { id: string; fullName: string; phone: string | null } | null;
+  } | null;
 
   deliveryAddress: {
     label: string;
@@ -185,6 +202,12 @@ export interface AdminOrderDetail {
     tipCad: number;
     earningsCad: number;
     paidOutAt: Date | null;
+    /**
+     * The courier said they cannot go on — a breakdown, an accident — and
+     * where they were (migration 0088). Null: they have not. The run is still
+     * theirs; the back office sends another courier or cancels.
+     */
+    handoverRequest: { at: string; reason: string | null; note: string | null; lat: number | null; lng: number | null } | null;
     /** A Storage path in the private `delivery-proofs` bucket — not directly renderable. */
     proof: { method: string; imagePath: string | null; note: string | null; at: Date } | null;
   } | null;

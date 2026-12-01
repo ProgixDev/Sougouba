@@ -506,6 +506,8 @@ describe('orders waiting for a courier', () => {
         waitingMin: 110_000,
         alerted: false,
         offers: 0,
+        // At the shop, as an order nobody ever picked up is (migration 0088, `courier-handover.spec.ts`).
+        handover: false,
       },
     ]);
     expect(h.rpcArgs()).toEqual({ p_min_waiting_min: 15, p_max_waiting_min: null });

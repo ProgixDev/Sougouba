@@ -52,6 +52,7 @@ export const audit = {
     courier_issue_message: 'Message à un livreur sur son incident',
     order_refund: 'Commande remboursée',
     order_cancel: 'Commande annulée',
+    order_handover: 'Autre livreur envoyé',
     order_receipt_resend: 'Reçu renvoyé',
     settings_update: 'Paramètres modifiés',
     specialty_create: 'Spécialité ajoutée',

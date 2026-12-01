@@ -86,6 +86,11 @@ export const domain: Widen<typeof reference> = {
     personal: 'Something came up',
     other: 'Other',
   },
+  handoverReason: {
+    breakdown: 'Breakdown or flat tyre',
+    accident: 'Accident',
+    other: 'Other',
+  },
   cancelledBy: {
     customer: 'Cancelled by the customer',
     merchant: 'Cancelled by the shop',

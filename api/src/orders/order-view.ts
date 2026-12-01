@@ -227,6 +227,11 @@ export async function hydrateOrders(
     shopIssue?: boolean;
     /** What the shop is owed for each order (`ShopShare`). For the shop alone. */
     shopShare?: boolean;
+    /**
+     * On an order handed over after a breakdown (migration 0088): who has the
+     * goods, with their phone. For the courier coming to collect them alone.
+     */
+    handoverContact?: boolean;
   }
 ): Promise<OrderView[]> {
   if (rawRows.length === 0) return [];
@@ -249,7 +254,7 @@ export async function hydrateOrders(
       db
         .from('order_deliveries')
         .select(
-          'order_id, courier_id, accepted_at, picked_up_at, delivered_at, pickup_eta_min, dropoff_eta_min, distance_km, pin, tip_cad, earnings_cad, pickup_distance_km, pickup_pay_cad, pickup_paid_km, customer_reported_at'
+          'order_id, courier_id, accepted_at, picked_up_at, delivered_at, pickup_eta_min, dropoff_eta_min, distance_km, pin, tip_cad, earnings_cad, pickup_distance_km, pickup_pay_cad, pickup_paid_km, customer_reported_at, handover_requested_at, handover_reason'
         )
         .in('order_id', ids)
     ),
@@ -264,6 +269,17 @@ export async function hydrateOrders(
     opts.disputeThread ? loadDisputeThreads(db, ids) : Promise.resolve(new Map<string, DisputeMessageView[]>()),
   ]);
   const vendorNameById = new Map(vendors.map((v) => [v.id, v.name]));
+  // Who holds each handed-over order — read only for the courier collecting it.
+  const holderIds = opts.handoverContact
+    ? [...new Set(rows.filter((r) => r.handoverAt && r.handoverCourierId).map((r) => r.handoverCourierId as string))]
+    : [];
+  const holders = new Map<string, { fullName: string; phone: string | null }>();
+  if (holderIds.length > 0) {
+    const { data } = await db.from('couriers').select('id, fullName:full_name, phone').in('id', holderIds);
+    for (const holder of (data ?? []) as { id: string; fullName: string; phone: string | null }[]) {
+      holders.set(holder.id, { fullName: holder.fullName, phone: holder.phone ?? null });
+    }
+  }
   // Read only for the shop, and only when something on the page was cancelled.
   const keptSales = opts.shopShare
     ? await salesKeptAmong(db, rows.filter((r) => r.status === 'cancelled').map((r) => r.id))
@@ -378,6 +394,13 @@ export async function hydrateOrders(
       // The two timers' bookkeeping: of no use to anyone reading an order.
       noCourierAlertedAt: _alerted,
       shopRemindedAt: _reminded,
+      // The hand-over's columns leave the row and come back as `handover`.
+      handoverAt,
+      handoverCourierId,
+      handoverLat,
+      handoverLng,
+      handoverDistanceKm: _handoverKm,
+      handoverDurationMin: _handoverMin,
       ...row
     } = rawRow;
     const p = parts.get(row.id)!;
@@ -415,6 +438,18 @@ export async function hydrateOrders(
       ...(opts.shopIssue ? { shopIssue: p.shopIssue } : {}),
       ...(opts.shopShare ? { shopShare: shopShareOf(row, keptSales.has(row.id)) } : {}),
       review: p.review,
+      // The order's courier broke down and another was sent (migration 0088):
+      // where the goods were handed over, and — `pending` — whether they still
+      // wait there. Null on every other order.
+      handover: handoverAt
+        ? {
+            at: handoverAt as string,
+            lat: num(handoverLat),
+            lng: num(handoverLng),
+            pending: row.status === 'ready',
+            ...(opts.handoverContact && holders.has(handoverCourierId as string) ? { from: holders.get(handoverCourierId as string) } : {}),
+          }
+        : null,
       // Who ended the order and why, for whoever is looking at it — shopper,
       // shop or courier. The reason staff wrote stays in the back office: it is
       // addressed to colleagues ("suspected fraud"), not to the people it is

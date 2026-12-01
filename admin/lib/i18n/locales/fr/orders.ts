@@ -65,6 +65,7 @@ export const orders = {
         other: '{count} livraisons en cours, en retard chez le client',
       },
       customerReported: 'non reçue selon le client',
+      cannotGoOn: 'le livreur ne peut plus livrer',
       explanation:
         'Le livreur a récupéré la commande et dépasse de plus de {minutes} min l’heure d’arrivée prévue chez le client. Rien n’est annulé automatiquement : il a la commande. Ouvrez-la pour l’appeler, ou appeler le client.',
     },
@@ -86,6 +87,7 @@ export const orders = {
       autoCancel:
         'Elles sont annulées et remboursées automatiquement après {minutes} min — sauf celles qui attendent depuis plus d’un jour, qui restent à traiter à la main.',
       noCourierInRange: 'aucun livreur à portée',
+      handover: 'relais : commande entre les mains d’un livreur',
       couriersAsked: { one: '{count} livreur sollicité', other: '{count} livreurs sollicités' },
     },
     /** A row's refund: a badge by its status and the amount under its total. */
@@ -154,6 +156,7 @@ export const orders = {
       courierCarrying:
         'Attention : un livreur a déjà récupéré cette commande. Il sera libéré et ne sera pas payé pour cette course.',
       courierAssigned: 'Le livreur assigné sera libéré.',
+      courierHolding: 'Attention : la commande est encore entre les mains de {name}, qui attendait un autre livreur.',
       final: 'Le client, le commerçant et le livreur sont prévenus. Cette action est définitive.',
       reasonLabel: 'Motif (visible dans le journal d’audit)',
       refundFailed: 'Commande annulée, mais le remboursement n’est pas parti. Remboursez le client depuis Stripe.',
@@ -172,6 +175,26 @@ export const orders = {
       shopKeeps: 'Garde sa vente : {amount} lui sont payés comme pour une commande livrée',
       courier: 'Livreur',
       courierAtFault: 'Commande ramassée et non livrée, inscrite à son dossier',
+    },
+    /** A courier who has the order and cannot go on: the request, the decision, the wait for the next courier. */
+    handover: {
+      action: 'Envoyer un autre livreur',
+      requestTitle: 'Le livreur ne peut plus livrer cette commande : {reason}',
+      requestBody: '{name} l’a signalé le {date}. Il a toujours la commande.',
+      phone: 'Son téléphone : {phone}.',
+      seePosition: 'Voir sa position sur la carte',
+      noPosition: 'Sa position est inconnue : appelez-le.',
+      whatToDo:
+        '« Envoyer un autre livreur » remet la commande en recherche, à récupérer là où il se trouve ; il est payé pour la distance parcourue. Si personne ne peut la reprendre, annulez-la : le client est remboursé et la boutique garde sa vente.',
+      confirmTitle: 'Envoyer un autre livreur ?',
+      confirmBody:
+        'La course de {name} s’arrête ici : il est payé pour la distance parcourue depuis la boutique et doit garder la commande jusqu’à l’arrivée du prochain livreur. La commande repart en recherche, à récupérer là où il se trouve. Le client est prévenu du changement.',
+      done: 'Un autre livreur est recherché. Le premier est payé {amount} pour {km} parcourus.',
+      failed: 'Le relais n’a pas pu être lancé.',
+      pendingTitle: 'Relais en cours : la commande attend un autre livreur',
+      pendingBody: '{name} ne peut plus livrer et garde la commande depuis le {date}.',
+      searching: 'Aucun livreur ne l’a encore prise. Si personne ne vient, elle sera annulée automatiquement, le client remboursé, et la boutique gardera sa vente.',
+      taken: '{name} a accepté et vient la récupérer.',
     },
     /** The customer said the order has not arrived, while it is still on the road. */
     notReceived: {
@@ -219,6 +242,7 @@ export const orders = {
       cancelledEnRoute: 'En route vers le commerce quand la commande a été annulée',
       noShow: 'Course retirée automatiquement : commande non récupérée à temps',
       notDelivered: 'Avait récupéré la commande et ne l’a pas livrée',
+      breakdown: 'N’a pas pu terminer la livraison ; un autre livreur a été envoyé. Payé {amount} pour {km} parcourus',
       gaveBack: 'A rendu la course — {reason}',
       /** What happened, then what the courier wrote about it. */
       withNote: '{summary} : {note}',

@@ -2,7 +2,7 @@
 import { useEffect, useState } from 'react';
 import { useParams } from 'next/navigation';
 import Link from 'next/link';
-import { Ban, CircleAlert, Flag, MapPin, MessageCircleWarning, PackageX, ReceiptText, RotateCcw, Send, TriangleAlert, Undo2 } from 'lucide-react';
+import { Ban, CircleAlert, Flag, MapPin, MessageCircleWarning, PackageX, ReceiptText, Repeat2, RotateCcw, Send, TriangleAlert, Undo2, Wrench } from 'lucide-react';
 import { Breadcrumbs } from '@/components/layout/Breadcrumbs';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
@@ -14,7 +14,7 @@ import { Skeleton } from '@/components/data/Skeleton';
 import { ConfirmDialog } from '@/components/ConfirmDialog';
 import { Callout } from '@/components/merchant/PortalUi';
 import { useToast } from '@/components/Toast';
-import { cancelOrder, getOrder, getReceiptUrl, resendReceipt } from '@/lib/api/orders';
+import { cancelOrder, getOrder, getReceiptUrl, handOverOrder, resendReceipt } from '@/lib/api/orders';
 import { useAdmin } from '@/lib/permissions';
 import {
   orderStatusMeta,
@@ -23,10 +23,11 @@ import {
   COURIER_ISSUE_REASON_LABELS,
   SHOP_ISSUE_REASON_LABELS,
   DISPUTE_REASON_LABELS,
+  HANDOVER_REASON_LABELS,
   RELEASE_REASON_LABELS,
 } from '@/lib/statusMeta';
 import { cn } from '@/lib/cn';
-import { formatCad, formatDateTime } from '@/lib/format';
+import { formatCad, formatDateTime, formatNumber } from '@/lib/format';
 import { t, useLocale } from '@/lib/i18n';
 import type { AdminOrderDetail } from '@/lib/types';
 
@@ -43,6 +44,8 @@ export default function OrderDetailPage() {
   // mark on a courier's file is never a default.
   const [shopKeepsSale, setShopKeepsSale] = useState(true);
   const [courierAtFault, setCourierAtFault] = useState(false);
+  const [confirmingHandover, setConfirmingHandover] = useState(false);
+  const [handingOver, setHandingOver] = useState(false);
   const toast = useToast();
   const { can } = useAdmin();
 
@@ -80,6 +83,25 @@ export default function OrderDetailPage() {
   }
 
   /**
+   * Send another courier for an order whose courier cannot go on. A refusal —
+   * nobody knows where the courier is, the order was delivered meanwhile — is
+   * shown in the server's own words, and the order is read again either way.
+   */
+  async function handOver() {
+    setHandingOver(true);
+    try {
+      const outcome = await handOverOrder(id);
+      toast('success', t('orders.detail.handover.done', { amount: formatCad(outcome.payCad), km: formatKm(outcome.doneKm) }));
+    } catch (error) {
+      toast('error', error instanceof Error ? error.message : t('orders.detail.handover.failed'));
+    } finally {
+      setConfirmingHandover(false);
+      setHandingOver(false);
+      setOrder((await getOrder(id).catch(() => null)) ?? null);
+    }
+  }
+
+  /**
    * Cancel the order, with the reason typed in the dialog. Whatever the answer,
    * the order is read again: a refusal usually means it moved (delivered, or
    * cancelled by someone else) and the page should show where it now stands.
@@ -88,8 +110,8 @@ export default function OrderDetailPage() {
     if (!reason) return;
     setCancelling(true);
     try {
-      // Only an order on the road has them to decide; the server ignores them on any other.
-      const decisions = order?.status === 'out_for_delivery' ? { shopKeepsSale, courierAtFault } : {};
+      // Only an order whose goods left the shop has them to decide; the server ignores them on any other.
+      const decisions = order && goodsLeftTheShop(order) ? { shopKeepsSale, courierAtFault } : {};
       const outcome = await cancelOrder(id, reason, decisions);
       if (outcome.refund === 'failed') {
         toast('error', t('orders.detail.cancel.refundFailed'));
@@ -145,6 +167,10 @@ export default function OrderDetailPage() {
   // Any step before delivery. A delivered order is refunded, not cancelled.
   const cancellable = order.status !== 'delivered' && order.status !== 'cancelled';
   const onTheRoad = order.status === 'out_for_delivery';
+  // On the road — or in the street, with a courier who broke down, waiting for another.
+  const goodsOut = goodsLeftTheShop(order);
+  const request = onTheRoad ? (order.delivery?.handoverRequest ?? null) : null;
+  const waitingHandover = order.handover?.pending ? order.handover : null;
   const refund = refundStateOf(order);
 
   return (
@@ -193,6 +219,13 @@ export default function OrderDetailPage() {
             <Send size={15} />
             {resending ? t('orders.detail.receipt.sending') : t('orders.detail.receipt.resend')}
           </Button>
+          {/* With or without the courier having asked in the app: one who phones in is helped the same way. */}
+          {onTheRoad && can('courier_issues.resolve') && (
+            <Button variant="outline" size="sm" onClick={() => setConfirmingHandover(true)}>
+              <Repeat2 size={15} />
+              {t('orders.detail.handover.action')}
+            </Button>
+          )}
           {cancellable && can('orders.refund') && (
             <Button variant="outline" size="sm" className="border-destructive/50 text-destructive" onClick={() => setConfirmingCancel(true)}>
               <Ban size={15} />
@@ -201,6 +234,58 @@ export default function OrderDetailPage() {
           )}
         </div>
       </div>
+
+      {request && (
+        <Callout
+          tone="danger"
+          icon={Wrench}
+          title={t('orders.detail.handover.requestTitle', { reason: HANDOVER_REASON_LABELS[request.reason ?? 'other'] ?? request.reason ?? '' })}
+        >
+          <p>
+            {t('orders.detail.handover.requestBody', {
+              name: order.delivery?.courier?.fullName ?? t('orders.roles.courier'),
+              date: formatDateTime(request.at),
+            })}
+            {order.delivery?.courier?.phone ? ` ${t('orders.detail.handover.phone', { phone: order.delivery.courier.phone })}` : ''}
+          </p>
+          {request.note && <p className="mt-1 whitespace-pre-wrap">« {request.note} »</p>}
+          <p className="mt-1">
+            {request.lat != null && request.lng != null ? (
+              <a href={mapLink(request.lat, request.lng)} target="_blank" rel="noreferrer" className="font-semibold text-primary hover:underline">
+                {t('orders.detail.handover.seePosition')}
+              </a>
+            ) : (
+              t('orders.detail.handover.noPosition')
+            )}
+          </p>
+          <p className="mt-1">{t('orders.detail.handover.whatToDo')}</p>
+        </Callout>
+      )}
+
+      {waitingHandover && (
+        <Callout tone="warning" icon={Repeat2} title={t('orders.detail.handover.pendingTitle')}>
+          <p>
+            {t('orders.detail.handover.pendingBody', {
+              name: waitingHandover.courier?.fullName ?? t('orders.roles.courier'),
+              date: formatDateTime(waitingHandover.at),
+            })}
+            {waitingHandover.courier?.phone ? ` ${t('orders.detail.handover.phone', { phone: waitingHandover.courier.phone })}` : ''}
+          </p>
+          <p className="mt-1">
+            {order.delivery?.courier
+              ? t('orders.detail.handover.taken', { name: order.delivery.courier.fullName })
+              : t('orders.detail.handover.searching')}
+            {waitingHandover.lat != null && waitingHandover.lng != null && (
+              <>
+                {' '}
+                <a href={mapLink(waitingHandover.lat, waitingHandover.lng)} target="_blank" rel="noreferrer" className="font-semibold text-primary hover:underline">
+                  {t('orders.detail.handover.seePosition')}
+                </a>
+              </>
+            )}
+          </p>
+        </Callout>
+      )}
 
       {order.customerReportedAt && onTheRoad && (
         <Callout tone="danger" icon={PackageX} title={t('orders.detail.notReceived.title')}>
@@ -462,12 +547,14 @@ export default function OrderDetailPage() {
             ? t('orders.detail.cancel.willRefund', { amount: formatCad(order.totals.totalCad) })
             : t('orders.detail.cancel.nothingToRefund')) +
           // Goods a courier left with are not in the shop: its stock is not put back.
-          ` ${onTheRoad ? t('orders.detail.cancel.stockGone') : t('orders.detail.cancel.stockBack')}` +
+          ` ${goodsOut ? t('orders.detail.cancel.stockGone') : t('orders.detail.cancel.stockBack')}` +
           (onTheRoad
             ? ` ${t('orders.detail.cancel.courierCarrying')}`
-            : order.delivery
-              ? ` ${t('orders.detail.cancel.courierAssigned')}`
-              : '') +
+            : waitingHandover
+              ? ` ${t('orders.detail.cancel.courierHolding', { name: waitingHandover.courier?.fullName ?? t('orders.roles.courier') })}`
+              : order.delivery
+                ? ` ${t('orders.detail.cancel.courierAssigned')}`
+                : '') +
           ` ${t('orders.detail.cancel.final')}`
         }
         confirmLabel={t('orders.detail.cancel.action')}
@@ -478,7 +565,7 @@ export default function OrderDetailPage() {
         onConfirm={cancel}
         onCancel={() => setConfirmingCancel(false)}
       >
-        {onTheRoad && (
+        {goodsOut && (
           <div className="flex flex-col gap-3 rounded-lg border border-border p-3">
             <Decision
               checked={shopKeepsSale}
@@ -495,8 +582,33 @@ export default function OrderDetailPage() {
           </div>
         )}
       </ConfirmDialog>
+
+      <ConfirmDialog
+        open={confirmingHandover}
+        title={t('orders.detail.handover.confirmTitle')}
+        description={t('orders.detail.handover.confirmBody', { name: order.delivery?.courier?.fullName ?? t('orders.roles.courier') })}
+        confirmLabel={t('orders.detail.handover.action')}
+        busy={handingOver}
+        onConfirm={handOver}
+        onCancel={() => setConfirmingHandover(false)}
+      />
     </div>
   );
+}
+
+/** The goods are no longer at the shop: a courier is carrying them, or one who broke down is waiting to hand them over. */
+function goodsLeftTheShop(order: AdminOrderDetail): boolean {
+  return order.status === 'out_for_delivery' || Boolean(order.handover?.pending);
+}
+
+/** Kilometres as the back office reads them: one decimal, in the page's language. */
+function formatKm(km: number): string {
+  return `${formatNumber(km, { maximumFractionDigits: 1 })} km`; // i18n-ignore: the unit, the same in both languages.
+}
+
+/** A place, opened in a map. */
+function mapLink(lat: number, lng: number): string {
+  return `https://www.google.com/maps?q=${lat},${lng}`;
 }
 
 /** One of the two things decided when an order on the road is cancelled: a tick, and what it does. */
@@ -516,6 +628,10 @@ function Decision({ checked, onChange, label, hint }: { checked: boolean; onChan
 /** What became of one courier's run — the sentence the note, if any, is attached to. */
 function releaseSummary(release: NonNullable<AdminOrderDetail['releases']>[number]): string {
   if (release.reason === 'not_delivered') return t('orders.detail.releases.notDelivered');
+  // Interrupted by a breakdown, another courier sent: said with what it paid.
+  if (release.reason === 'breakdown') {
+    return t('orders.detail.releases.breakdown', { amount: formatCad(release.payCad ?? 0), km: formatKm(release.doneKm ?? 0) });
+  }
   return release.reason === 'order_cancelled'
     ? release.pickedUpAt
       ? t('orders.detail.releases.cancelledAfterPickup')

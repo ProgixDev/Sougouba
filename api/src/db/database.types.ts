@@ -718,6 +718,10 @@ export type Database = {
       }
       delivery_releases: {
         Row: {
+          done_km: number | null
+          paid_out_at: string | null
+          pay_cad: number
+          stripe_transfer_id: string | null
           accepted_at: string
           courier_id: string
           id: string
@@ -728,6 +732,10 @@ export type Database = {
           released_at: string
         }
         Insert: {
+          done_km?: number | null
+          paid_out_at?: string | null
+          pay_cad?: number
+          stripe_transfer_id?: string | null
           accepted_at: string
           courier_id: string
           id?: string
@@ -738,6 +746,10 @@ export type Database = {
           released_at?: string
         }
         Update: {
+          done_km?: number | null
+          paid_out_at?: string | null
+          pay_cad?: number
+          stripe_transfer_id?: string | null
           accepted_at?: string
           courier_id?: string
           id?: string
@@ -1297,6 +1309,11 @@ export type Database = {
       }
       order_deliveries: {
         Row: {
+          handover_lat: number | null
+          handover_lng: number | null
+          handover_note: string | null
+          handover_reason: string | null
+          handover_requested_at: string | null
           customer_reported_at: string | null
           delivery_late_alerted_at: string | null
           delivery_late_reminded_at: string | null
@@ -1321,6 +1338,11 @@ export type Database = {
           tip_cad: number
         }
         Insert: {
+          handover_lat?: number | null
+          handover_lng?: number | null
+          handover_note?: string | null
+          handover_reason?: string | null
+          handover_requested_at?: string | null
           customer_reported_at?: string | null
           delivery_late_alerted_at?: string | null
           delivery_late_reminded_at?: string | null
@@ -1345,6 +1367,11 @@ export type Database = {
           tip_cad?: number
         }
         Update: {
+          handover_lat?: number | null
+          handover_lng?: number | null
+          handover_note?: string | null
+          handover_reason?: string | null
+          handover_requested_at?: string | null
           customer_reported_at?: string | null
           delivery_late_alerted_at?: string | null
           delivery_late_reminded_at?: string | null
@@ -1626,6 +1653,12 @@ export type Database = {
       }
       orders: {
         Row: {
+          handover_at: string | null
+          handover_courier_id: string | null
+          handover_distance_km: number | null
+          handover_duration_min: number | null
+          handover_lat: number | null
+          handover_lng: number | null
           cancel_note: string | null
           cancel_reason: string | null
           cancelled_at: string | null
@@ -1673,6 +1706,12 @@ export type Database = {
           vendor_id: string
         }
         Insert: {
+          handover_at?: string | null
+          handover_courier_id?: string | null
+          handover_distance_km?: number | null
+          handover_duration_min?: number | null
+          handover_lat?: number | null
+          handover_lng?: number | null
           cancel_note?: string | null
           cancel_reason?: string | null
           cancelled_at?: string | null
@@ -1720,6 +1759,12 @@ export type Database = {
           vendor_id: string
         }
         Update: {
+          handover_at?: string | null
+          handover_courier_id?: string | null
+          handover_distance_km?: number | null
+          handover_duration_min?: number | null
+          handover_lat?: number | null
+          handover_lng?: number | null
           cancel_note?: string | null
           cancel_reason?: string | null
           cancelled_at?: string | null
@@ -3217,6 +3262,8 @@ export type Database = {
           customer_name: string
           customer_reported: boolean
           due_at: string
+          handover_reason: string | null
+          handover_requested: boolean
           has_open_issue: boolean
           late_min: number
           order_id: string
@@ -3288,6 +3335,34 @@ export type Database = {
         Args: { p_from: string; p_order_id: string }
         Returns: undefined
       }
+      delivery_request_handover: {
+        Args: {
+          p_courier_id: string
+          p_lat?: number
+          p_lng?: number
+          p_note?: string
+          p_order_id: string
+          p_reason: string
+        }
+        Returns: Json
+      }
+      admin_delivery_handover: {
+        Args: {
+          p_admin_id: string
+          p_distance_km: number
+          p_done_km: number
+          p_duration_min: number
+          p_lat: number
+          p_lng: number
+          p_order_id: string
+          p_pay_cad: number
+        }
+        Returns: Json
+      }
+      payout_stamp_paid: {
+        Args: { p_courier_id: string; p_paid_at: string; p_transfer_id: string }
+        Returns: number
+      }
       delivery_release: {
         Args: {
           p_courier_id: string
@@ -3342,6 +3417,7 @@ export type Database = {
       dispatch_stalled_orders: {
         Args: { p_max_waiting_min?: number; p_min_waiting_min: number }
         Returns: {
+          handover: boolean
           alerted: boolean
           customer_name: string
           offers: number

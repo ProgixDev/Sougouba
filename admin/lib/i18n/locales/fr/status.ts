@@ -51,6 +51,12 @@ export const status = {
     no_courier: 'Aucun livreur disponible',
     shop_no_response: 'Le commerce n’a pas répondu à temps',
   },
+  /** Why a courier with the order in hand cannot go on. */
+  handoverReason: {
+    breakdown: 'panne ou crevaison',
+    accident: 'accident',
+    other: 'autre raison',
+  },
   releaseReason: {
     vehicle_problem: 'Problème de véhicule',
     too_far: 'Trop loin',
@@ -60,6 +66,7 @@ export const status = {
     order_cancelled: 'Commande annulée',
     no_show: 'N’est pas venu chercher la commande',
     not_delivered: 'A récupéré la commande et ne l’a pas livrée',
+    breakdown: 'N’a pas pu terminer la livraison',
   },
   courierIssueReason: {
     customer_absent: 'Client absent',

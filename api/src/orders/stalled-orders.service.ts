@@ -26,6 +26,12 @@ export interface StalledOrder {
   alerted: boolean;
   /** How many couriers were offered the run so far — 0 means nobody was even in range. */
   offers: number;
+  /**
+   * The goods are not at the shop: a courier broke down with them and another
+   * is being looked for (migration 0088). If nobody comes, cancelling it
+   * leaves the shop its sale.
+   */
+  handover: boolean;
 }
 
 /** An order the shop has not answered, as `orders_awaiting_shop` reports it. */
@@ -80,6 +86,9 @@ export interface LateDelivery {
   hasOpenIssue: boolean;
   /** The customer has said the order has not arrived (migration 0087). */
   customerReported: boolean;
+  /** The courier has said they cannot go on — a breakdown, an accident (migration 0088) — and why. */
+  handoverRequested: boolean;
+  handoverReason: string | null;
 }
 
 /** A lateness no delivery reaches: asked of `deliveries_running_late`, it leaves only those a customer reported. */
@@ -443,7 +452,10 @@ export class StalledOrdersService {
       const toAlert: LateDelivery[] = [];
 
       for (const delivery of deliveries) {
-        if (delivery.hasOpenIssue) continue;
+        // Left to a person: an incident is open on it, or its courier has said
+        // they cannot go on — the team was told then, and reminding a courier
+        // with a flat tyre that they are late helps nobody.
+        if (delivery.hasOpenIssue || delivery.handoverRequested) continue;
         if (remindAfterMin > 0 && delivery.lateMin >= remindAfterMin && !delivery.reminded && (await this.claimLateDelivery(delivery, 'delivery_late_reminded_at'))) {
           await this.notify.courierDeliveryLate(delivery.orderId, delivery.courierId, delivery.lateMin);
           reminded++;
@@ -497,6 +509,9 @@ export class StalledOrdersService {
       hasOpenIssue: row.has_open_issue,
       // Absent from a database older than 0087.
       customerReported: row.customer_reported === true,
+      // …and than 0088.
+      handoverRequested: row.handover_requested === true,
+      handoverReason: row.handover_reason ?? null,
     }));
   }
 
@@ -584,6 +599,8 @@ export class StalledOrdersService {
       alerted: false,
       hasOpenIssue: false,
       customerReported: true,
+      handoverRequested: false,
+      handoverReason: null,
     };
     this.logger.warn(`Customer says order ${orderId} has not arrived: ${lateMin} min past its estimated arrival, courier ${row.courierId}`);
 
@@ -730,6 +747,8 @@ export class StalledOrdersService {
       waitingMin: row.waiting_min,
       alerted: row.alerted,
       offers: row.offers,
+      // Absent from a database older than 0088.
+      handover: row.handover === true,
     }));
   }
 

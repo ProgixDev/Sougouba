@@ -34,6 +34,11 @@ export interface DeliveryOffer {
   estimatedEarningsCad: number;
   /** Where the bag is going — sent by the server with the offer. */
   deliveryAddressCity?: string;
+  /**
+   * The order is collected from a courier who broke down with it, not at the
+   * shop: the distance to the pickup is the distance to that courier.
+   */
+  handover?: boolean;
 }
 
 /**

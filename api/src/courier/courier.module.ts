@@ -8,6 +8,7 @@ import { CouriersService } from './couriers.service.js';
 import { DeliveryService } from './delivery.service.js';
 import { DispatchScheduler } from './dispatch.scheduler.js';
 import { DispatchService } from './dispatch.service.js';
+import { HandoverService } from './handover.service.js';
 import { InsuranceRemindersScheduler } from './insurance-reminders.scheduler.js';
 import { InsuranceRemindersService } from './insurance-reminders.service.js';
 
@@ -28,10 +29,12 @@ import { InsuranceRemindersService } from './insurance-reminders.service.js';
     CourierChangesService,
     DispatchService,
     DeliveryService,
+    // A courier who breaks down with the order: they say so here, and the back office sends another (`AdminModule`).
+    HandoverService,
     DispatchScheduler,
     InsuranceRemindersService,
     InsuranceRemindersScheduler,
   ],
-  exports: [CouriersService, CourierChangesService, DispatchService, DispatchScheduler, InsuranceRemindersScheduler],
+  exports: [CouriersService, CourierChangesService, DispatchService, DispatchScheduler, InsuranceRemindersScheduler, HandoverService],
 })
 export class CourierModule {}

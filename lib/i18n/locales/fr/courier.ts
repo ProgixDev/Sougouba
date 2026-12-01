@@ -112,6 +112,33 @@ export const courier = {
     tooLateTitle: 'Trop tard pour la rendre',
     tooLateBody: 'Vous avez déjà récupéré la commande. Si quelque chose bloque, signalez un problème : Sougouba prendra le relais.',
   },
+  /** With the order in hand and no way to deliver it. */
+  breakdown: {
+    action: 'Je ne peux plus livrer',
+    actionHint: 'Panne, crevaison, accident : Sougouba envoie un autre livreur chercher la commande.',
+    title: 'Je ne peux plus livrer',
+    note: 'Sougouba est prévenu tout de suite et envoie un autre livreur récupérer la commande là où vous êtes. Gardez-la avec vous. Votre course est payée pour la distance parcourue.',
+    why: 'Que se passe-t-il ?',
+    details: 'Précisions',
+    detailsRequired: 'Dites-nous ce qui se passe, en quelques mots.',
+    submit: 'Prévenir Sougouba',
+    failed: 'Impossible de prévenir Sougouba. Vérifiez votre connexion et réessayez, ou appelez le support.',
+    notCarryingTitle: 'Rien à signaler ici',
+    notCarryingBody: 'Vous n’avez pas cette commande en main, ou vous l’avez déjà signalé.',
+    reportedTitle: 'Sougouba est prévenu',
+    reportedBody: 'Gardez la commande et restez joignable. Un autre livreur va venir la chercher, ou l’équipe vous appelle.',
+    /** The first courier, once their run was ended: what they still hold. */
+    heldTitle: 'Vous avez encore la commande de %{vendor}',
+    heldSearching: 'Sougouba cherche un autre livreur. Gardez-la avec vous et restez sur place.',
+    heldTaken: '%{name} vient la chercher. Remettez-la-lui dès son arrivée.',
+    call: 'Appeler %{name}',
+    /** The courier who takes over: where the order is collected. */
+    collectFrom: 'À récupérer auprès de %{name}',
+    collectFromCourier: 'À récupérer auprès d’un livreur',
+    collectHint: 'Livreur en panne : la commande est avec lui, pas à la boutique.',
+    offerBadge: 'Relais — commande à récupérer auprès d’un livreur en panne',
+    interruptedPay: 'dont %{amount} pour une course interrompue (distance parcourue)',
+  },
   report: {
     title: 'Signaler un problème',
     whatHappened: 'Ce qui s’est passé',

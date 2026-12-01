@@ -117,6 +117,14 @@ export const RELEASE_REASON_LABELS: Record<string, string> = lazy(() => ({
   order_cancelled: t('status.releaseReason.order_cancelled'),
   no_show: t('status.releaseReason.no_show'),
   not_delivered: t('status.releaseReason.not_delivered'),
+  breakdown: t('status.releaseReason.breakdown'),
+}));
+
+/** Why a courier with the order in hand cannot go on. */
+export const HANDOVER_REASON_LABELS: Record<string, string> = lazy(() => ({
+  breakdown: t('status.handoverReason.breakdown'),
+  accident: t('status.handoverReason.accident'),
+  other: t('status.handoverReason.other'),
 }));
 
 export const COURIER_ISSUE_REASON_LABELS: Record<string, string> = lazy(() => ({

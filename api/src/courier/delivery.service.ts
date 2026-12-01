@@ -110,7 +110,8 @@ export class DeliveryService {
     // too, and the shopper reads the code.
     const ownOrder = row.customer_id === courier.user_id;
     // The door code, unlike the PIN: getting into the building is the courier's job.
-    const [order] = await hydrateOrders(this.db, [row], { revealPin: ownOrder, courierCard: false, revealDoorCode: true });
+    // On a hand-over, who to collect the order from: the courier who has it (migration 0088).
+    const [order] = await hydrateOrders(this.db, [row], { revealPin: ownOrder, courierCard: false, revealDoorCode: true, handoverContact: true });
     return order;
   }
 

@@ -64,6 +64,7 @@ export const orders: Shape<typeof fr> = {
         other: '{count} deliveries in progress, late at the customer’s',
       },
       customerReported: 'not received, says the customer',
+      cannotGoOn: 'the courier cannot deliver',
       explanation:
         'The courier has picked up the order and is more than {minutes} min past the arrival time estimated at the customer’s. Nothing is cancelled automatically: they have the order. Open it to call them, or the customer.',
     },
@@ -85,6 +86,7 @@ export const orders: Shape<typeof fr> = {
       autoCancel:
         'They are cancelled and refunded automatically after {minutes} min — except those waiting for more than a day, which have to be handled by hand.',
       noCourierInRange: 'no courier in range',
+      handover: 'hand-over: order in a courier’s hands',
       couriersAsked: { one: '{count} courier contacted', other: '{count} couriers contacted' },
     },
     refund: {
@@ -150,6 +152,7 @@ export const orders: Shape<typeof fr> = {
       courierCarrying:
         'Warning: a courier has already picked up this order. They will be released and will not be paid for this run.',
       courierAssigned: 'The assigned courier will be released.',
+      courierHolding: 'Note: the order is still in the hands of {name}, who was waiting for another courier.',
       final: 'The customer, the merchant and the courier are notified. This action is final.',
       reasonLabel: 'Reason (visible in the audit log)',
       refundFailed: 'Order cancelled, but the refund did not go through. Refund the customer from Stripe.',
@@ -167,6 +170,25 @@ export const orders: Shape<typeof fr> = {
       shopKeeps: 'Keeps its sale: {amount} is paid to it as for a delivered order',
       courier: 'Courier',
       courierAtFault: 'Order picked up and not delivered, recorded on their file',
+    },
+    handover: {
+      action: 'Send another courier',
+      requestTitle: 'The courier cannot deliver this order: {reason}',
+      requestBody: '{name} reported it on {date}. They still have the order.',
+      phone: 'Their phone: {phone}.',
+      seePosition: 'See their position on the map',
+      noPosition: 'Their position is unknown: call them.',
+      whatToDo:
+        '“Send another courier” puts the order back in search, to be collected where they are; they are paid for the distance done. If nobody can take it over, cancel it: the customer is refunded and the shop keeps its sale.',
+      confirmTitle: 'Send another courier?',
+      confirmBody:
+        '{name}’s run ends here: they are paid for the distance done from the shop and must keep the order until the next courier arrives. The order goes back in search, to be collected where they are. The customer is told about the change.',
+      done: 'Another courier is being looked for. The first one is paid {amount} for {km} done.',
+      failed: 'The hand-over could not be started.',
+      pendingTitle: 'Hand-over in progress: the order is waiting for another courier',
+      pendingBody: '{name} cannot go on and has been keeping the order since {date}.',
+      searching: 'No courier has taken it yet. If nobody comes, it will be cancelled automatically, the customer refunded, and the shop will keep its sale.',
+      taken: '{name} accepted and is coming to collect it.',
     },
     notReceived: {
       title: 'The customer says this order has not arrived',
@@ -212,6 +234,7 @@ export const orders: Shape<typeof fr> = {
       cancelledEnRoute: 'On the way to the shop when the order was cancelled',
       noShow: 'Run taken back automatically: order not picked up in time',
       notDelivered: 'Had picked up the order and did not deliver it',
+      breakdown: 'Could not finish the delivery; another courier was sent. Paid {amount} for {km} done',
       gaveBack: 'Gave the run back — {reason}',
       withNote: '{summary}: {note}',
     },

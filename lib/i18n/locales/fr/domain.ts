@@ -112,6 +112,12 @@ export const domain = {
     personal: 'Empêchement personnel',
     other: 'Autre',
   },
+  /** Why a courier with the order in hand cannot go on. */
+  handoverReason: {
+    breakdown: 'Panne ou crevaison',
+    accident: 'Accident',
+    other: 'Autre',
+  },
   /** Who cancelled an order, as one line. */
   cancelledBy: {
     customer: 'Annulée par le client',

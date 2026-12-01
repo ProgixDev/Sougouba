@@ -231,6 +231,10 @@ export const customer: Widen<typeof reference> = {
     commentHint: 'Visible to the shop.',
     submit: 'Send my review',
   },
+  handover: {
+    title: 'Another courier is taking over',
+    body: 'Your courier ran into a problem on the way. Another courier is collecting your order and bringing it to you: there is nothing you need to do.',
+  },
   notReceived: {
     action: 'I have not received my order',
     hint: 'The estimated arrival time has passed. If the courier has not come, tell us.',

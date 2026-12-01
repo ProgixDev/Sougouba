@@ -24,6 +24,8 @@ import { both } from '../common/i18n/bilingual.js';
 interface CancelResult {
   courierId: string | null;
   pickedUp?: boolean;
+  /** Who physically has the goods, when somebody does — which, on an order handed over, is not the courier released (0088). */
+  heldBy?: string | null;
   shopKeepsCad?: number | string | null;
   courierAtFault?: boolean;
 }
@@ -225,6 +227,8 @@ export class OrderCancellationService {
           );
 
     const courierId = result?.courierId ?? null;
+    // A courier who broke down and still has the order, waiting for another to collect it.
+    const holderId = result?.heldBy && result.heldBy !== courierId ? result.heldBy : null;
     const shopKeepsCad = result?.shopKeepsCad == null ? null : Number(result.shopKeepsCad);
     const courierAtFault = result?.courierAtFault === true;
     const refund = await this.refund(order, actor.by, actor.reason);
@@ -232,7 +236,7 @@ export class OrderCancellationService {
     this.logger.log(
       `Order ${order.id} cancelled by ${actor.by}${actor.byId ? ` ${actor.byId}` : ''} from "${order.status}" — refund: ${refund.refund}` +
         (shopKeepsCad === null ? '' : ` — the shop keeps its sale (${shopKeepsCad} CAD), the refund is the platform's`) +
-        (courierAtFault ? ` — recorded against courier ${courierId} as not delivered` : '')
+        (courierAtFault ? ` — recorded against courier ${result?.heldBy ?? courierId} as not delivered` : '')
     );
 
     // Alongside each other, and neither can fail the cancellation: it has
@@ -246,6 +250,7 @@ export class OrderCancellationService {
         courierId,
         // Said only when it is so: the shop is then told its sale stands.
         ...(shopKeepsCad !== null ? { saleKept: true } : {}),
+        ...(holderId ? { holderId } : {}),
       }),
       refund.refund === 'refunded' ? this.receipts.orderRefunded(order.id) : Promise.resolve(),
     ]);
