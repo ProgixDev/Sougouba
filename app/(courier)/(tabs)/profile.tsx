@@ -1,4 +1,4 @@
-import { useFocusEffect } from 'expo-router';
+import { router, useFocusEffect } from 'expo-router';
 import {
   Bike,
   Camera,
@@ -36,6 +36,7 @@ import { formatCad, formatMonthYear, formatRating } from '@/lib/format';
 import { formatDistance } from '@/lib/geo';
 import { useT } from '@/lib/i18n/useT';
 import { mediaUrl } from '@/lib/media';
+import { routes } from '@/lib/routes';
 import { VEHICLE_KEYS } from '@/lib/validation/courier';
 import { useSessionStore } from '@/store/useSessionStore';
 import { useThemeStore } from '@/store/useThemeStore';
@@ -241,6 +242,23 @@ export default function CourierProfileScreen() {
                   colors={colors}
                 />
               ) : null}
+              {/* The vehicle and its papers, and the way to ask for them to be
+                  changed: a renewed insurance, another vehicle, a corrected
+                  name. Says so first when the insurance needs attention — once
+                  it has run out, the server refuses the shift. */}
+              <FileRow
+                label={t('courier.vehicleFile.row')}
+                value={
+                  courier.insuranceStanding === 'expired'
+                    ? t('courier.vehicleFile.insuranceExpired')
+                    : courier.insuranceStanding === 'expiring'
+                      ? t('courier.vehicleFile.insuranceExpiring')
+                      : t(VEHICLE_KEYS[courier.vehicle])
+                }
+                alert={courier.insuranceStanding === 'expired' || courier.insuranceStanding === 'expiring'}
+                onPress={() => router.push(routes.courierVehicle)}
+                colors={colors}
+              />
               {/* Stripe's status, not a bank number: the account lives with
                   Stripe and this app never holds it. Tappable while there is
                   something left to do there. */}
@@ -424,6 +442,35 @@ function Row({
         {value}
       </Text>
     </View>
+  );
+}
+
+/** The row that opens the courier's vehicle and papers. Its value turns to a warning when the insurance needs attention. */
+function FileRow({
+  label,
+  value,
+  alert,
+  onPress,
+  colors,
+}: {
+  label: string;
+  value: string;
+  alert: boolean;
+  onPress: () => void;
+  colors: { mutedForeground: string; primary: string; destructive: string };
+}) {
+  const tint = alert ? colors.destructive : colors.primary;
+  return (
+    <Pressable accessibilityRole="button" onPress={onPress} hitSlop={{ top: 10, bottom: 10 }} className="flex-row items-center gap-3 active:opacity-70">
+      <Bike size={16} color={colors.mutedForeground} strokeWidth={2} />
+      <Text variant="caption" tone="muted" className="flex-1 text-[13px]">
+        {label}
+      </Text>
+      <Text variant="caption" weight="bold" numberOfLines={1} className="text-[13px]" style={{ color: tint }}>
+        {value}
+      </Text>
+      <ChevronRight size={15} color={tint} strokeWidth={2.2} />
+    </Pressable>
   );
 }
 

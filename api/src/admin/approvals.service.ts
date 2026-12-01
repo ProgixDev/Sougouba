@@ -17,6 +17,7 @@ import { DB } from '../db/db.module.js';
 import { one } from '../db/embed.js';
 import { unwrap, unwrapRpc } from '../db/unwrap.js';
 import { COURIER_DOCUMENTS_BUCKET, MERCHANT_DOCUMENTS_BUCKET } from '../catalog/media-paths.js';
+import { insuranceDaysLeft, insuranceStanding } from '../courier/insurance.js';
 import { type AdminAction } from './audit.service.js';
 import { num, type AdminCourierDetail, type AdminUserDetail, type AdminVendorDetail } from './dto/admin-detail.dto.js';
 import type { ReviewDecisionInput, ReviewQuery, UserQuery, VendorReviewQuery } from './dto/admin.dto.js';
@@ -611,6 +612,8 @@ export class ApprovalsService {
           }
         : null,
       documents,
+      insuranceStanding: insuranceStanding(base.vehicle, base.insuranceExpiry),
+      insuranceDaysLeft: base.vehicle === 'bike' ? null : insuranceDaysLeft(base.insuranceExpiry),
       stats: {
         runCount: stats?.runCount ?? 0,
         deliveredCount: stats?.deliveredCount ?? 0,

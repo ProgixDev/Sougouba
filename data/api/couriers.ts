@@ -197,6 +197,99 @@ export async function resubmitApplication(input: CourierApplication): Promise<Co
 }
 
 
+// ── changing an approved file ───────────────────────────────────────────────
+
+/** What a request asks the file to say. The insurance fields are null for a bike. */
+export interface CourierChangeFields {
+  fullName: string;
+  vehicle: VehicleType;
+  plate: string | null;
+  licenceNumber: string | null;
+  insurerName: string | null;
+  policyNumber: string | null;
+  insuranceExpiry: string | null;
+}
+
+/**
+ * A change the courier asked to their approved file: waiting, or the last one
+ * decided. The file itself is untouched until the back office approves, and
+ * the courier goes on working on it meanwhile. `reviewNote` is why a request
+ * was refused. `documents` says which papers came with it, never where.
+ */
+export interface CourierChangeRequest {
+  id: ID;
+  status: 'pending' | 'approved' | 'rejected';
+  createdAt: string;
+  reviewedAt: string | null;
+  reviewNote: string | null;
+  note: string | null;
+  requested: CourierChangeFields;
+  changed: (keyof CourierChangeFields)[];
+  documents: { id: boolean; licence: boolean; insurance: boolean };
+}
+
+/**
+ * The latest request, or null when there is nothing to show. `undefined` from
+ * a server older than the feature: there is then nowhere to send a request,
+ * and the screen says so rather than offering a form that cannot be sent.
+ */
+export async function getChangeRequest(): Promise<CourierChangeRequest | null | undefined> {
+  try {
+    return (await api<{ request: CourierChangeRequest | null }>('/couriers/me/change-request')).request;
+  } catch (error) {
+    if (error instanceof ApiError && error.status === 404) return undefined;
+    throw error;
+  }
+}
+
+/**
+ * Upload a paper that goes with a request — the new licence, the renewed
+ * insurance — and return where it landed. The same two hops as a
+ * registration's (`uploadApplicationDocument`), through the route an approved
+ * file is allowed.
+ */
+export async function uploadChangeDocument(kind: CourierDocumentKind, document: PickedDocument): Promise<string> {
+  const { path, uploadUrl } = await api<{ path: string; uploadUrl: string }>('/couriers/me/change-request/documents', {
+    method: 'POST',
+    body: { kind, contentType: document.mimeType },
+  });
+  const response = await fetch(uploadUrl, {
+    method: 'PUT',
+    headers: { 'Content-Type': document.mimeType },
+    body: new File(document.uri),
+  });
+  if (!response.ok) {
+    throw new ApiError(response.status, 'Envoi du document impossible. Veuillez réessayer.');
+  }
+  return path;
+}
+
+/**
+ * Asks for the file to be changed. The whole of what it should say; a request
+ * already waiting is replaced. Refusals that are the courier's to fix — a
+ * missing paper, nothing changed — throw with the server's sentence.
+ */
+export async function requestChange(input: {
+  fullName: string;
+  vehicle: VehicleType;
+  plate?: string;
+  licenceNumber?: string;
+  insurerName?: string;
+  insurancePolicy?: string;
+  insuranceExpiry?: string;
+  idDocumentPath?: string;
+  licenceDocumentPath?: string;
+  insuranceDocumentPath?: string;
+  note?: string;
+}): Promise<CourierChangeRequest | null> {
+  return (await api<{ request: CourierChangeRequest | null }>('/couriers/me/change-request', { method: 'POST', body: input })).request;
+}
+
+/** Takes back the request that is waiting. */
+export async function cancelChangeRequest(): Promise<void> {
+  await api('/couriers/me/change-request', { method: 'DELETE' });
+}
+
 /**
  * ⚠️ **Removed.** This wrote a fabricated delivery count and rating onto a
  * courier's own file so a demo would not open on "Nouveau · aucune course".

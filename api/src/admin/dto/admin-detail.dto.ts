@@ -327,6 +327,14 @@ export interface AdminCourierDetail {
   documents: { kind: 'id' | 'licence' | 'insurance'; path: string; url: string | null }[];
 
   /**
+   * Where the insurance stands today — `none` for a bike — and the days of
+   * cover left (negative once run out, null for a bike or an unreadable date).
+   * A courier whose insurance has run out cannot go on shift.
+   */
+  insuranceStanding: 'none' | 'valid' | 'expiring' | 'expired';
+  insuranceDaysLeft: number | null;
+
+  /**
    * ⚠️ A Stripe Connect account, **not** bank details. This database
    * deliberately holds no account or transit numbers; Stripe collects them
    * during Connect onboarding.

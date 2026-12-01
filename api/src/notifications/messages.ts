@@ -547,6 +547,56 @@ export const applicationCopy = {
 
 /** Courier-facing. */
 export const courierCopy = {
+  /**
+   * The back office answered the change a courier asked to their file. Not the
+   * reason of a refusal: the app shows it, and a lock screen is somewhere other
+   * people look.
+   */
+  changeDecided: (({ approved }, l) =>
+    pick(
+      l,
+      approved
+        ? { title: 'Votre dossier est à jour', body: 'La modification que vous avez demandée est approuvée.' }
+        : { title: 'Modification non retenue', body: 'Ouvrez votre profil pour lire la réponse de Sougouba.' },
+      approved
+        ? { title: 'Your file is up to date', body: 'The change you asked for is approved.' }
+        : { title: 'Change not accepted', body: 'Open your profile to read Sougouba’s answer.' },
+    )) as Copy<{ approved: boolean }>,
+
+  /** A motor vehicle's insurance is about to run out: time to send the new one. */
+  insuranceExpiring: (({ days }, l) =>
+    pick(
+      l,
+      {
+        title: 'Votre assurance arrive à échéance',
+        body:
+          days <= 0
+            ? 'Elle expire aujourd’hui. Envoyez la nouvelle depuis votre profil pour continuer à livrer.'
+            : `Elle expire dans ${days} jour${days > 1 ? 's' : ''}. Envoyez la nouvelle depuis votre profil pour continuer à livrer.`,
+      },
+      {
+        title: 'Your insurance is about to expire',
+        body:
+          days <= 0
+            ? 'It expires today. Send the new one from your profile to keep delivering.'
+            : `It expires in ${days} day${days > 1 ? 's' : ''}. Send the new one from your profile to keep delivering.`,
+      },
+    )) as Copy<{ days: number }>,
+
+  /** It has run out: the courier cannot go on shift until the new one is approved. */
+  insuranceExpired: ((_, l) =>
+    pick(
+      l,
+      {
+        title: 'Votre assurance est échue',
+        body: 'Vous ne pouvez plus vous mettre en service. Envoyez la nouvelle depuis votre profil.',
+      },
+      {
+        title: 'Your insurance has expired',
+        body: 'You can no longer go on shift. Send the new one from your profile.',
+      },
+    )) as Copy<Record<string, never>>,
+
   newOffer: (({ vendor, km, earningsCad }, l) =>
     pick(
       l,

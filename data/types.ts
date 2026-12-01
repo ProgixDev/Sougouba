@@ -567,6 +567,14 @@ export interface Courier {
   licenceNumber?: string;
   /** Absent for a bike. Required of moto and voiture at registration. */
   insurance?: CourierInsurance;
+  /**
+   * Where that insurance stands today, as the server reads it: `none` for a
+   * bike, then `valid`, `expiring` (inside its last thirty days) or `expired` —
+   * when the courier can no longer go on shift. Absent from an older server.
+   */
+  insuranceStanding?: 'none' | 'valid' | 'expiring' | 'expired';
+  /** Whole days of cover left; negative once it has run out, null for a bike. */
+  insuranceDaysLeft?: number | null;
   city: string;
   postalCode?: string;
   /** Where a courier sits while online and idle — the origin every offer is ranked from. */

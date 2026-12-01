@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef } from 'react';
-import { Wallet } from 'lucide-react-native';
+import { ShieldAlert, Wallet } from 'lucide-react-native';
 
 import { couriersApi, ordersApi } from '@/data/api';
 import { ApiError } from '@/data/http';
@@ -101,6 +101,18 @@ export function useDispatchEngine(courier: Courier | null): void {
             title: say.current('courier.payoutRequired.title'),
             message: say.current('courier.payoutRequired.body'),
             icon: Wallet,
+            tone: 'warning',
+          });
+        } else if (online && error instanceof ApiError && error.status === 409) {
+          // 409: the server would not put this courier on shift, and says why —
+          // insurance that has run out, most often. The switch must not stay on
+          // for a courier who is in nobody's pool, waiting for offers that will
+          // never come.
+          useDispatchStore.getState().goOffline();
+          dialog.notice({
+            title: say.current('courier.shiftRefused.title'),
+            message: error.message || say.current('courier.shiftRefused.body'),
+            icon: ShieldAlert,
             tone: 'warning',
           });
         }

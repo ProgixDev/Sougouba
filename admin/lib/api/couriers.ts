@@ -1,5 +1,5 @@
 import { apiGet, apiGetOrNull, apiPost, type Page, type PageQuery } from './client';
-import type { AdminCourierDetail, AdminCourierListItem, AdminCourierStatus, ID } from '../types';
+import type { AdminCourierChange, AdminCourierDetail, AdminCourierListItem, AdminCourierStatus, ID } from '../types';
 
 /**
  * The courier approval queue — the same shape as `vendors.ts`, and the same two
@@ -47,4 +47,25 @@ export async function rejectCourier(id: ID, reason: string): Promise<void> {
  */
 export async function suspendCourier(id: ID, reason: string): Promise<void> {
   await apiPost(`/admin/couriers/${id}/suspend`, { reason });
+}
+
+// ── changes to an approved file ─────────────────────────────────────────────
+
+/**
+ * The changes couriers asked to their approved files and nobody has decided —
+ * oldest first. A courier goes on working on the file as it stands while one
+ * waits. The papers are named, without links: those are on the courier's page.
+ */
+export async function listCourierChanges(page: PageQuery): Promise<Page<AdminCourierChange>> {
+  return apiGet<Page<AdminCourierChange>>('/admin/courier-changes', { status: 'pending', offset: page.offset, limit: page.limit });
+}
+
+/** Writes the request onto the file — name, vehicle, licence, insurance, papers — and tells the courier. */
+export async function approveCourierChange(id: ID): Promise<void> {
+  await apiPost(`/admin/courier-changes/${id}/approve`, {});
+}
+
+/** Leaves the file as it is. `reason` is what the courier reads in the app. */
+export async function rejectCourierChange(id: ID, reason: string): Promise<void> {
+  await apiPost(`/admin/courier-changes/${id}/reject`, { reason });
 }

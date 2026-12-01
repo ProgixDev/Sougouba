@@ -438,6 +438,43 @@ export interface AdminCourierListItem {
 
 export type CourierDocumentKind = 'id' | 'licence' | 'insurance';
 
+/** What a courier's file states and a change request can move. The three insurance fields are null for a bike. */
+export interface CourierFileFields {
+  fullName: string;
+  vehicle: VehicleType;
+  plate: string | null;
+  licenceNumber: string | null;
+  insurerName: string | null;
+  policyNumber: string | null;
+  insuranceExpiry: string | null;
+}
+
+export type CourierFileField = keyof CourierFileFields;
+
+/**
+ * A change a courier asked to their approved file (migration 0084): what the
+ * file said when they asked, what they want it to say, which fields differ, and
+ * the papers sent with it — each with a signed link valid for ten minutes on
+ * the courier's page, without one in the queue. The file is untouched until an
+ * administrator approves.
+ */
+export interface AdminCourierChange {
+  id: ID;
+  courierId: ID;
+  courierName: string;
+  status: 'pending' | 'approved' | 'rejected' | 'cancelled';
+  createdAt: string;
+  reviewedAt: string | null;
+  /** What the administrator answered: the reason of a refusal. */
+  reviewNote: string | null;
+  /** The courier's own words, when they had any. */
+  note: string | null;
+  previous: Partial<CourierFileFields>;
+  requested: CourierFileFields;
+  changed: CourierFileField[];
+  documents: { kind: CourierDocumentKind; url: string | null }[];
+}
+
 /** `GET /admin/couriers/:id`. */
 export interface AdminCourierDetail {
   id: ID;
@@ -463,6 +500,15 @@ export interface AdminCourierDetail {
   account: { id: ID; fullName: string; email: string | null; avatarUrl: string | null; memberSince: string };
   /** Null for a bike courier — insurance is not required for one. */
   insurance: { insurerName: string; policyNumber: string; expiry: string } | null;
+  /**
+   * Where that insurance stands today (`none` for a bike) and the days of cover
+   * left — negative once it has run out, when the courier can no longer go on
+   * shift. Absent from an API older than migration 0084.
+   */
+  insuranceStanding?: 'none' | 'valid' | 'expiring' | 'expired';
+  insuranceDaysLeft?: number | null;
+  /** The change the courier asked to this file, while one waits. Absent from an older API. */
+  changeRequest?: AdminCourierChange | null;
   /**
    * The papers attached at registration: ID for every courier, the driving
    * licence and proof of insurance for a scooter or a car. Empty on a file that

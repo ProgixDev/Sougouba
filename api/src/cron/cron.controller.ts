@@ -6,6 +6,7 @@ import { PayoutsScheduler } from '../billing/payouts.scheduler.js';
 import { StatementsScheduler } from '../billing/statements/statements.scheduler.js';
 import { SubscriptionEnforcementScheduler } from '../billing/subscription-enforcement.scheduler.js';
 import { DispatchScheduler } from '../courier/dispatch.scheduler.js';
+import { InsuranceRemindersScheduler } from '../courier/insurance-reminders.scheduler.js';
 import { StalledOrdersScheduler } from '../orders/stalled-orders.service.js';
 import { CronGuard } from './cron.guard.js';
 
@@ -40,7 +41,8 @@ export class CronController {
     private readonly retention: RetentionScheduler,
     private readonly statements: StatementsScheduler,
     private readonly stalled: StalledOrdersScheduler,
-    private readonly subscriptions: SubscriptionEnforcementScheduler
+    private readonly subscriptions: SubscriptionEnforcementScheduler,
+    private readonly insurance: InsuranceRemindersScheduler
   ) {}
 
   /**
@@ -110,6 +112,26 @@ export class CronController {
 
   private async subscriptionPass(): Promise<{ ok: true }> {
     await this.subscriptions.hourly();
+    return { ok: true };
+  }
+
+  /**
+   * The hourly pass over couriers' insurance: a warning when it is running
+   * out, off shift when it has. On a long-running host its own timer runs it;
+   * this is for a host with none.
+   */
+  @Get('courier-insurance')
+  insurancePassViaGet(): Promise<{ ok: true }> {
+    return this.insurancePass();
+  }
+
+  @Post('courier-insurance')
+  insurancePassViaPost(): Promise<{ ok: true }> {
+    return this.insurancePass();
+  }
+
+  private async insurancePass(): Promise<{ ok: true }> {
+    await this.insurance.hourly();
     return { ok: true };
   }
 

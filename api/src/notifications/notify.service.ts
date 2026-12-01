@@ -525,6 +525,36 @@ export class NotifyService {
     });
   }
 
+  /** The back office approved or refused the change a courier asked to their file (migration 0084). */
+  async courierChangeDecided(courierId: string, approved: boolean): Promise<void> {
+    await this.toCourierProfile('courierChangeDecided', courierId, (l) => courierCopy.changeDecided({ approved }, l));
+  }
+
+  /** A courier's insurance runs out in `days` days. */
+  async courierInsuranceExpiring(courierId: string, days: number): Promise<void> {
+    await this.toCourierProfile('courierInsuranceExpiring', courierId, (l) => courierCopy.insuranceExpiring({ days }, l));
+  }
+
+  /** A courier's insurance has run out: they are off shift until a new one is approved. */
+  async courierInsuranceExpired(courierId: string): Promise<void> {
+    await this.toCourierProfile('courierInsuranceExpired', courierId, (l) => courierCopy.insuranceExpired({}, l));
+  }
+
+  /**
+   * A courier, about their own file. Opens their profile — a screen every
+   * build of the app has — where the file and what is asked of it are one tap
+   * away.
+   */
+  private async toCourierProfile(what: string, courierId: string, content: PushMessage['content']): Promise<void> {
+    await this.guard(what, async () => {
+      const courier = await unwrap<{ userId: string } | null>(
+        this.db.from('couriers').select('userId:user_id').eq('id', courierId).maybeSingle(),
+      );
+      if (!courier) return;
+      await this.push.send([courier.userId], { content, url: '/(courier)/(tabs)/profile', channel: 'orders' });
+    });
+  }
+
   /**
    * A courier was offered a run. The offer lapses in seconds, so this is the
    * one push sent at the highest urgency the channel allows (see the app's

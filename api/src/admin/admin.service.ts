@@ -663,7 +663,7 @@ export class AdminService {
     // Plus the support inbox's count, read here rather than added to the SQL
     // function: one cheap indexed count beside it, no migration to the
     // function's body. Escalated means a customer handed the thread to the team.
-    const [stats, supportWaiting, shopIssuesOpen, payoutsRefused] = await Promise.all([
+    const [stats, supportWaiting, shopIssuesOpen, payoutsRefused, courierChangesPending] = await Promise.all([
       unwrap<Record<string, number>>(this.db.rpc('admin_stats')),
       this.db
         .from('support_conversations')
@@ -687,8 +687,15 @@ export class AdminService {
       // Couriers and shops whose payout Stripe refused for want of balance.
       // They go again on their own; the badge is there until they have.
       this.payoutRetry ? this.payoutRetry.refusedCount() : Promise.resolve(0),
+      // Changes couriers asked to their approved files and nobody has decided
+      // (migration 0084). Zero against a database without the table, like the others.
+      this.db
+        .from('courier_change_requests')
+        .select('id', { count: 'exact', head: true })
+        .eq('status', 'pending')
+        .then(({ count, error }) => (error ? 0 : (count ?? 0))),
     ]);
-    return { ...stats, supportWaiting, shopIssuesOpen, payoutsRefused };
+    return { ...stats, supportWaiting, shopIssuesOpen, payoutsRefused, courierChangesPending };
   }
 
   /**

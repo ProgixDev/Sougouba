@@ -10,6 +10,7 @@ import { Button } from '@/components/ui/Button';
 import { StatusBadge } from '@/components/data/StatusBadge';
 import { Skeleton } from '@/components/data/Skeleton';
 import { ConfirmDialog } from '@/components/ConfirmDialog';
+import { CourierChangeCard } from '@/components/couriers/CourierChangeCard';
 import { useToast } from '@/components/Toast';
 import { getCourier, approveCourier, rejectCourier, requestCourierChanges, suspendCourier } from '@/lib/api/couriers';
 import { courierStatusMeta, VEHICLE_LABELS } from '@/lib/statusMeta';
@@ -178,6 +179,24 @@ export default function CourierDetailPage() {
         </Card>
       )}
 
+      {/* Insurance that has run out is the one thing on an approved file that
+          stops a courier by itself: said here, where the file is read. */}
+      {courier.status === 'approved' && courier.insuranceStanding === 'expired' && (
+        <Card elevated={false} className="border-destructive/30 bg-destructive/5 p-4">
+          <div data-insurance-expired>
+            <Text variant="label" tone="destructive">
+              {t('couriers.detail.insurance.expiredTitle')}
+            </Text>
+            <Text variant="body" className="mt-1">
+              {t('couriers.detail.insurance.expiredBody')}
+            </Text>
+          </div>
+        </Card>
+      )}
+
+      {/* A change the courier asked to this file, waiting for a decision. */}
+      {courier.changeRequest && <CourierChangeCard request={courier.changeRequest} canDecide={can('couriers.decide')} onDecided={load} />}
+
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
         <Card className="p-5 lg:col-span-2">
           <Text variant="subtitle" className="mb-4">
@@ -191,7 +210,18 @@ export default function CourierDetailPage() {
               <>
                 <Field label={t('couriers.detail.file.insurer')} value={courier.insurance.insurerName} icon={ShieldCheck} />
                 <Field label={t('couriers.detail.file.policy')} value={courier.insurance.policyNumber} icon={ShieldCheck} />
-                <Field label={t('couriers.detail.file.expiry')} value={courier.insurance.expiry} icon={ShieldCheck} />
+                <Field
+                  label={t('couriers.detail.file.expiry')}
+                  value={courier.insurance.expiry}
+                  icon={ShieldCheck}
+                  badge={
+                    courier.insuranceStanding === 'expired'
+                      ? { label: t('couriers.detail.insurance.expired'), tone: 'destructive' }
+                      : courier.insuranceStanding === 'expiring'
+                        ? { label: t('couriers.detail.insurance.expiring', { days: Math.max(0, courier.insuranceDaysLeft ?? 0) }), tone: 'warning' }
+                        : undefined
+                  }
+                />
               </>
             )}
             <Field label={t('couriers.detail.file.joinedOn')} value={formatDate(courier.joinedAt)} icon={ShieldCheck} />
@@ -335,7 +365,18 @@ const DOCUMENT_LABELS: Record<CourierDocumentKind, string> = lazy(() => ({
   insurance: t('couriers.detail.documents.insurance'),
 }));
 
-function Field({ label, value, icon: Icon }: { label: string; value: string; icon: typeof Phone }) {
+function Field({
+  label,
+  value,
+  icon: Icon,
+  badge,
+}: {
+  label: string;
+  value: string;
+  icon: typeof Phone;
+  /** Something about the value worth a second look: an expiry that is close, or past. */
+  badge?: { label: string; tone: 'warning' | 'destructive' };
+}) {
   useLocale();
   return (
     <div className="flex flex-wrap gap-2.5">
@@ -344,9 +385,12 @@ function Field({ label, value, icon: Icon }: { label: string; value: string; ico
         <Text variant="caption" tone="muted">
           {label}
         </Text>
-        <Text variant="body" className="font-medium">
-          {value}
-        </Text>
+        <div className="flex flex-wrap items-center gap-2">
+          <Text variant="body" className="font-medium">
+            {value}
+          </Text>
+          {badge && <StatusBadge label={badge.label} tone={badge.tone} />}
+        </div>
       </div>
     </div>
   );

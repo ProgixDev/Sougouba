@@ -273,6 +273,87 @@ export type Database = {
           },
         ]
       }
+      courier_change_requests: {
+        Row: {
+          courier_id: string
+          created_at: string
+          full_name: string
+          id: string
+          id_document_path: string | null
+          insurance_document_path: string | null
+          insurance_expiry: string | null
+          insurer_name: string | null
+          licence_document_path: string | null
+          licence_number: string | null
+          note: string | null
+          plate: string | null
+          policy_number: string | null
+          previous: Json
+          review_note: string | null
+          reviewed_at: string | null
+          reviewed_by: string | null
+          status: Database["public"]["Enums"]["courier_change_status"]
+          vehicle: Database["public"]["Enums"]["vehicle_type"]
+        }
+        Insert: {
+          courier_id: string
+          created_at?: string
+          full_name: string
+          id?: string
+          id_document_path?: string | null
+          insurance_document_path?: string | null
+          insurance_expiry?: string | null
+          insurer_name?: string | null
+          licence_document_path?: string | null
+          licence_number?: string | null
+          note?: string | null
+          plate?: string | null
+          policy_number?: string | null
+          previous: Json
+          review_note?: string | null
+          reviewed_at?: string | null
+          reviewed_by?: string | null
+          status?: Database["public"]["Enums"]["courier_change_status"]
+          vehicle: Database["public"]["Enums"]["vehicle_type"]
+        }
+        Update: {
+          courier_id?: string
+          created_at?: string
+          full_name?: string
+          id?: string
+          id_document_path?: string | null
+          insurance_document_path?: string | null
+          insurance_expiry?: string | null
+          insurer_name?: string | null
+          licence_document_path?: string | null
+          licence_number?: string | null
+          note?: string | null
+          plate?: string | null
+          policy_number?: string | null
+          previous?: Json
+          review_note?: string | null
+          reviewed_at?: string | null
+          reviewed_by?: string | null
+          status?: Database["public"]["Enums"]["courier_change_status"]
+          vehicle?: Database["public"]["Enums"]["vehicle_type"]
+        }
+        Relationships: [
+          {
+            foreignKeyName: "courier_change_requests_courier_id_fkey"
+            columns: ["courier_id"]
+            isOneToOne: false
+            referencedRelation: "couriers"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "courier_change_requests_reviewed_by_fkey"
+            columns: ["reviewed_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       courier_documents: {
         Row: {
           courier_id: string
@@ -308,19 +389,25 @@ export type Database = {
       courier_insurance: {
         Row: {
           courier_id: string
+          expired_notified_for: string | null
           expiry: string
+          expiry_reminded_for: string | null
           insurer_name: string
           policy_number: string
         }
         Insert: {
           courier_id: string
+          expired_notified_for?: string | null
           expiry: string
+          expiry_reminded_for?: string | null
           insurer_name: string
           policy_number: string
         }
         Update: {
           courier_id?: string
+          expired_notified_for?: string | null
           expiry?: string
+          expiry_reminded_for?: string | null
           insurer_name?: string
           policy_number?: string
         }
@@ -2603,6 +2690,10 @@ export type Database = {
         Returns: undefined
       }
       admin_courier_stats: { Args: { p_courier_id: string }; Returns: Json }
+      admin_decide_courier_change: {
+        Args: { p_admin_id: string; p_approve: boolean; p_note?: string; p_request_id: string }
+        Returns: Json
+      }
       admin_decide_courier: {
         Args: {
           p_action: string
@@ -2953,6 +3044,27 @@ export type Database = {
       }
       admin_user_activity: { Args: { p_profile_id: string }; Returns: Json }
       admin_vendor_stats: { Args: { p_vendor_id: string }; Returns: Json }
+      courier_cancel_change: {
+        Args: { p_user_id: string }
+        Returns: Json
+      }
+      courier_request_change: {
+        Args: {
+          p_full_name: string
+          p_id_document_path?: string
+          p_insurance_document_path?: string
+          p_insurance_expiry?: string
+          p_insurer_name?: string
+          p_licence_document_path?: string
+          p_licence_number?: string
+          p_note?: string
+          p_plate?: string
+          p_policy_number?: string
+          p_user_id: string
+          p_vehicle: string
+        }
+        Returns: Json
+      }
       courier_apply: {
         Args: {
           p_base_lat: number
@@ -3581,6 +3693,7 @@ export type Database = {
         | "shop_not_ready"
         | "order_incomplete"
         | "other"
+      courier_change_status: "pending" | "approved" | "rejected" | "cancelled"
       courier_issue_status: "open" | "resolved"
       courier_status:
         | "pending"
@@ -3786,6 +3899,7 @@ export const Constants = {
         "order_incomplete",
         "other",
       ],
+      courier_change_status: ["pending", "approved", "rejected", "cancelled"],
       courier_issue_status: ["open", "resolved"],
       courier_status: [
         "pending",

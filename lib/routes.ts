@@ -52,6 +52,8 @@ export const routes = {
   courierEarnings: '/(courier)/(tabs)/earnings',
   courierProfile: '/(courier)/(tabs)/profile',
   courierSignup: '/(courier)/signup',
+  /** The courier's vehicle and papers: what the file says, and asking for it to be changed. */
+  courierVehicle: '/(courier)/vehicle',
   /** Twin of `businessSignupConfirmed`, for the same reason. */
   courierSignupConfirmed: '/(courier)/signup-confirmed',
 } as const;

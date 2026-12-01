@@ -18,6 +18,7 @@ import type {
   SetShiftInput,
   UpdateCourierInput,
 } from './dto/courier.dto.js';
+import { insuranceDaysLeft, insuranceStanding, isInsuranceExpired } from './insurance.js';
 
 /** Postgres's own code for "unique violation". */
 const UNIQUE_VIOLATION = '23505';
@@ -300,14 +301,24 @@ export class CouriersService {
     );
     if (!courier) throw new NotFoundException('Courier not found');
 
-    const insurance = await unwrap<Record<string, unknown> | null>(
-      this.db.from('courier_insurance').select('*').eq('courier_id', courierId).maybeSingle()
+    // The policy as the file states it — not what the reminders noted beside it.
+    const insurance = await unwrap<{ courierId: string; insurerName: string; policyNumber: string; expiry: string } | null>(
+      this.db
+        .from('courier_insurance')
+        .select('courierId:courier_id, insurerName:insurer_name, policyNumber:policy_number, expiry')
+        .eq('courier_id', courierId)
+        .maybeSingle()
     );
 
     return {
       ...camelize<Record<string, unknown>>(courier),
       rating: Number(courier.rating),
-      insurance: insurance ? camelize(insurance) : null,
+      insurance,
+      // Where the insurance stands today — `none` for a bike — and the days of
+      // cover left, so the app can say « expire dans 12 jours » and why a
+      // shift was refused without working out a month's end itself.
+      insuranceStanding: insuranceStanding(String(courier.vehicle), insurance?.expiry),
+      insuranceDaysLeft: courier.vehicle === 'bike' ? null : insuranceDaysLeft(insurance?.expiry),
     };
   }
 
@@ -353,8 +364,8 @@ export class CouriersService {
    */
   async setShift(userId: string, input: SetShiftInput) {
     const courierId = await this.courierIdFor(userId);
-    const courier = await unwrap<{ status: string }>(
-      this.db.from('couriers').select('status').eq('id', courierId).single()
+    const courier = await unwrap<{ status: string; vehicle: string }>(
+      this.db.from('couriers').select('status, vehicle').eq('id', courierId).single()
     );
 
     if (input.isOnline && courier.status !== 'approved') {
@@ -363,6 +374,20 @@ export class CouriersService {
           ? 'Votre dossier est encore en cours de validation'
           : 'Votre compte livreur est suspendu'
       );
+    }
+
+    // No shift on a motor vehicle whose insurance has run out — the one part
+    // of an approved file that goes stale by itself. The courier renews it
+    // from their profile (a change request, migration 0084); a bike has none
+    // to show. A motor vehicle with no policy on file at all is refused the
+    // same way: that is a file to complete, not one to send onto the road.
+    if (input.isOnline && courier.vehicle !== 'bike') {
+      const insurance = await unwrap<{ expiry: string } | null>(
+        this.db.from('courier_insurance').select('expiry').eq('courier_id', courierId).maybeSingle()
+      );
+      if (isInsuranceExpired(insurance?.expiry)) {
+        throw new ConflictException('Votre assurance est échue. Envoyez la nouvelle depuis votre profil pour vous remettre en service.');
+      }
     }
 
     // No shift without somewhere to be paid, while that is required: a courier

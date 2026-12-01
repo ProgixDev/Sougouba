@@ -7,7 +7,7 @@ import { Text } from '@/components/ui/Text';
 import { StatusBadge } from '@/components/data/StatusBadge';
 import { DataTable, type Column } from '@/components/data/DataTable';
 import { Avatar, BarSeries, Breakdown, KpiCard, KpiGrid, PageHeader, Ranking, SectionCard } from '@/components/insights/Insights';
-import { listCouriers } from '@/lib/api/couriers';
+import { listCourierChanges, listCouriers } from '@/lib/api/couriers';
 import { STAFF_REFRESH_MS, useLiveRefresh } from '@/lib/useLiveRefresh';
 import { useDebounced, usePagedList } from '@/lib/usePagedList';
 import { getCourierInsights, shortDay, type CourierInsights } from '@/lib/api/insights';
@@ -15,7 +15,7 @@ import { courierStatusMeta, VEHICLE_LABELS } from '@/lib/statusMeta';
 import { formatCad, formatDate, formatNumber } from '@/lib/format';
 // `translate`, not `t`: this page already names its loop variables `t`.
 import { t as translate, lazy, useLocale } from '@/lib/i18n';
-import type { AdminCourierListItem, AdminCourierStatus } from '@/lib/types';
+import type { AdminCourierChange, AdminCourierListItem, AdminCourierStatus } from '@/lib/types';
 
 const TABS: { key: AdminCourierStatus; label: string }[] = lazy(() => ([
   { key: 'pending', label: translate('couriers.list.statuses.pending') },
@@ -31,7 +31,8 @@ const TABS: { key: AdminCourierStatus; label: string }[] = lazy(() => ([
 export default function CouriersPage() {
   useLocale();
   const router = useRouter();
-  const [tab, setTab] = useState<AdminCourierStatus>('pending');
+  // `changes`: not a status of a file — approved couriers who asked for theirs to be changed.
+  const [tab, setTab] = useState<AdminCourierStatus | 'changes'>('pending');
   const [search, setSearch] = useState('');
   const debouncedSearch = useDebounced(search);
 
@@ -44,15 +45,20 @@ export default function CouriersPage() {
   }, []);
 
   // One page at a time from the database — filtered, searched and sorted there.
+  const status: AdminCourierStatus = tab === 'changes' ? 'approved' : tab;
   const list = usePagedList<AdminCourierListItem>(
     ({ offset, limit, sort }) =>
-      listCouriers({ status: tab, search: debouncedSearch }, { offset, limit, sort: sort?.key, dir: sort?.dir }),
-    `${tab}|${debouncedSearch}`
+      listCouriers({ status, search: debouncedSearch }, { offset, limit, sort: sort?.key, dir: sort?.dir }),
+    `${status}|${debouncedSearch}`
   );
+  // The changes couriers asked to their approved files, waiting — read whatever
+  // the tab, for its count: it is a queue like the files waiting.
+  const changes = usePagedList<AdminCourierChange>(({ offset, limit }) => listCourierChanges({ offset, limit }), 'changes');
   // Kept current while the page is open: read again every half minute, with
   // the rows left on screen. A queue someone is working should not need a reload
   // to show what joined it.
   useLiveRefresh(list.refresh, { everyMs: STAFF_REFRESH_MS });
+  useLiveRefresh(changes.refresh, { everyMs: STAFF_REFRESH_MS });
   // Tab counts are whole-table counts, not the current page's.
   const counts: Record<string, number> = insights?.byStatus ?? {};
 
@@ -89,6 +95,53 @@ export default function CouriersPage() {
         const meta = courierStatusMeta(c.status);
         return <StatusBadge label={meta.label} tone={meta.tone} />;
       },
+    },
+  ];
+
+  // What each waiting request is about, in a few words: the fields it moves, or « documents » when it only sends papers.
+  const changeColumns: Column<AdminCourierChange>[] = [
+    {
+      key: 'courier',
+      header: translate('couriers.list.columns.courier'),
+      render: (r) => (
+        <div className="flex items-center gap-3">
+          <Avatar name={r.courierName} />
+          <Text variant="body" className="font-semibold">
+            {r.courierName}
+          </Text>
+        </div>
+      ),
+    },
+    {
+      key: 'what',
+      header: translate('couriers.changes.columns.what'),
+      render: (r) => (
+        <Text variant="body">
+          {r.changed.includes('vehicle')
+            ? `${VEHICLE_LABELS[(r.previous.vehicle ?? r.requested.vehicle) as keyof typeof VEHICLE_LABELS]} → ${VEHICLE_LABELS[r.requested.vehicle]}`
+            : r.changed.length > 0
+              ? r.changed.map((field) => translate(`couriers.changes.fields.${field}`)).join(', ')
+              : translate('couriers.changes.papersOnlyShort')}
+        </Text>
+      ),
+    },
+    {
+      key: 'papers',
+      header: translate('couriers.changes.columns.papers'),
+      render: (r) => (
+        <Text variant="body" tone="muted">
+          {r.documents.length}
+        </Text>
+      ),
+    },
+    {
+      key: 'date',
+      header: translate('couriers.changes.columns.asked'),
+      render: (r) => (
+        <Text variant="body" tone="muted">
+          {formatDate(r.createdAt)}
+        </Text>
+      ),
     },
   ];
 
@@ -171,6 +224,15 @@ export default function CouriersPage() {
               {t.label} ({counts[t.key] ?? 0})
             </button>
           ))}
+          <button
+            onClick={() => setTab('changes')}
+            data-tab="changes"
+            className={`cursor-pointer rounded-full px-4 py-1.5 font-sans text-[0.8125rem] font-semibold transition-colors ${
+              tab === 'changes' ? 'bg-forest-600 text-white' : 'text-muted-foreground hover:text-foreground'
+            }`}
+          >
+            {translate('couriers.changes.tab')} ({changes.total})
+          </button>
         </div>
         <div className="flex w-full items-center gap-2 rounded-full border border-border bg-card px-4 py-2 text-muted-foreground sm:w-auto">
           <Search size={15} />
@@ -183,6 +245,30 @@ export default function CouriersPage() {
         </div>
       </div>
 
+      {tab === 'changes' ? (
+        <Card elevated>
+          <DataTable
+            columns={changeColumns}
+            rows={changes.rows ?? []}
+            keyField={(r) => r.id}
+            onRowClick={(r) => router.push(`/couriers/${r.courierId}`)}
+            loading={changes.rows === null}
+            server={{
+              page: changes.page,
+              pageSize: changes.pageSize,
+              total: changes.total,
+              onPage: changes.setPage,
+              onPageSize: changes.setPageSize,
+              // No column sorts: the queue reads oldest first, as the server sends it.
+              sort: changes.sort,
+              onSort: changes.setSort,
+            }}
+            emptyIcon={Bike}
+            emptyTitle={translate('couriers.changes.emptyTitle')}
+            emptyDescription={translate('couriers.changes.emptyDescription')}
+          />
+        </Card>
+      ) : (
       <Card elevated>
         <DataTable
           columns={columns}
@@ -204,6 +290,7 @@ export default function CouriersPage() {
           emptyDescription={translate('couriers.list.emptyDescription')}
         />
       </Card>
+      )}
     </div>
   );
 }

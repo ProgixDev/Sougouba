@@ -1,6 +1,7 @@
 import { Module } from '@nestjs/common';
 
 import { BillingModule } from '../billing/billing.module.js';
+import { CourierModule } from '../courier/courier.module.js';
 import { LoyaltyModule } from '../loyalty/loyalty.module.js';
 import { OrdersModule } from '../orders/orders.module.js';
 import { AdminController } from './admin.controller.js';
@@ -28,7 +29,8 @@ import { AdminAccountsService } from './admin-accounts.service.js';
 @Module({
   // `BillingModule` for `SubscriptionEnforcementService`: approving a shop and
   // changing the subscription rule both decide whether shops are live.
-  imports: [OrdersModule, LoyaltyModule, AuditModule, BillingModule],
+  // `CourierModule` for `CourierChangesService`: a courier asks for a change to their file there, and it is decided here.
+  imports: [OrdersModule, LoyaltyModule, AuditModule, BillingModule, CourierModule],
   controllers: [AdminController],
   providers: [
     AdminService,

@@ -211,6 +211,13 @@ export const reviewDecisionSchema = z.object({
 
 export type ReviewDecisionInput = z.infer<typeof reviewDecisionSchema>;
 
+/** The back office's queue of changes couriers asked to their approved files (migration 0084): waiting ones unless asked otherwise. */
+export const courierChangeQuerySchema = paginationSchema.extend({
+  status: z.enum(['pending', 'approved', 'rejected', 'cancelled']).optional(),
+});
+
+export type CourierChangeQuery = z.infer<typeof courierChangeQuerySchema>;
+
 export const userQuerySchema = paginationSchema.extend({
   role: z.enum(['customer', 'business', 'courier', 'admin']).optional(),
   /** Matches a name or an email address. */

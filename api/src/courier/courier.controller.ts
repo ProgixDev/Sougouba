@@ -1,4 +1,4 @@
-import { Body, Controller, Get, HttpCode, Param, ParseUUIDPipe, Patch, Post, Put, Query, UseGuards } from '@nestjs/common';
+import { Body, Controller, Delete, Get, HttpCode, Param, ParseUUIDPipe, Patch, Post, Put, Query, UseGuards } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { z } from 'zod';
 
@@ -7,6 +7,7 @@ import { CurrentUser } from '../auth/current-user.decorator.js';
 import { SupabaseAuthGuard } from '../auth/supabase-auth.guard.js';
 import { pagedListSchema, queryBool } from '../catalog/dto/query.dto.js';
 import { ZodValidationPipe } from '../common/pipes/zod-validation.pipe.js';
+import { CourierChangesService } from './courier-changes.service.js';
 import { CouriersService } from './couriers.service.js';
 import { DeliveryService } from './delivery.service.js';
 import { DispatchScheduler } from './dispatch.scheduler.js';
@@ -14,6 +15,7 @@ import { DispatchService } from './dispatch.service.js';
 import {
   applyCourierSchema,
   completeDeliverySchema,
+  courierChangeRequestSchema,
   courierDocumentUploadSchema,
   locationPingSchema,
   proofUploadSchema,
@@ -23,6 +25,7 @@ import {
   updateCourierSchema,
   type ApplyCourierInput,
   type CompleteDeliveryInput,
+  type CourierChangeRequestInput,
   type CourierDocumentUploadInput,
   type LocationPingInput,
   type ProofUploadInput,
@@ -55,6 +58,7 @@ type RunsQuery = z.infer<typeof runsQuerySchema>;
 export class CourierController {
   constructor(
     private readonly couriers: CouriersService,
+    private readonly changes: CourierChangesService,
     private readonly dispatch: DispatchService,
     private readonly delivery: DeliveryService,
     /**
@@ -98,6 +102,41 @@ export class CourierController {
   @Patch('me')
   update(@CurrentUser() userId: string, @Body(new ZodValidationPipe(updateCourierSchema)) body: UpdateCourierInput) {
     return this.couriers.update(userId, body);
+  }
+
+  // ── changing an approved file ─────────────────────────────────────────────
+  //
+  // Name, vehicle, licence, insurance: asked here, decided in the back office,
+  // and the courier goes on working on the file as it stands meanwhile.
+
+  /** The request that is waiting, or the last one decided. Null when there is nothing to show. */
+  @Get('me/change-request')
+  async changeRequest(@CurrentUser() userId: string) {
+    return { request: await this.changes.latest(userId) };
+  }
+
+  /** Asks for the file to be changed. A request already waiting is replaced. */
+  @Post('me/change-request')
+  async requestChange(
+    @CurrentUser() userId: string,
+    @Body(new ZodValidationPipe(courierChangeRequestSchema)) body: CourierChangeRequestInput
+  ) {
+    return { request: await this.changes.request(userId, body) };
+  }
+
+  /** Takes back the request that is waiting. */
+  @Delete('me/change-request')
+  cancelChange(@CurrentUser() userId: string) {
+    return this.changes.cancel(userId);
+  }
+
+  /** A one-shot upload URL for a paper that goes with a request — the new licence, the renewed insurance. */
+  @Post('me/change-request/documents')
+  changeDocumentUpload(
+    @CurrentUser() userId: string,
+    @Body(new ZodValidationPipe(courierDocumentUploadSchema)) body: CourierDocumentUploadInput
+  ) {
+    return this.changes.createDocumentUpload(userId, body);
   }
 
   /** Going on or off shift. Only an approved file may go online. */

@@ -65,6 +65,8 @@ interface ApiOverview {
     shopIssuesOpen?: number;
     /** Couriers and shops whose payout waits on the Stripe balance. Absent from an older API. */
     payoutsRefused?: number;
+    /** Changes couriers asked to their approved files, undecided. Absent from an older API. */
+    courierChangesPending?: number;
     customers: number;
   };
 }
@@ -127,7 +129,8 @@ export async function getQueueCounts(): Promise<QueueCounts> {
   const s = await apiGet<ApiOverview['queues']>('/admin/stats');
   return {
     pendingMerchants: s.vendorsPending,
-    pendingCouriers: s.couriersPending,
+    // Files to read and changes to approved files: both are decisions waiting in « Livreurs ».
+    pendingCouriers: s.couriersPending + (s.courierChangesPending ?? 0),
     openDisputes: s.disputesOpen,
     openCourierIssues: s.courierIssuesOpen,
     openShopIssues: s.shopIssuesOpen ?? 0,

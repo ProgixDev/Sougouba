@@ -24,6 +24,7 @@ import { SubscriptionEnforcementService } from '../billing/subscription-enforcem
 import { SettingsService } from '../loyalty/settings.service.js';
 import { AdminService } from './admin.service.js';
 import { ApprovalsService } from './approvals.service.js';
+import { CourierChangesService } from '../courier/courier-changes.service.js';
 import { paginationSchema, type Pagination } from '../catalog/dto/query.dto.js';
 import { AuditService } from './audit.service.js';
 import { ANY_ADMIN, RequirePermission } from './permissions.js';
@@ -50,6 +51,7 @@ import {
   shopIssueUploadSchema,
   shopIssueQuerySchema,
   resolveDisputeSchema,
+  courierChangeQuerySchema,
   reviewDecisionSchema,
   reviewQuerySchema,
   vendorReviewQuerySchema,
@@ -81,6 +83,7 @@ import {
   type ShopIssueUploadInput,
   type ShopIssueQuery,
   type ResolveDisputeInput,
+  type CourierChangeQuery,
   type ReviewDecisionInput,
   type ReviewQuery,
   type VendorReviewQuery,
@@ -138,6 +141,7 @@ export class AdminController {
     private readonly admin: AdminService,
     private readonly refunds: RefundsService,
     private readonly approvals: ApprovalsService,
+    private readonly courierChanges: CourierChangesService,
     private readonly platformSettings: SettingsService,
     private readonly audit: AuditService,
     private readonly specialtiesAdmin: SpecialtiesAdminService,
@@ -404,10 +408,49 @@ export class AdminController {
     return this.approvals.listCouriers(query);
   }
 
+  /**
+   * One courier's file — with the change they asked to it, when one is
+   * waiting: what the file says, what is asked, and the papers sent.
+   */
   @RequirePermission('couriers.view')
   @Get('couriers/:id')
-  courier(@Param('id', ParseUUIDPipe) id: string) {
-    return this.approvals.courierDetail(id);
+  async courier(@Param('id', ParseUUIDPipe) id: string) {
+    const [file, changeRequest] = await Promise.all([this.approvals.courierDetail(id), this.courierChanges.pendingFor(id)]);
+    return { ...file, changeRequest };
+  }
+
+  // ── changes to an approved file ───────────────────────────────────────────
+  //
+  // A courier asks from the app (name, vehicle, licence, insurance) and goes on
+  // working on the file as it stands; these decide. Behind the permissions
+  // that decide a file in the first place.
+
+  @RequirePermission('couriers.view')
+  @Get('courier-changes')
+  courierChangeList(@Query(new ZodValidationPipe(courierChangeQuerySchema)) query: CourierChangeQuery) {
+    return this.courierChanges.list(query);
+  }
+
+  /** Writes the request onto the file. A note is optional: an approval mostly speaks for itself. */
+  @RequirePermission('couriers.decide')
+  @Post('courier-changes/:id/approve')
+  approveCourierChange(
+    @CurrentUser() adminId: string,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body(new ZodValidationPipe(reviewDecisionSchema)) body: ReviewDecisionInput
+  ) {
+    return this.courierChanges.decide(adminId, id, true, body.reason);
+  }
+
+  /** Leaves the file as it is, and tells the courier why. */
+  @RequirePermission('couriers.decide')
+  @Post('courier-changes/:id/reject')
+  rejectCourierChange(
+    @CurrentUser() adminId: string,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body(new ZodValidationPipe(reviewDecisionSchema)) body: ReviewDecisionInput
+  ) {
+    return this.courierChanges.decide(adminId, id, false, requireReason(body).reason);
   }
 
   @RequirePermission('couriers.decide')

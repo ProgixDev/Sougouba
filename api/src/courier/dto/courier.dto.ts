@@ -2,14 +2,39 @@ import { z } from 'zod';
 
 import { REGISTRATION_DOCUMENT_TYPES } from '../../catalog/dto/vendor.dto.js';
 import { citySchema, postalCodeSchema, refinePostalCodeCity } from '../../geo/address-validation.js';
+import { isInsuranceExpired } from '../insurance.js';
 
 const vehicleSchema = z.enum(['bike', 'scooter', 'car'], { message: 'Choisissez un véhicule' });
 
-/** A policy that lapsed last month is not cover. Month granularity: "03/2027" means the end of March. */
-function isExpired(mmYyyy: string, now = new Date()): boolean {
-  const [month, year] = mmYyyy.split('/').map(Number);
-  if (year < now.getFullYear()) return true;
-  return year === now.getFullYear() && month < now.getMonth() + 1;
+/**
+ * What a motor vehicle must come with: a plate, a licence, and insurance that
+ * has not run out. A bike needs none of it. Shared by a registration and by a
+ * change to an approved file — the same vehicle is asked the same things
+ * whenever it is declared.
+ */
+function refineMotorVehicle(
+  values: { vehicle: string; plate?: string; licenceNumber?: string; insurerName?: string; insurancePolicy?: string; insuranceExpiry?: string },
+  ctx: z.RefinementCtx
+): void {
+  if (values.vehicle === 'bike') return;
+  if (!values.plate || values.plate.length < 4) {
+    ctx.addIssue({ code: 'custom', path: ['plate'], message: 'Plaque requise' });
+  }
+  if (!values.licenceNumber || values.licenceNumber.length < 5) {
+    ctx.addIssue({ code: 'custom', path: ['licenceNumber'], message: 'Numéro de permis requis' });
+  }
+  if (!values.insurerName || values.insurerName.length < 2) {
+    ctx.addIssue({ code: 'custom', path: ['insurerName'], message: 'Assureur requis' });
+  }
+  if (!values.insurancePolicy || values.insurancePolicy.length < 4) {
+    ctx.addIssue({ code: 'custom', path: ['insurancePolicy'], message: 'Numéro de police requis' });
+  }
+  if (!values.insuranceExpiry || !/^(0[1-9]|1[0-2])\/\d{4}$/.test(values.insuranceExpiry)) {
+    ctx.addIssue({ code: 'custom', path: ['insuranceExpiry'], message: 'Échéance au format MM/AAAA' });
+  } else if (isInsuranceExpired(values.insuranceExpiry)) {
+    // A policy that lapsed last month is not cover: "03/2027" means the end of March.
+    ctx.addIssue({ code: 'custom', path: ['insuranceExpiry'], message: 'Cette police est échue' });
+  }
 }
 
 const documentPathSchema = z.string().trim().min(1).max(300);
@@ -83,28 +108,10 @@ export const applyCourierSchema = z
   })
   .superRefine((values, ctx) => {
     refinePostalCodeCity(values, ctx);
-
-    if (values.vehicle === 'bike') return;
     // A motorised courier without a plate, a licence or live insurance is a
     // file an administrator would send straight back, so it is refused here
     // rather than sitting in the queue for a day first.
-    if (!values.plate || values.plate.length < 4) {
-      ctx.addIssue({ code: 'custom', path: ['plate'], message: 'Plaque requise' });
-    }
-    if (!values.licenceNumber || values.licenceNumber.length < 5) {
-      ctx.addIssue({ code: 'custom', path: ['licenceNumber'], message: 'Numéro de permis requis' });
-    }
-    if (!values.insurerName || values.insurerName.length < 2) {
-      ctx.addIssue({ code: 'custom', path: ['insurerName'], message: 'Assureur requis' });
-    }
-    if (!values.insurancePolicy || values.insurancePolicy.length < 4) {
-      ctx.addIssue({ code: 'custom', path: ['insurancePolicy'], message: 'Numéro de police requis' });
-    }
-    if (!values.insuranceExpiry || !/^(0[1-9]|1[0-2])\/\d{4}$/.test(values.insuranceExpiry)) {
-      ctx.addIssue({ code: 'custom', path: ['insuranceExpiry'], message: 'Échéance au format MM/AAAA' });
-    } else if (isExpired(values.insuranceExpiry)) {
-      ctx.addIssue({ code: 'custom', path: ['insuranceExpiry'], message: 'Cette police est échue' });
-    }
+    refineMotorVehicle(values, ctx);
   });
 
 export type ApplyCourierInput = z.infer<typeof applyCourierSchema>;
@@ -112,13 +119,45 @@ export type ApplyCourierInput = z.infer<typeof applyCourierSchema>;
 /** What a courier may change about their own file. Not `status`, not `rating`, not `deliveryCount`. */
 export const updateCourierSchema = z
   .object({
-    fullName: z.string().trim().min(2, 'Nom complet requis').optional(),
+    // Not the name: it is what a customer is shown at the door and what the ID
+    // on file says, so it changes only through a request an administrator
+    // approves (`courierChangeRequestSchema`, migration 0084). A name sent
+    // here is dropped, as any field this schema does not know is.
     phone: z.string().trim().min(10).regex(/^[\d\s()+.-]+$/, 'Numéro de téléphone invalide').optional(),
     photoUrl: z.string().trim().optional(),
   })
   .refine((v) => Object.keys(v).length > 0, 'Aucun champ à modifier');
 
 export type UpdateCourierInput = z.infer<typeof updateCourierSchema>;
+
+/**
+ * A change an approved courier asks to their file (migration 0084): the whole
+ * of what they want it to say — their name, their vehicle and, for a motor
+ * vehicle, its plate, their licence and its insurance — with the papers the
+ * change calls for. Nothing on the file moves until the back office approves.
+ *
+ * The papers are paths from `POST /couriers/me/change-request/documents`.
+ * Which of them a given change needs is worked out against the file as it
+ * stands (`CourierChangesService.request`), where the sentence is written.
+ */
+export const courierChangeRequestSchema = z
+  .object({
+    fullName: z.string().trim().min(2, 'Nom complet requis').max(120),
+    vehicle: vehicleSchema,
+    plate: z.string().trim().max(20).optional(),
+    licenceNumber: z.string().trim().max(40).optional(),
+    insurerName: z.string().trim().max(80).optional(),
+    insurancePolicy: z.string().trim().max(60).optional(),
+    insuranceExpiry: z.string().trim().optional(),
+    idDocumentPath: documentPathSchema.optional(),
+    licenceDocumentPath: documentPathSchema.optional(),
+    insuranceDocumentPath: documentPathSchema.optional(),
+    /** A word to whoever reads it: « j’ai vendu mon scooter ». */
+    note: z.string().trim().max(500).optional(),
+  })
+  .superRefine(refineMotorVehicle);
+
+export type CourierChangeRequestInput = z.infer<typeof courierChangeRequestSchema>;
 
 /**
  * Going on or off shift, with the courier's current position.

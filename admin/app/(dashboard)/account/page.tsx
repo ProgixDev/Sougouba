@@ -65,6 +65,8 @@ const ACTION_LABELS: Record<string, string> = lazy(() => ({
   'courier.reject': t('audit.actions.courier_reject'),
   'courier.suspend': t('audit.actions.courier_suspend'),
   'courier.request_changes': t('audit.actions.courier_request_changes'),
+  'courier.change_approve': t('audit.actions.courier_change_approve'),
+  'courier.change_reject': t('audit.actions.courier_change_reject'),
   'user.block': t('audit.actions.user_block'),
   'user.unblock': t('audit.actions.user_unblock'),
   'dispute.resolve': t('audit.actions.dispute_resolve'),

@@ -23,6 +23,8 @@ export type AdminAction =
   | 'courier.reject'
   | 'courier.suspend'
   | 'courier.request_changes'
+  | 'courier.change_approve'
+  | 'courier.change_reject'
   | 'dispute.resolve'
   | 'dispute.request'
   | 'courier_issue.resolve'
@@ -60,6 +62,9 @@ export const ADMIN_ACTIONS: AdminAction[] = [
   'courier.reject',
   'courier.suspend',
   'courier.request_changes',
+  // A change a courier asked to their approved file, decided — written by `admin_decide_courier_change`.
+  'courier.change_approve',
+  'courier.change_reject',
   'dispute.resolve',
   // A question put to one side of a dispute — written by `dispute_post_message`.
   'dispute.request',
@@ -109,6 +114,8 @@ export const SYSTEM_ACTIONS = [
   'vendor.subscription_release',
   'vendor.resubmit',
   'courier.resubmit',
+  // A courier asking for their approved file to be changed (`courier_request_change`), under their own name.
+  'courier.change_request',
 ] as const;
 
 export type AuditSubject = 'vendor' | 'courier' | 'order' | 'dispute' | 'courier_issue' | 'settings' | 'user' | 'specialty' | 'support' | 'review' | 'coupon' | 'product' | 'admin_role' | 'payout';
