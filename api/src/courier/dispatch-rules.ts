@@ -66,6 +66,16 @@ export const RANK_BY = 'distance from the courier’s base to the shop, nearest 
  */
 export const MAX_PICKUP_DISTANCE_KM = 15;
 
+/**
+ * How many of the nearest couriers — by the straight line — are compared by
+ * the road before one is offered the run.
+ *
+ * The nearest by road is almost always among the few nearest as the crow
+ * flies; past a handful, a courier is far enough that the road cannot make up
+ * for it. Each one costs a cell of Mapbox's matrix per offer.
+ */
+export const ROAD_RANKED_CANDIDATES = 8;
+
 /** Milliseconds left on the countdown ring. Never negative. */
 export function offerRemainingMs(expiresAt: Date, now: Date = new Date()): number {
   return Math.max(0, expiresAt.getTime() - now.getTime());

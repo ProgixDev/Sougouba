@@ -18,8 +18,25 @@ interface MapboxDirectionsResponse {
   routes?: { distance: number; duration: number }[];
 }
 
+interface MapboxMatrixResponse {
+  code: string;
+  /** Metres, `[source][destination]`; null where no road joins the two. */
+  distances?: (number | null)[][];
+  /** Seconds, same shape. */
+  durations?: (number | null)[][];
+}
+
+/** A road leg: its kilometres and its minutes of driving. */
+export interface RoadLeg {
+  distanceKm: number;
+  durationMin: number;
+}
+
 /** Past this, the checkout is not kept waiting on Mapbox: the fallback answers. */
 const ROUTE_TIMEOUT_MS = 4000;
+
+/** Mapbox's matrix takes 25 points for the driving profile: 24 starting points and where they are going. */
+const MATRIX_MAX_ORIGINS = 24;
 
 /**
  * Real geocoding, replacing `lib/postalGeo.ts`'s offline FSA-centroid
@@ -78,6 +95,49 @@ export class GeoService {
       // Never the token: the URL carries it, so only the reason is logged.
       this.logger.warn(`Delivery route estimated, Mapbox did not answer: ${error instanceof Error ? error.message : String(error)}`);
       return estimatedRoute(from, to);
+    }
+  }
+
+  /**
+   * The road from each of several points to one — the couriers to a shop — in
+   * one request (Mapbox's matrix, driving). One answer per starting point, in
+   * the order given; null for a point no road joins to the destination.
+   *
+   * Null altogether without a token, or when Mapbox fails or is slow: the
+   * caller then keeps the straight line it already has. Nothing is cached —
+   * couriers move.
+   */
+  async roadLegsTo(to: LatLng, from: LatLng[]): Promise<(RoadLeg | null)[] | null> {
+    if (from.length === 0) return [];
+    const token = this.config.get('MAPBOX_SECRET_TOKEN', { infer: true });
+    if (!token || from.length > MATRIX_MAX_ORIGINS) return null;
+
+    // `{lng},{lat}` — Mapbox's order. The destination goes last.
+    const coordinates = [...from, to].map((p) => `${p.lng},${p.lat}`).join(';');
+    const url = new URL(`https://api.mapbox.com/directions-matrix/v1/mapbox/driving/${coordinates}`);
+    url.searchParams.set('sources', from.map((_, i) => i).join(';'));
+    url.searchParams.set('destinations', String(from.length));
+    url.searchParams.set('annotations', 'distance,duration');
+    url.searchParams.set('access_token', token);
+
+    try {
+      const response = await fetch(url, { signal: AbortSignal.timeout(ROUTE_TIMEOUT_MS) });
+      if (!response.ok) throw new Error(`HTTP ${response.status}`);
+      const data = (await response.json()) as MapboxMatrixResponse;
+      if (data.code !== 'Ok' || !data.distances || data.distances.length !== from.length) throw new Error(`no matrix (${data.code})`);
+      return data.distances.map((row, i) => {
+        const metres = row?.[0];
+        const seconds = data.durations?.[i]?.[0];
+        if (metres == null || !Number.isFinite(metres)) return null;
+        return {
+          distanceKm: Math.round(metres / 10) / 100,
+          durationMin: seconds == null ? 0 : Math.max(1, Math.round(seconds / 60)),
+        };
+      });
+    } catch (error) {
+      // Never the token: the URL carries it, so only the reason is logged.
+      this.logger.warn(`Road distances not available, Mapbox did not answer: ${error instanceof Error ? error.message : String(error)}`);
+      return null;
     }
   }
 

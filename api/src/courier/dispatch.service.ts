@@ -15,8 +15,19 @@ import { one } from '../db/embed.js';
 import { unwrap, unwrapRpc } from '../db/unwrap.js';
 import { courierFare, generateDeliveryPin, legDurationMin, type VehicleType, dropoffMinutes } from './courier-pay.js';
 import { SettingsService } from '../loyalty/settings.service.js';
-import { HEARTBEAT_TTL_MS, MAX_PICKUP_DISTANCE_KM, offerExpiryFrom } from './dispatch-rules.js';
+import { HEARTBEAT_TTL_MS, MAX_PICKUP_DISTANCE_KM, offerExpiryFrom, ROAD_RANKED_CANDIDATES } from './dispatch-rules.js';
+import { GeoService } from '../geo/geo.service.js';
 import { NotifyService } from '../notifications/notify.service.js';
+
+/** A courier `dispatch_next_courier` proposes: who, on what, how far from the shop, and from where. */
+interface Candidate {
+  id: string;
+  vehicle: string;
+  distance_to_pickup_km: number;
+  /** Their last position. Absent from a database migration 0079 has not reached. */
+  lat?: number | null;
+  lng?: number | null;
+}
 
 /**
  * The SQL half of the great-circle distance now lives in
@@ -28,7 +39,6 @@ import { NotifyService } from '../notifications/notify.service.js';
  *
  * `haversine` below is still the TypeScript twin, for values already in memory.
  */
-
 @Injectable()
 export class DispatchService {
   private readonly logger = new Logger(DispatchService.name);
@@ -36,7 +46,8 @@ export class DispatchService {
   constructor(
     @Inject(DB) private readonly db: Db,
     private readonly notify: NotifyService,
-    private readonly settings: SettingsService
+    private readonly settings: SettingsService,
+    private readonly geo: GeoService
   ) {}
 
   /**
@@ -109,7 +120,9 @@ export class DispatchService {
    * Eligible is: approved, on shift, recently heard from, not already carrying
    * something, and within `MAX_PICKUP_DISTANCE_KM` of the shop. Ranked by
    * distance from the **shop**, not the shopper — the first thing that has to
-   * happen is someone reaching the counter.
+   * happen is someone reaching the counter — and by the **road**, not the
+   * straight line: across a river, the nearest as the crow flies is the
+   * farthest to drive (`nearestByRoad`).
    */
   private async offerNextCourier(order: {
     orderId: string;
@@ -122,18 +135,19 @@ export class DispatchService {
     const staleBefore = new Date(Date.now() - HEARTBEAT_TTL_MS);
 
     // Four `not exists` correlations plus a distance used in the WHERE, the
-    // ORDER BY and the projection — see `dispatch_next_courier`.
-    const [candidate] = await unwrap<
-      { id: string; vehicle: string; distance_to_pickup_km: number }[]
-    >(
+    // ORDER BY and the projection — see `dispatch_next_courier`. It answers
+    // with the nearest few by the straight line, nearest first.
+    const candidates = await unwrap<Candidate[]>(
       this.db.rpc('dispatch_next_courier', {
         p_order_id: order.orderId,
         p_pickup_lat: order.pickupLat,
         p_pickup_lng: order.pickupLng,
         p_stale_before: staleBefore.toISOString(),
         p_max_pickup_km: MAX_PICKUP_DISTANCE_KM,
+        p_limit: ROAD_RANKED_CANDIDATES,
       })
     );
+    const candidate = await this.nearestByRoad(candidates ?? [], { lat: order.pickupLat, lng: order.pickupLng });
 
     if (!candidate) {
       // Not an error: every nearby courier may have passed, or none may be on
@@ -189,6 +203,36 @@ export class DispatchService {
    * a deploy and migration 0073 — is offered on the straight line rather than
    * not offered at all.
    */
+  /**
+   * Of the few couriers nearest the shop as the crow flies, the one nearest by
+   * the road — with that road distance as their distance to the pickup, which
+   * is what the offer states and the pickup time is worked out on.
+   *
+   * The straight line's own nearest, with the straight line's distance, when
+   * Mapbox does not answer or a candidate comes without a position (a database
+   * migration 0079 has not reached): an order is never left waiting for a map.
+   * A courier no road joins to the shop goes after those one does.
+   */
+  private async nearestByRoad(candidates: Candidate[], pickup: { lat: number; lng: number }): Promise<Candidate | null> {
+    if (candidates.length === 0) return null;
+    const located = candidates.every((c) => c.lat != null && c.lng != null);
+    const legs = located
+      ? await this.geo.roadLegsTo(pickup, candidates.map((c) => ({ lat: Number(c.lat), lng: Number(c.lng) })))
+      : null;
+    if (!legs || legs.every((leg) => leg === null)) return candidates[0];
+
+    let best: Candidate | null = null;
+    for (const [i, candidate] of candidates.entries()) {
+      const leg = legs[i];
+      if (!leg) continue;
+      // Strictly nearer only: on a tie the straight line's order stands.
+      if (!best || leg.distanceKm < Number(best.distance_to_pickup_km)) {
+        best = { ...candidate, distance_to_pickup_km: leg.distanceKm };
+      }
+    }
+    return best;
+  }
+
   private async orderRoute(orderId: string): Promise<{ km: number | null; min: number | null; fareCad: number | null }> {
     const { data, error } = await this.db
       .from('orders')
