@@ -10,7 +10,8 @@ import {
 } from '@nestjs/common';
 import type { PostgrestError } from '@supabase/supabase-js';
 
-import type { ReportShopIssueInput } from '../admin/dto/admin.dto.js';
+import type { ReportShopIssueInput, ShopIssueMessageInput } from '../admin/dto/admin.dto.js';
+import { postShopIssueMessage, readShopIssue, shopIssueThread } from './shop-issue-thread.js';
 import { camelize } from '../db/case.js';
 import type { Db } from '../db/client.js';
 import { DB } from '../db/db.module.js';
@@ -657,7 +658,30 @@ export class OrdersService {
 
     this.logger.warn(`Shop ${vendor.id} reported "${input.reason}" on order ${orderId}`);
     const { orderId: _orderId, ...issue } = camelize<Record<string, unknown>>(data ?? {});
-    return issue;
+    // As the order will show it from now on: the platform's turn, and a thread of one message.
+    return { ...issue, awaitingShop: false, messages: shopIssueThread(issue as { message: string; at: string }) };
+  }
+
+  /**
+   * The shop adds to the report it made on this order — an answer to what the
+   * back office asked, or something it forgot to say. While the report is open
+   * only: a closed one is refused by the database, under its own lock
+   * (`vendor_issue_post`). It is then the platform's turn again, which is what
+   * puts the report back among those the back office counts.
+   *
+   * Answers with the report as the order shows it, thread included, so the
+   * screen that sent the message has nothing to read again.
+   */
+  async replyToShopIssue(userId: string, orderId: string, input: ShopIssueMessageInput) {
+    const vendor = await this.vendorOwnedBy(userId);
+    const order = await unwrap<{ id: string } | null>(
+      this.db.from('orders').select('id').eq('id', orderId).eq('vendor_id', vendor.id).maybeSingle()
+    );
+    // Another shop's order, or none: the same answer, so an id cannot be probed.
+    if (!order) throw new NotFoundException('Order not found');
+
+    await postShopIssueMessage(this.db, { orderId, author: 'shop', authorId: userId, body: input.body });
+    return readShopIssue(this.db, orderId);
   }
 
   /**

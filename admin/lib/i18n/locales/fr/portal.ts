@@ -124,6 +124,7 @@ export const portal = {
         title: 'Votre signalement à Sougouba — {reason}',
         you: 'Vous',
         waiting: 'L’équipe Sougouba a reçu votre signalement et vous répondra ici.',
+        closed: 'Ce signalement est clos.',
         formTitle: 'Signaler un problème à Sougouba',
         formNote:
           'Un livreur en retard, un client, un paiement contesté : votre signalement est transmis à l’équipe Sougouba. Il ne change rien à la commande, et ni le client ni le livreur ne le voient.',

@@ -288,6 +288,20 @@ export class NotifyService {
     });
   }
 
+  /** The back office wrote to the shop on the problem it reported on this order: it is the shop's turn to answer. */
+  async shopIssueReplied(orderId: string): Promise<void> {
+    await this.guard('shopIssueReplied', async () => {
+      const order = await this.order(orderId);
+      if (!order?.vendor) return;
+      const ref = orderReference(order.id);
+      await this.push.send([order.vendor.ownerId], {
+        content: (l) => merchantCopy.shopIssueReplied({ ref }, l),
+        url: `/(business)/order/${order.id}`,
+        channel: 'orders',
+      });
+    });
+  }
+
   /** The back office closed the problem the shop reported on this order: the shop was waiting for an answer. */
   async shopIssueResolved(orderId: string): Promise<void> {
     await this.guard('shopIssueResolved', async () => {

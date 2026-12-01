@@ -12,8 +12,9 @@ import { Skeleton } from '@/components/data/Skeleton';
 import { ConfirmDialog } from '@/components/ConfirmDialog';
 import { Avatar } from '@/components/insights/Insights';
 import { OrderContextCard } from '@/components/orders/OrderContextCard';
+import { ShopIssueComposer, ShopIssueThread, shopIssueThreadOf } from '@/components/orders/ShopIssueThread';
 import { useToast } from '@/components/Toast';
-import { getShopIssue, resolveShopIssue } from '@/lib/api/shopIssues';
+import { getShopIssue, replyToShopIssue, resolveShopIssue } from '@/lib/api/shopIssues';
 import { courierIssueStatusMeta, SHOP_ISSUE_REASON_LABELS } from '@/lib/statusMeta';
 import { formatDateTime } from '@/lib/format';
 import { t, useLocale } from '@/lib/i18n';
@@ -21,11 +22,13 @@ import type { AdminShopIssueDetail, OrderContact } from '@/lib/types';
 import { useAdmin } from '@/lib/permissions';
 
 /**
- * One problem a shop reported on one of its orders.
+ * One problem a shop reported on one of its orders, as a conversation with it.
  *
- * The report alone is a sentence — often "call me" — so the page puts next to
- * it what acting on it needs: how to reach the shop, the customer and the
- * courier, and the order itself, as a dispute shows it.
+ * The report alone is a sentence — often "call me" — so the page lets the team
+ * write back without closing it (the shop is told, and answers from its app),
+ * and puts next to it what acting on it needs: how to reach the shop, the
+ * customer and the courier, and the order itself, as a dispute shows it.
+ * « Marquer traité » closes the conversation with a conclusion.
  */
 export default function ShopIssueDetailPage() {
   useLocale();
@@ -83,6 +86,12 @@ export default function ShopIssueDetailPage() {
     }
   }
 
+  /** A message to the shop, the report staying open. The server answers with the report as it then stands. */
+  async function handleReply(body: string) {
+    setIssue(await replyToShopIssue(issue!.orderId, body));
+    toast('success', t('shopIssues.detail.replied'));
+  }
+
   return (
     <div className="mx-auto flex max-w-content flex-col gap-6">
       <Breadcrumbs items={[{ label: t('shopIssues.list.title'), href: '/shop-issues' }, { label: `#${issue.orderId.slice(0, 8)}` }]} />
@@ -94,6 +103,13 @@ export default function ShopIssueDetailPage() {
               {t('shopIssues.detail.title', { reason: SHOP_ISSUE_REASON_LABELS[issue.reason] ?? issue.reason })}
             </Text>
             <StatusBadge label={open ? meta.label : t('shopIssues.detail.statusResolved')} tone={meta.tone} />
+            {/* Whose turn it is, on an open report. Not said by an API from before the conversation. */}
+            {open && issue.awaitingShop !== undefined && (
+              <StatusBadge
+                label={issue.awaitingShop ? t('shopIssues.list.awaitingShop') : t('shopIssues.detail.yourTurn')}
+                tone={issue.awaitingShop ? 'neutral' : 'warning'}
+              />
+            )}
           </div>
           <Text variant="body" tone="muted" className="mt-1">
             {t('shopIssues.detail.reportedBy', { shop: issue.vendorName, date: formatDateTime(issue.at) })} ·{' '}
@@ -113,54 +129,26 @@ export default function ShopIssueDetailPage() {
         <Card className="flex flex-col gap-4 p-5 lg:col-span-2" as="section">
           <Text variant="subtitle">{t('shopIssues.detail.report')}</Text>
 
-          <div className="flex items-start gap-3">
-            <Avatar name={issue.vendorName} size={36} />
-            <div className="min-w-0 flex-1 rounded-2xl rounded-tl-md bg-muted px-4 py-3">
-              <div className="mb-1 flex flex-wrap items-baseline justify-between gap-x-3">
-                <Text variant="body" className="font-semibold">
-                  {issue.vendorName}
-                </Text>
+          <ShopIssueThread messages={shopIssueThreadOf(issue)} shopName={issue.vendorName} viewer="admin" />
+
+          {open &&
+            (can('courier_issues.resolve') ? (
+              <div className="border-t border-border pt-4">
+                <ShopIssueComposer
+                  label={t('shopIssues.thread.adminLabel')}
+                  placeholder={t('shopIssues.thread.adminPlaceholder')}
+                  hint={t('shopIssues.thread.adminHint')}
+                  onSend={handleReply}
+                />
+              </div>
+            ) : (
+              <div className="flex gap-2 rounded-xl border border-dashed border-border px-3.5 py-3">
+                <Info size={15} className="mt-[2px] shrink-0 text-muted-foreground" />
                 <Text variant="caption" tone="muted">
-                  {formatDateTime(issue.at)}
+                  {t('shopIssues.detail.openHint')}
                 </Text>
               </div>
-              <Text variant="body" className="whitespace-pre-line [overflow-wrap:anywhere]">
-                {issue.message}
-              </Text>
-            </div>
-          </div>
-
-          {!open && issue.resolution && (
-            <div className="flex items-start gap-3">
-              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-forest-500 to-forest-700 font-display text-[0.875rem] font-bold text-white">
-                S
-              </div>
-              <div className="min-w-0 flex-1 rounded-2xl rounded-tl-md bg-forest-50 px-4 py-3 dark:bg-forest-950">
-                <div className="mb-1 flex flex-wrap items-baseline justify-between gap-x-3">
-                  <Text variant="body" className="font-semibold">
-                    {t('shopIssues.detail.answer')}
-                  </Text>
-                  {issue.resolvedAt && (
-                    <Text variant="caption" tone="muted">
-                      {t('shopIssues.detail.resolvedOn', { date: formatDateTime(issue.resolvedAt) })}
-                    </Text>
-                  )}
-                </div>
-                <Text variant="body" className="whitespace-pre-line [overflow-wrap:anywhere]">
-                  {issue.resolution}
-                </Text>
-              </div>
-            </div>
-          )}
-
-          {open && (
-            <div className="flex gap-2 rounded-xl border border-dashed border-border px-3.5 py-3">
-              <Info size={15} className="mt-[2px] shrink-0 text-muted-foreground" />
-              <Text variant="caption" tone="muted">
-                {t('shopIssues.detail.openHint')}
-              </Text>
-            </div>
-          )}
+            ))}
         </Card>
 
         <div className="flex flex-col gap-6">

@@ -3,6 +3,7 @@ import { completeThread, loadDisputeThreads, type DisputeMessageView } from './d
 import { camelize } from '../db/case.js';
 import { unwrap } from '../db/unwrap.js';
 import { roundCad } from './pricing.js';
+import { shopIssueMessagesFor, shopIssueThread } from './shop-issue-thread.js';
 import { refundShareOf, splitOrder } from './split.js';
 
 /**
@@ -164,7 +165,7 @@ let warnedMissingShopIssues = false;
 async function shopIssuesFor(db: Db, orderIds: string[]): Promise<Record<string, unknown>[]> {
   const { data, error } = await db
     .from('vendor_issues')
-    .select('order_id, reason, message, at, status, resolution, resolved_at')
+    .select('order_id, reason, message, at, status, resolution, resolved_at, awaiting_shop')
     .in('order_id', orderIds);
   if (error) {
     if (MISSING_TABLE.has(error.code)) {
@@ -258,6 +259,9 @@ export async function hydrateOrders(
     camelize<Record<string, any>[]>(cards).map((c) => [c.id as string, { ...c, rating: Number(c.rating) }])
   );
 
+  // What was said on the shops' reports after their first words (0082) — read only for the orders that have one.
+  const shopThreads = await shopIssueMessagesFor(db, shopIssues.map((i) => i.order_id as string));
+
   const parts = new Map<string, Parts>();
   for (const id of ids) {
     parts.set(id, { items: [], statusHistory: [], dispute: null, delivery: null, courierIssue: null, shopIssue: null, review: null });
@@ -304,9 +308,16 @@ export async function hydrateOrders(
     const { orderId, ...rest } = issue;
     parts.get(orderId)!.courierIssue = rest;
   }
-  for (const issue of camelize<{ orderId: string }[]>(shopIssues)) {
-    const { orderId, ...rest } = issue;
-    parts.get(orderId)!.shopIssue = rest;
+  for (const issue of camelize<Record<string, any>[]>(shopIssues)) {
+    const { orderId, awaitingShop, ...rest } = issue;
+    parts.get(orderId)!.shopIssue = {
+      ...rest,
+      // Whose turn it is on an open report, and the whole conversation: the
+      // first words, what followed, the closing answer. `message` and
+      // `resolution` stay beside them for an app from before the conversation.
+      awaitingShop: Boolean(awaitingShop),
+      messages: shopIssueThread(rest as { message: string; at: string; resolution: string | null; resolvedAt: string | null }, shopThreads.get(orderId)),
+    };
   }
   for (const review of reviews) {
     const { orderId, courierRating, commentHiddenAt, removedAt, ...rest } = review;

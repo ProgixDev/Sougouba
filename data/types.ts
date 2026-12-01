@@ -346,10 +346,24 @@ export interface CourierIssue {
 export type ShopIssueReason = 'courier_late' | 'courier_conduct' | 'customer' | 'payment' | 'other';
 
 /**
+ * One line of the conversation on a shop's report: written by the shop, or by
+ * Sougouba. The first is the report itself (`id: 'report'`); on a closed
+ * report the last is the answer it was closed with (`closing`).
+ */
+export interface ShopIssueMessage {
+  id: string;
+  author: 'shop' | 'admin';
+  body: string;
+  at: string;
+  closing?: boolean;
+}
+
+/**
  * A problem the shop raised on one of its orders, addressed to the platform
  * (CDC addendum v1.1, §04 — disputes « entre consommateurs, commerçants et
- * livreurs »). One per order. The back office closes it with a note —
- * `resolution`, the answer the shop reads under its own words.
+ * livreurs »). One per order. While it is open the shop and the back office
+ * write to each other on it (`messages`); the back office closes it with a
+ * note — `resolution`, the conversation's last line.
  *
  * Only the shop reads it: it may be about the shopper or the courier looking
  * at the same order.
@@ -359,9 +373,17 @@ export interface ShopIssue {
   message: string;
   at: string;
   status: 'open' | 'resolved';
-  /** What Sougouba answered; null while the report is open. */
+  /** What Sougouba answered when closing; null while the report is open. */
   resolution: string | null;
   resolvedAt: string | null;
+  /**
+   * The whole conversation, oldest first: `message`, what followed, then
+   * `resolution`. Absent from a server older than the conversation — the two
+   * ends are then all there is.
+   */
+  messages?: ShopIssueMessage[];
+  /** On an open report: true when Sougouba wrote last and the shop is to answer. */
+  awaitingShop?: boolean;
 }
 
 export interface OrderItem {

@@ -328,6 +328,16 @@ export async function reportShopIssue(
   return api<ShopIssue>(`/vendors/me/orders/${orderId}/issue`, { method: 'POST', body: input });
 }
 
+/**
+ * The shop adds a message to its report on the order — an answer to what
+ * Sougouba asked, or something more to say — while the report is open. Answers
+ * with the report as it then stands, conversation included. A closed report
+ * refuses (409), and that refusal throws with the server's sentence.
+ */
+export async function replyToShopIssue(orderId: ID, body: string): Promise<ShopIssue> {
+  return api<ShopIssue>(`/vendors/me/orders/${orderId}/issue/messages`, { method: 'POST', body: { body } });
+}
+
 async function tryPost<T>(path: string, body: unknown, method: 'POST' | 'PATCH' = 'POST'): Promise<T | undefined> {
   try {
     return await api<T>(path, { method, body });

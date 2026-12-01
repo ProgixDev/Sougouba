@@ -152,6 +152,17 @@ export type ShopIssueQuery = CourierIssueQuery;
 export const resolveShopIssueSchema = resolveCourierIssueSchema;
 export type ResolveShopIssueInput = ResolveCourierIssueInput;
 
+/**
+ * A message on a shop's report while it is open (`vendor_issue_messages`,
+ * 0082) — from the shop that reported, or from the back office. One sentence
+ * is a message: « Oui. » answers a question.
+ */
+export const shopIssueMessageSchema = z.object({
+  body: z.string().trim().min(1, 'Écrivez votre message').max(2000),
+});
+
+export type ShopIssueMessageInput = z.infer<typeof shopIssueMessageSchema>;
+
 // ── approval queues ─────────────────────────────────────────────────────────
 
 const applicationStatusSchema = z.enum(['pending', 'changes_requested', 'approved', 'suspended', 'rejected']);

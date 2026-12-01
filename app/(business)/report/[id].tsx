@@ -4,12 +4,13 @@ import { useEffect, useState } from 'react';
 import { KeyboardAvoidingView, Platform, Pressable, ScrollView, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { ShopIssueMessages } from '@/components/business';
 import { BackHeader, Button, EmptyState, Input, Skeleton, Text } from '@/components/ui';
 import { ordersApi } from '@/data/api';
 import { ApiError } from '@/data/http';
 import type { Order, ShopIssueReason } from '@/data/types';
 import { useThemeColors } from '@/hooks/useColorScheme';
-import { canReportShopIssue, shopIssueKey, shopIssueReasons } from '@/lib/disputes';
+import { canReplyToShopIssue, canReportShopIssue, shopIssueKey, shopIssueReasons } from '@/lib/disputes';
 import { useT } from '@/lib/i18n/useT';
 
 /**
@@ -22,6 +23,10 @@ import { useT } from '@/lib/i18n/useT';
  *
  * Sending it changes nothing about the order, and the copy says so: a report
  * button that quietly cancelled an order would be the worst possible surprise.
+ *
+ * Once reported, and while Sougouba has not closed the report, the same screen
+ * is where the shop writes again: the conversation so far, and a message to
+ * add to it — an answer to what was asked, or something it forgot to say.
  */
 export default function BusinessOrderReportScreen() {
   const t = useT();
@@ -72,9 +77,32 @@ export default function BusinessOrderReportScreen() {
     }
   }
 
+  /** A message added to the report already made on this order. */
+  async function reply() {
+    if (!order || busy) return;
+    if (message.trim().length === 0) {
+      setError(t('business.orderReport.replyEmpty'));
+      return;
+    }
+    setError(null);
+    setBusy(true);
+    try {
+      await ordersApi.replyToShopIssue(order.id, message.trim());
+      // Back to the order, which reads itself again on focus and shows the message.
+      router.back();
+    } catch (e) {
+      // The server's own sentence when the report was closed meanwhile; the generic one otherwise.
+      setError(e instanceof ApiError && e.isClientError && e.message ? e.message : t('business.orderReport.replyFailed'));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const replying = canReplyToShopIssue(order?.shopIssue);
+
   return (
     <SafeAreaView className="flex-1 bg-background" edges={['top', 'bottom']}>
-      <BackHeader title={t('business.orderReport.title')} />
+      <BackHeader title={t(replying ? 'business.orderReport.reply' : 'business.orderReport.title')} />
 
       {loading ? (
         <View className="px-5 gap-4">
@@ -89,6 +117,36 @@ export default function BusinessOrderReportScreen() {
             description={t('business.orderDetail.notFoundBody')}
           />
         </View>
+      ) : replying && order.shopIssue ? (
+        <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} className="flex-1">
+          <ScrollView
+            showsVerticalScrollIndicator={false}
+            keyboardShouldPersistTaps="handled"
+            contentContainerStyle={{ padding: 20, paddingBottom: 40, gap: 20 }}
+          >
+            <View className="rounded-[20px] border-[1.5px] border-border bg-card p-4 gap-3">
+              <Text variant="caption" weight="bold">
+                {t(shopIssueKey(order.shopIssue.reason))}
+              </Text>
+              <ShopIssueMessages issue={order.shopIssue} />
+            </View>
+
+            <Input
+              label={t('business.orderReport.yourMessage')}
+              value={message}
+              onChangeText={(text) => {
+                setMessage(text);
+                setError(null);
+              }}
+              multiline
+              autoCapitalize="sentences"
+              error={error ?? undefined}
+              required
+            />
+
+            <Button label={t('business.orderReport.send')} variant="primary" size="lg" fullWidth loading={busy} onPress={reply} />
+          </ScrollView>
+        </KeyboardAvoidingView>
       ) : !canReportShopIssue(order) ? (
         <View className="flex-1 items-center justify-center">
           <EmptyState

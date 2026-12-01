@@ -198,6 +198,14 @@ export const business = {
     resolved: 'Traité',
     waiting: 'L’équipe Sougouba a reçu votre signalement et vous répondra ici.',
     answer: 'Réponse de Sougouba',
+    /** The conversation on the report: the shop's own lines, and writing a new one. */
+    you: 'Vous',
+    yourTurn: 'Sougouba attend votre réponse.',
+    reply: 'Répondre à Sougouba',
+    yourMessage: 'Votre message',
+    send: 'Envoyer',
+    replyEmpty: 'Écrivez votre message.',
+    replyFailed: 'Message non envoyé. Veuillez réessayer.',
   },
   productDetail: {
     notFoundBody: 'Ce produit a peut-être déjà été supprimé.',

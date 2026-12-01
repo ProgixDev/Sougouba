@@ -2247,9 +2247,52 @@ export type Database = {
           },
         ]
       }
+      vendor_issue_messages: {
+        Row: {
+          author: Database["public"]["Enums"]["vendor_issue_author"]
+          author_id: string | null
+          body: string
+          created_at: string
+          id: string
+          order_id: string
+        }
+        Insert: {
+          author: Database["public"]["Enums"]["vendor_issue_author"]
+          author_id?: string | null
+          body: string
+          created_at?: string
+          id?: string
+          order_id: string
+        }
+        Update: {
+          author?: Database["public"]["Enums"]["vendor_issue_author"]
+          author_id?: string | null
+          body?: string
+          created_at?: string
+          id?: string
+          order_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "vendor_issue_messages_author_id_fkey"
+            columns: ["author_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "vendor_issue_messages_order_id_fkey"
+            columns: ["order_id"]
+            isOneToOne: false
+            referencedRelation: "vendor_issues"
+            referencedColumns: ["order_id"]
+          },
+        ]
+      }
       vendor_issues: {
         Row: {
           at: string
+          awaiting_shop: boolean
           message: string
           order_id: string
           reason: Database["public"]["Enums"]["vendor_issue_reason"]
@@ -2260,6 +2303,7 @@ export type Database = {
         }
         Insert: {
           at?: string
+          awaiting_shop?: boolean
           message: string
           order_id: string
           reason: Database["public"]["Enums"]["vendor_issue_reason"]
@@ -2270,6 +2314,7 @@ export type Database = {
         }
         Update: {
           at?: string
+          awaiting_shop?: boolean
           message?: string
           order_id?: string
           reason?: Database["public"]["Enums"]["vendor_issue_reason"]
@@ -2790,6 +2835,7 @@ export type Database = {
         Args: { p_admin_id: string; p_note: string; p_order_id: string }
         Returns: {
           at: string
+          awaiting_shop: boolean
           message: string
           order_id: string
           reason: Database["public"]["Enums"]["vendor_issue_reason"]
@@ -3392,6 +3438,28 @@ export type Database = {
           isSetofReturn: false
         }
       }
+      vendor_issue_post: {
+        Args: {
+          p_author: Database["public"]["Enums"]["vendor_issue_author"]
+          p_author_id: string
+          p_body: string
+          p_order_id: string
+        }
+        Returns: {
+          author: Database["public"]["Enums"]["vendor_issue_author"]
+          author_id: string | null
+          body: string
+          created_at: string
+          id: string
+          order_id: string
+        }
+        SetofOptions: {
+          from: "*"
+          to: "vendor_issue_messages"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
       vendor_apply: {
         Args: {
           p_bank_document_path: string
@@ -3541,6 +3609,7 @@ export type Database = {
       support_conversation_status: "open" | "escalated" | "closed"
       support_message_role: "user" | "assistant" | "system" | "agent"
       vehicle_type: "bike" | "scooter" | "car"
+      vendor_issue_author: "shop" | "admin"
       vendor_issue_reason:
         | "courier_late"
         | "courier_conduct"
@@ -3749,6 +3818,7 @@ export const Constants = {
       support_conversation_status: ["open", "escalated", "closed"],
       support_message_role: ["user", "assistant", "system", "agent"],
       vehicle_type: ["bike", "scooter", "car"],
+      vendor_issue_author: ["shop", "admin"],
       vendor_issue_reason: [
         "courier_late",
         "courier_conduct",

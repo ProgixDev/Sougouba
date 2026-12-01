@@ -102,6 +102,15 @@ export async function reportShopIssue(orderId: ID, input: { reason: ShopIssueRea
   return merchantApiPost<ShopIssue>(`/vendors/me/orders/${orderId}/issue`, input);
 }
 
+/**
+ * The shop adds a message to its report on the order — an answer to what
+ * Sougouba asked, or something more to say — while the report is open. Answers
+ * with the report as it now stands, conversation included.
+ */
+export async function replyToShopIssue(orderId: ID, body: string): Promise<ShopIssue> {
+  return merchantApiPost<ShopIssue>(`/vendors/me/orders/${orderId}/issue/messages`, { body });
+}
+
 /** `undefined` for an order that is not this shop's — or not there at all; the API answers both alike. */
 export async function getMerchantOrder(id: ID): Promise<Order | undefined> {
   try {

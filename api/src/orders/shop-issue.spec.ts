@@ -3,20 +3,44 @@ import { describe, expect, it, vi } from 'vitest';
 
 import type { Db } from '../db/client.js';
 import { AdminService } from '../admin/admin.service.js';
-import { reportShopIssueSchema } from '../admin/dto/admin.dto.js';
+import { reportShopIssueSchema, shopIssueMessageSchema } from '../admin/dto/admin.dto.js';
 import type { NotifyService } from '../notifications/notify.service.js';
 import { hydrateOrders } from './order-view.js';
 import { OrdersService } from './orders.service.js';
+import { shopIssueThread, type StoredShopIssueMessage } from './shop-issue-thread.js';
 
 /**
  * A database with one shop (owned by `owner-1`), its orders, and the reports
  * already on them. Inserts land; a second report on an order is refused as the
  * real primary key refuses it.
  */
-function world(setup: { orders?: Record<string, string>; issues?: Record<string, Record<string, unknown>>; hasTable?: boolean } = {}) {
+function world(
+  setup: {
+    orders?: Record<string, string>;
+    issues?: Record<string, Record<string, unknown>>;
+    /** What was written on the reports after their first words (`vendor_issue_messages`). */
+    messages?: StoredShopIssueMessage[];
+    hasTable?: boolean;
+    /** False: a database the conversation's migration (0082) has not reached. */
+    hasThreadTable?: boolean;
+  } = {}
+) {
   const orders = new Map(Object.entries(setup.orders ?? { 'order-1': 'shop-1', 'order-2': 'shop-2' }));
   const issues = new Map(Object.entries(setup.issues ?? {}));
+  const messages = [...(setup.messages ?? [])];
   const missing = { data: null, error: { code: 'PGRST205', message: 'Could not find the table' } };
+
+  /** `vendor_issue_post`, as the database decides it: a report, still open, or a refusal with its code. */
+  const rpc = vi.fn(async (name: string, args: Record<string, string>) => {
+    if (name !== 'vendor_issue_post') throw new Error(`unexpected rpc ${name}`);
+    const issue = issues.get(args.p_order_id);
+    if (!issue) return { data: null, error: { code: 'SGB05', message: 'No shop issue on this order' } };
+    if (issue.status !== 'open') return { data: null, error: { code: 'SGB17', message: 'This report is closed' } };
+    const row = { id: `m${messages.length + 1}`, order_id: args.p_order_id, author: args.p_author as 'shop' | 'admin', body: args.p_body, created_at: `2026-12-01T10:0${messages.length}:00.000Z` };
+    messages.push(row);
+    issue.awaiting_shop = args.p_author === 'admin';
+    return { data: row, error: null };
+  });
 
   const from = (table: string) => {
     const filters: Record<string, unknown> = {};
@@ -35,6 +59,11 @@ function world(setup: { orders?: Record<string, string>; issues?: Record<string,
             error: null,
           });
         }
+        if (table === 'vendor_issue_messages') {
+          if (setup.hasThreadTable === false) return Promise.resolve(missing);
+          // In no particular order: the reader sorts them.
+          return Promise.resolve({ data: messages.filter((m) => values.includes(m.order_id)).reverse(), error: null });
+        }
         // Everything else an order carries: nothing, for these orders.
         return Promise.resolve({ data: table === 'vendors' ? [{ id: 'shop-1', name: 'Épicerie Dakar' }] : [], error: null });
       },
@@ -51,16 +80,18 @@ function world(setup: { orders?: Record<string, string>; issues?: Record<string,
           issues.set(id, row);
           return Promise.resolve({ data: { order_id: id, ...row }, error: null });
         }
+        // One order's report, read back after a message was added to it.
+        if (table === 'vendor_issues') return Promise.resolve({ data: issues.get(filters.order_id as string) ?? null, error: null });
         return Promise.resolve({ data: null, error: null });
       },
     };
     void listed;
     return q;
   };
-  const db = { from } as unknown as Db;
+  const db = { from, rpc } as unknown as Db;
   const unused = {} as never;
   const service = new OrdersService(db, unused, unused, unused, unused, unused, unused, unused, unused, unused);
-  return { service, db, issues };
+  return { service, db, issues, messages, rpc };
 }
 
 const report = { reason: 'courier_late' as const, message: 'Le livreur n’est jamais venu chercher la commande.' };
@@ -76,6 +107,9 @@ describe('a shop reporting a problem on an order', () => {
       status: 'open',
       resolution: null,
       resolvedAt: null,
+      // The platform's turn, and a conversation of one message: the report itself.
+      awaitingShop: false,
+      messages: [{ id: 'report', author: 'shop', body: report.message, at: '2026-11-29T15:00:00.000Z' }],
     });
     expect(w.issues.get('order-1')).toMatchObject({ reason: 'courier_late', status: 'open' });
   });
@@ -127,7 +161,35 @@ describe('who sees a shop’s report on an order', () => {
       status: 'resolved',
       resolution: 'Vérifié : le remboursement est à la charge de Sougouba.',
       resolvedAt: '2026-11-29T16:00:00.000Z',
+      awaitingShop: false,
+      // The same two, as a conversation: the answer is its closing line.
+      messages: [
+        { id: 'report', author: 'shop', body: 'Remboursement contesté.', at: '2026-11-29T15:00:00.000Z' },
+        { id: 'resolution', author: 'admin', body: 'Vérifié : le remboursement est à la charge de Sougouba.', at: '2026-11-29T16:00:00.000Z', closing: true },
+      ],
     });
+  });
+
+  it('is the shop, with what was said in between, in the order it was said', async () => {
+    const w = world({
+      issues: { 'order-1': { ...issue, awaiting_shop: true } },
+      messages: [
+        { id: 'm1', order_id: 'order-1', author: 'admin', body: 'De quel remboursement parlez-vous ?', created_at: '2026-11-29T15:10:00.000Z' },
+        { id: 'm2', order_id: 'order-1', author: 'shop', body: 'Celui de 12 $ du 28 novembre.', created_at: '2026-11-29T15:20:00.000Z' },
+        { id: 'elsewhere', order_id: 'order-9', author: 'shop', body: 'Une autre commande.', created_at: '2026-11-29T15:15:00.000Z' },
+      ],
+    });
+    const [view] = await hydrateOrders(w.db, [order], { revealPin: false, courierCard: false, shopIssue: true });
+    const shopIssue = (view as unknown as { shopIssue: { awaitingShop: boolean; messages: { id: string }[] } }).shopIssue;
+    expect(shopIssue.messages.map((m) => m.id)).toEqual(['report', 'm1', 'm2', 'resolution']);
+    expect(shopIssue.awaitingShop).toBe(true);
+  });
+
+  it('is its two ends, as before, on a database the conversation has not reached', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const w = world({ issues: { 'order-1': issue }, hasThreadTable: false });
+    const [view] = await hydrateOrders(w.db, [order], { revealPin: false, courierCard: false, shopIssue: true });
+    expect((view as unknown as { shopIssue: { messages: { id: string }[] } }).shopIssue.messages.map((m) => m.id)).toEqual(['report', 'resolution']);
   });
 
   it('is not the shopper or the courier: the field is not there at all', async () => {
@@ -145,6 +207,90 @@ describe('who sees a shop’s report on an order', () => {
     vi.spyOn(console, 'warn').mockImplementation(() => undefined);
     const [view] = await hydrateOrders(world({ hasTable: false }).db, [order], { revealPin: false, courierCard: false, shopIssue: true });
     expect((view as unknown as { shopIssue: unknown }).shopIssue).toBeNull();
+  });
+});
+
+describe('a conversation on a shop’s report', () => {
+  const open = { reason: 'courier_conduct', message: 'Hello test', at: '2026-12-01T09:00:00.000Z', status: 'open', resolution: null, resolved_at: null, awaiting_shop: true };
+
+  it('takes the shop’s answer while the report is open, and gives the report back with the whole thread', async () => {
+    const w = world({
+      issues: { 'order-1': { ...open } },
+      messages: [{ id: 'm0', order_id: 'order-1', author: 'admin', body: 'Que s’est-il passé ?', created_at: '2026-12-01T09:30:00.000Z' }],
+    });
+    const issue = (await w.service.replyToShopIssue('owner-1', 'order-1', { body: 'Le livreur a été impoli avec mon employé.' })) as {
+      awaitingShop: boolean;
+      messages: { author: string; body: string }[];
+    };
+    expect(w.rpc).toHaveBeenCalledWith('vendor_issue_post', {
+      p_order_id: 'order-1',
+      p_author: 'shop',
+      p_author_id: 'owner-1',
+      p_body: 'Le livreur a été impoli avec mon employé.',
+    });
+    expect(issue.messages.map((m) => `${m.author}: ${m.body}`)).toEqual([
+      'shop: Hello test',
+      'admin: Que s’est-il passé ?',
+      'shop: Le livreur a été impoli avec mon employé.',
+    ]);
+    // The shop wrote last: it is the platform's turn again.
+    expect(issue.awaitingShop).toBe(false);
+  });
+
+  it('refuses a message on another shop’s order, without asking the database to write', async () => {
+    const w = world({ issues: { 'order-2': { ...open } } });
+    await expect(w.service.replyToShopIssue('owner-1', 'order-2', { body: 'Bonjour' })).rejects.toBeInstanceOf(NotFoundException);
+    expect(w.rpc).not.toHaveBeenCalled();
+  });
+
+  it('refuses a message on a closed report, and on an order that has none', async () => {
+    const closed = world({ issues: { 'order-1': { ...open, status: 'resolved', resolution: 'Réglé.', resolved_at: '2026-12-01T10:00:00.000Z' } } });
+    await expect(closed.service.replyToShopIssue('owner-1', 'order-1', { body: 'Encore une chose' })).rejects.toBeInstanceOf(ConflictException);
+    expect(closed.messages).toHaveLength(0);
+    await expect(world().service.replyToShopIssue('owner-1', 'order-1', { body: 'Bonjour' })).rejects.toBeInstanceOf(NotFoundException);
+  });
+
+  it('takes one word as a message, and nothing as none', () => {
+    expect(shopIssueMessageSchema.safeParse({ body: 'Oui.' }).success).toBe(true);
+    expect(shopIssueMessageSchema.safeParse({ body: '   ' }).success).toBe(false);
+    expect(shopIssueMessageSchema.safeParse({ body: 'x'.repeat(2001) }).success).toBe(false);
+  });
+
+  it('reads first words, then what followed, then the closing answer — whatever order they are given in', () => {
+    const thread = shopIssueThread({ message: 'Premier', at: 't0', resolution: 'Clos', resolvedAt: 't9' }, [
+      { id: 'a', order_id: 'o', author: 'admin', body: 'Deuxième', created_at: 't1' },
+    ]);
+    expect(thread.map((m) => m.body)).toEqual(['Premier', 'Deuxième', 'Clos']);
+    expect(thread.at(-1)).toMatchObject({ author: 'admin', closing: true });
+    // Open: no closing line, however the columns are filled.
+    expect(shopIssueThread({ message: 'Premier', at: 't0', resolution: null, resolvedAt: null })).toHaveLength(1);
+  });
+
+  describe('from the back office', () => {
+    function admin(post: { data: unknown; error: { code: string; message: string } | null }) {
+      const rpc = vi.fn(async () => post);
+      const shopIssueReplied = vi.fn(async () => undefined);
+      const service = new AdminService({ rpc } as unknown as Db, {} as never, { shopIssueReplied } as unknown as NotifyService);
+      const detail = vi.spyOn(service, 'shopIssueDetail').mockResolvedValue({ orderId: 'order-1', messages: [] } as never);
+      return { service, rpc, shopIssueReplied, detail };
+    }
+
+    it('writes to the shop without closing the report, tells it, and gives the report back', async () => {
+      const h = admin({ data: { id: 'm1' }, error: null });
+      await expect(h.service.replyToShopIssue('admin-1', 'order-1', { body: 'Que s’est-il passé ?' })).resolves.toMatchObject({ orderId: 'order-1' });
+      expect(h.rpc).toHaveBeenCalledWith('vendor_issue_post', { p_order_id: 'order-1', p_author: 'admin', p_author_id: 'admin-1', p_body: 'Que s’est-il passé ?' });
+      expect(h.shopIssueReplied).toHaveBeenCalledWith('order-1');
+      expect(h.detail).toHaveBeenCalledWith('order-1');
+    });
+
+    it('tells nobody when the report is closed or is not there', async () => {
+      const closed = admin({ data: null, error: { code: 'SGB17', message: 'This report is closed' } });
+      await expect(closed.service.replyToShopIssue('admin-1', 'order-1', { body: 'Bonjour' })).rejects.toBeInstanceOf(ConflictException);
+      const none = admin({ data: null, error: { code: 'SGB05', message: 'No shop issue on this order' } });
+      await expect(none.service.replyToShopIssue('admin-1', 'order-1', { body: 'Bonjour' })).rejects.toBeInstanceOf(NotFoundException);
+      expect(closed.shopIssueReplied).not.toHaveBeenCalled();
+      expect(none.shopIssueReplied).not.toHaveBeenCalled();
+    });
   });
 });
 
@@ -178,12 +324,15 @@ describe('the back office closing a shop’s report', () => {
 });
 
 describe('the back office reading a shop’s report', () => {
-  const report = { orderId: 'order-1', reason: 'customer', message: 'I will explain in a call', status: 'open' };
+  const report = { orderId: 'order-1', reason: 'customer', message: 'I will explain in a call', status: 'open', at: '2026-12-01T09:00:00.000Z' };
+  /** The conversation of a report nobody has added to: its first words. */
+  const messages = [{ id: 'report', author: 'shop', body: 'I will explain in a call', at: '2026-12-01T09:00:00.000Z' }];
 
   /** The order's people as the embedded read returns them, and their accounts as `admin_auth_users` does. */
   function admin(order: Record<string, unknown> | null, accounts: { id: string; email: string | null; phone: string | null }[] = []) {
     const from = vi.fn(() => {
-      const q = { select: () => q, eq: () => q, maybeSingle: async () => ({ data: order, error: null }) };
+      // `in`: the report's messages — none written on this one.
+      const q = { select: () => q, eq: () => q, in: async () => ({ data: [], error: null }), maybeSingle: async () => ({ data: order, error: null }) };
       return q;
     });
     const rpc = vi.fn(async () => ({ data: accounts, error: null }));
@@ -208,6 +357,7 @@ describe('the back office reading a shop’s report', () => {
     ]);
     await expect(h.service.shopIssueDetail('order-1')).resolves.toEqual({
       ...report,
+      messages,
       context: { totalCad: 7.43 },
       contacts: {
         shop: { id: 'shop-1', name: 'Épicerie Dakar', contactName: 'Moussa', phone: '514 555 0123', email: 'shop@example.test' },

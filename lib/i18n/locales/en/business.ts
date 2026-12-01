@@ -196,6 +196,13 @@ export const business: Widen<typeof reference> = {
     resolved: 'Dealt with',
     waiting: 'The Sougouba team has your report and will answer you here.',
     answer: 'Sougouba’s answer',
+    you: 'You',
+    yourTurn: 'Sougouba is waiting for your answer.',
+    reply: 'Answer Sougouba',
+    yourMessage: 'Your message',
+    send: 'Send',
+    replyEmpty: 'Write your message.',
+    replyFailed: 'Message not sent. Please try again.',
   },
   productDetail: {
     notFoundBody: 'This product may already have been deleted.',

@@ -122,6 +122,7 @@ export const portal: Shape<typeof fr> = {
         title: 'Your report to Sougouba — {reason}',
         you: 'You',
         waiting: 'The Sougouba team has your report and will answer you here.',
+        closed: 'This report is closed.',
         formTitle: 'Report a problem to Sougouba',
         formNote:
           'A late courier, a customer, a payment you contest: your report goes to the Sougouba team. It changes nothing about the order, and neither the customer nor the courier sees it.',

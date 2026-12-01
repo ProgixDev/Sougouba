@@ -1,4 +1,4 @@
-import { apiGet, apiGetOrNull, apiPatch, type Page, type PageQuery } from './client';
+import { apiGet, apiGetOrNull, apiPatch, apiPost, type Page, type PageQuery } from './client';
 import type { AdminShopIssue, AdminShopIssueDetail, CourierIssueStatus, ID } from '../types';
 
 /** What shops reported on their orders. Keyed by order id, one page by report date — like the couriers' queue. */
@@ -8,6 +8,16 @@ export async function listShopIssues(status: CourierIssueStatus | undefined, pag
 
 export async function getShopIssue(orderId: ID): Promise<AdminShopIssueDetail | null> {
   return apiGetOrNull<AdminShopIssueDetail>(`/admin/shop-issues/${orderId}`);
+}
+
+/**
+ * Write to the shop on its report without closing it — a question, or word of
+ * what is being done. The shop gets a push and can answer from its app or its
+ * portal; the report then waits on it. Answers with the report as it now
+ * stands. Refused (409) once the report is closed.
+ */
+export async function replyToShopIssue(orderId: ID, body: string): Promise<AdminShopIssueDetail> {
+  return apiPost<AdminShopIssueDetail>(`/admin/shop-issues/${orderId}/messages`, { body });
 }
 
 /**

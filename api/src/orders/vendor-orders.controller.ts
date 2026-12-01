@@ -1,7 +1,12 @@
 import { Body, Controller, Get, Param, ParseUUIDPipe, Patch, Post, Query, UseGuards } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 
-import { reportShopIssueSchema, type ReportShopIssueInput } from '../admin/dto/admin.dto.js';
+import {
+  reportShopIssueSchema,
+  shopIssueMessageSchema,
+  type ReportShopIssueInput,
+  type ShopIssueMessageInput,
+} from '../admin/dto/admin.dto.js';
 import { CurrentUser } from '../auth/current-user.decorator.js';
 import { SupabaseAuthGuard } from '../auth/supabase-auth.guard.js';
 import { ZodValidationPipe } from '../common/pipes/zod-validation.pipe.js';
@@ -101,5 +106,15 @@ export class VendorOrdersController {
     @Body(new ZodValidationPipe(reportShopIssueSchema)) body: ReportShopIssueInput
   ) {
     return this.orders.reportShopIssue(userId, id, body);
+  }
+
+  /** The shop adds a message to its report on the order, while the back office has not closed it. */
+  @Post(':id/issue/messages')
+  replyToIssue(
+    @CurrentUser() userId: string,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body(new ZodValidationPipe(shopIssueMessageSchema)) body: ShopIssueMessageInput
+  ) {
+    return this.orders.replyToShopIssue(userId, id, body);
   }
 }

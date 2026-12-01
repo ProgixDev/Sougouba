@@ -10,6 +10,7 @@ export const shopIssues: Shape<typeof fr> = {
       resolved: 'Dealt with',
       all: 'All',
     },
+    awaitingShop: 'Waiting on the shop',
     columns: {
       order: 'Order',
       shop: 'Shop',
@@ -31,19 +32,21 @@ export const shopIssues: Shape<typeof fr> = {
     orderLink: 'Order #{id}',
     shopLink: 'Shop file',
     markResolved: 'Mark as dealt with',
-    report: 'The shop’s message',
+    report: 'Conversation with the shop',
     resolvedOn: 'Dealt with on {date}',
     confirm: {
       title: 'Mark this report as dealt with?',
-      description: 'Explain what was done. The note is added to the report: it is the answer the shop will read in its app.',
-      noteLabel: 'Answer to the shop',
+      description:
+        'Write the conclusion: what was done. It is the last message of the conversation — the shop will read it in its app and will not be able to answer any more.',
+      noteLabel: 'Conclusion for the shop',
     },
     resolved: 'Report marked as dealt with. The shop is told.',
     reportedBy: 'Reported by {shop} on {date}',
     statusResolved: 'Dealt with',
     answer: 'Sougouba’s answer',
-    openHint:
-      'The shop will read your answer under its message. Reach it if needed — its details are on the right — then mark the report as dealt with.',
+    openHint: 'This report is open. The shop and the Sougouba team write to each other on it; it closes with a conclusion.',
+    yourTurn: 'Your turn to answer',
+    replied: 'Message sent. The shop is told.',
     contacts: {
       title: 'Contacts',
       shop: 'Shop',
@@ -56,5 +59,18 @@ export const shopIssues: Shape<typeof fr> = {
       noCourier: 'No courier on this order',
       unavailable: 'The contact details could not be read.',
     },
+  },
+  thread: {
+    you: 'You',
+    send: 'Send',
+    sending: 'Sending…',
+    failed: 'Message not sent. Please try again.',
+    adminLabel: 'Answer the shop',
+    adminPlaceholder: 'Ask a question, or say what is under way…',
+    adminHint: 'The shop is told and can answer you. The report stays open: “Mark as dealt with” closes it.',
+    shopLabel: 'Write to Sougouba',
+    shopPlaceholder: 'Answer, or add a detail…',
+    shopHint: 'Your message goes to the Sougouba team.',
+    shopTurn: 'Sougouba is waiting for your answer.',
   },
 };

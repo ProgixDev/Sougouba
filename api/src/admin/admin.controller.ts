@@ -46,6 +46,7 @@ import {
   askDisputeSchema,
   resolveCourierIssueSchema,
   resolveShopIssueSchema,
+  shopIssueMessageSchema,
   shopIssueQuerySchema,
   resolveDisputeSchema,
   reviewDecisionSchema,
@@ -75,6 +76,7 @@ import {
   type AskDisputeInput,
   type ResolveCourierIssueInput,
   type ResolveShopIssueInput,
+  type ShopIssueMessageInput,
   type ShopIssueQuery,
   type ResolveDisputeInput,
   type ReviewDecisionInput,
@@ -307,6 +309,17 @@ export class AdminController {
     @Body(new ZodValidationPipe(resolveShopIssueSchema)) body: ResolveShopIssueInput
   ) {
     return this.admin.resolveShopIssue(adminId, orderId, body);
+  }
+
+  /** A message to the shop on its report, without closing it. Whoever may close a report may write on it. */
+  @RequirePermission('courier_issues.resolve')
+  @Post('shop-issues/:orderId/messages')
+  replyToShopIssue(
+    @CurrentUser() adminId: string,
+    @Param('orderId', ParseUUIDPipe) orderId: string,
+    @Body(new ZodValidationPipe(shopIssueMessageSchema)) body: ShopIssueMessageInput
+  ) {
+    return this.admin.replyToShopIssue(adminId, orderId, body);
   }
 
   // ── approval queues ───────────────────────────────────────────────────────

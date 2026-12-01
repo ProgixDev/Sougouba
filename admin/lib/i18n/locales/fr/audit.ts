@@ -45,6 +45,7 @@ export const audit = {
     dispute_request: 'Question posée dans un litige',
     courier_issue_resolve: 'Incident résolu',
     vendor_issue_resolve: 'Signalement d’un commerce traité',
+    vendor_issue_message: 'Message à un commerce sur son signalement',
     order_refund: 'Commande remboursée',
     order_cancel: 'Commande annulée',
     order_receipt_resend: 'Reçu renvoyé',

@@ -8,6 +8,8 @@ export const shopIssues = {
       resolved: 'Traités',
       all: 'Tous',
     },
+    /** An open report the team has answered: it is the shop's turn. */
+    awaitingShop: 'En attente du commerce',
     columns: {
       order: 'Commande',
       shop: 'Commerce',
@@ -29,21 +31,24 @@ export const shopIssues = {
     orderLink: 'Commande #{id}',
     shopLink: 'Fiche du commerce',
     markResolved: 'Marquer traité',
-    report: 'Message du commerce',
+    report: 'Conversation avec le commerce',
     resolvedOn: 'Traité le {date}',
     confirm: {
       title: 'Marquer ce signalement comme traité ?',
       description:
-        'Expliquez ce qui a été fait. La note est ajoutée au signalement : c’est la réponse que le commerce lira dans son application.',
-      noteLabel: 'Réponse au commerce',
+        'Écrivez la conclusion : ce qui a été fait. C’est le dernier message de la conversation — le commerce le lira dans son application et ne pourra plus répondre.',
+      noteLabel: 'Conclusion pour le commerce',
     },
     resolved: 'Signalement marqué comme traité. Le commerce est prévenu.',
     reportedBy: 'Signalé par {shop} le {date}',
     statusResolved: 'Traité',
     answer: 'Réponse de Sougouba',
-    /** Under an open report: what the answer is for, and what to do before writing it. */
+    /** Under an open report, for someone who may not write on it. */
     openHint:
-      'Le commerce lira votre réponse sous son message. Joignez-le si besoin — ses coordonnées sont à droite —, puis marquez le signalement traité.',
+      'Ce signalement est ouvert. Le commerce et l’équipe Sougouba s’y écrivent ; il se clôt avec une conclusion.',
+    /** On an open report: whose turn it is. */
+    yourTurn: 'À vous de répondre',
+    replied: 'Message envoyé. Le commerce est prévenu.',
     contacts: {
       title: 'Contacts',
       shop: 'Commerce',
@@ -56,5 +61,21 @@ export const shopIssues = {
       noCourier: 'Aucun livreur sur cette commande',
       unavailable: 'Les coordonnées n’ont pas pu être lues.',
     },
+  },
+  /** The conversation on a report — `ShopIssueThread`, in the back office and in the shop's portal. */
+  thread: {
+    you: 'Vous',
+    send: 'Envoyer',
+    sending: 'Envoi…',
+    failed: 'Message non envoyé. Veuillez réessayer.',
+    /** The back office's box. */
+    adminLabel: 'Répondre au commerce',
+    adminPlaceholder: 'Posez une question, ou dites ce qui est en cours…',
+    adminHint: 'Le commerce est prévenu et peut vous répondre. Le signalement reste ouvert : « Marquer traité » le clôt.',
+    /** The shop's box, in its portal. */
+    shopLabel: 'Écrire à Sougouba',
+    shopPlaceholder: 'Répondez, ou ajoutez une précision…',
+    shopHint: 'Votre message est transmis à l’équipe Sougouba.',
+    shopTurn: 'Sougouba attend votre réponse.',
   },
 };

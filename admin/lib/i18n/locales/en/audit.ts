@@ -41,6 +41,7 @@ export const audit: Shape<typeof fr> = {
     dispute_request: 'Question asked in a dispute',
     courier_issue_resolve: 'Incident resolved',
     vendor_issue_resolve: 'Shop report dealt with',
+    vendor_issue_message: 'Message to a shop on its report',
     order_refund: 'Order refunded',
     order_cancel: 'Order cancelled',
     order_receipt_resend: 'Receipt resent',

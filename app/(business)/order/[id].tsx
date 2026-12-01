@@ -308,7 +308,11 @@ export default function BusinessOrderDetailScreen() {
                 <Text variant="label" tone="muted">
                   {t('business.orderReport.cardTitle')}
                 </Text>
-                <ShopIssueCard issue={order.shopIssue} />
+                {/* A message is written on the report's own screen, which has the keyboard's room. */}
+                <ShopIssueCard
+                  issue={order.shopIssue}
+                  onReply={() => router.push({ pathname: dynamicRoutes.businessOrderReport, params: { id: order.id } })}
+                />
               </View>
             ) : canReportShopIssue(order) ? (
               <Pressable

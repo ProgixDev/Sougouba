@@ -12,7 +12,9 @@ import { SelectField, TextArea } from '@/components/merchant/fields';
 import { useToast } from '@/components/Toast';
 import { ApiError } from '@/lib/api/client';
 import { DisputeCase } from '@/components/merchant/DisputeCase';
-import { getMerchantOrder, reportShopIssue } from '@/lib/api/merchantOrders';
+import { getMerchantOrder, replyToShopIssue, reportShopIssue } from '@/lib/api/merchantOrders';
+import { ShopIssueComposer, ShopIssueThread, shopIssueThreadOf } from '@/components/orders/ShopIssueThread';
+import { useMerchantPortal } from '@/lib/merchantPortal';
 import { isDisputeSettled } from '@/lib/disputeThread';
 import {
   orderStatusMeta,
@@ -28,6 +30,8 @@ import type { Order, ShopIssue, ShopIssueReason } from '@/lib/types';
 export default function MerchantOrderDetailPage() {
   useLocale();
   const { id } = useParams<{ id: string }>();
+  // The shop's name, for its own lines of a conversation with Sougouba.
+  const { vendorName } = useMerchantPortal();
   const [order, setOrder] = useState<Order | null | undefined>(undefined);
 
   useEffect(() => {
@@ -178,15 +182,26 @@ export default function MerchantOrderDetailPage() {
               {t('portal.orders.detail.shopIssue.title', { reason: SHOP_ISSUE_REASON_LABELS[order.shopIssue.reason] ?? order.shopIssue.reason })}
             </Text>
           </div>
-          <div className="flex flex-col gap-3">
-            <ThreadMessage author={t('portal.orders.detail.shopIssue.you')} at={order.shopIssue.at} message={order.shopIssue.message} muted />
-            {order.shopIssue.resolution && order.shopIssue.resolvedAt && ( // i18n-ignore: the platform's name, the same in both languages.
-              <ThreadMessage author="Sougouba" at={order.shopIssue.resolvedAt} message={order.shopIssue.resolution} />
-            )}
-          </div>
-          {order.shopIssue.status === 'open' && (
+          <ShopIssueThread messages={shopIssueThreadOf(order.shopIssue)} shopName={vendorName} viewer="shop" />
+          {order.shopIssue.status === 'open' ? (
+            // Open: the shop can add to it. A server from before the conversation has no thread to add to.
+            order.shopIssue.messages ? (
+              <div className="mt-4 border-t border-border pt-4">
+                <ShopIssueComposer
+                  label={t('shopIssues.thread.shopLabel')}
+                  placeholder={t('shopIssues.thread.shopPlaceholder')}
+                  hint={order.shopIssue.awaitingShop ? t('shopIssues.thread.shopTurn') : t('shopIssues.thread.shopHint')}
+                  onSend={async (body) => setOrder({ ...order, shopIssue: await replyToShopIssue(order.id, body) })}
+                />
+              </div>
+            ) : (
+              <Text variant="caption" tone="muted" className="mt-3">
+                {t('portal.orders.detail.shopIssue.waiting')}
+              </Text>
+            )
+          ) : (
             <Text variant="caption" tone="muted" className="mt-3">
-              {t('portal.orders.detail.shopIssue.waiting')}
+              {t('portal.orders.detail.shopIssue.closed')}
             </Text>
           )}
         </Card>

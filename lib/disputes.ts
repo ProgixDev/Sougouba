@@ -4,6 +4,8 @@ import type {
   DisputeReason,
   Order,
   OrderDispute,
+  ShopIssue,
+  ShopIssueMessage,
   ShopIssueReason,
 } from '@/data/types';
 import type { MessageKey, TFunction } from '@/lib/i18n';
@@ -197,4 +199,27 @@ export function shopIssueKey(reason: ShopIssueReason): MessageKey {
  */
 export function canReportShopIssue(order: Order): boolean {
   return order.shopIssue === null;
+}
+
+/**
+ * The conversation on a shop's report, oldest first: as the server sends it,
+ * or — from a server older than the conversation — the two ends a report
+ * always had, what the shop wrote and the answer it was closed with.
+ */
+export function shopIssueThread(issue: ShopIssue): ShopIssueMessage[] {
+  if (issue.messages?.length) return issue.messages;
+  return [
+    { id: 'report', author: 'shop', body: issue.message, at: issue.at },
+    ...(issue.resolution && issue.resolvedAt
+      ? [{ id: 'resolution', author: 'admin' as const, body: issue.resolution, at: issue.resolvedAt, closing: true }]
+      : []),
+  ];
+}
+
+/**
+ * Whether the shop can add a message to its report: while it is open, and only
+ * with a server that keeps the conversation (it then sends `messages`).
+ */
+export function canReplyToShopIssue(issue: ShopIssue | null | undefined): boolean {
+  return Boolean(issue && issue.status === 'open' && issue.messages);
 }

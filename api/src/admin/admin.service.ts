@@ -25,6 +25,7 @@ import type {
   ResolveCourierIssueInput,
   ResolveDisputeInput,
   ResolveShopIssueInput,
+  ShopIssueMessageInput,
   ShopIssueQuery,
 } from './dto/admin.dto.js';
 import { RefundsService } from './refunds.service.js';
@@ -32,6 +33,7 @@ import { formatReceiptNumber } from '../orders/receipts/receipt.js';
 import { deltaPct, overviewWindow, round2, type OverviewRange } from './stats-window.js';
 import { NotifyService } from '../notifications/notify.service.js';
 import { completeThread, DISPUTE_CLOSED, DISPUTE_FULL, loadDisputeThreads } from '../orders/dispute-thread.js';
+import { postShopIssueMessage, shopIssueMessagesFor, shopIssueThread } from '../orders/shop-issue-thread.js';
 import { PayoutRetryService } from '../billing/payout-retry.service.js';
 
 /**
@@ -450,8 +452,26 @@ export class AdminService {
     const page = await this.listShopIssues({ limit: 1, offset: 0, orderId });
     const [row] = page.items as Record<string, unknown>[];
     if (!row) throw new NotFoundException('No shop issue on this order');
-    const [context, contacts] = await Promise.all([this.disputeContext(orderId), this.orderContacts(orderId)]);
-    return { ...row, context, contacts };
+    const [context, contacts, stored] = await Promise.all([
+      this.disputeContext(orderId),
+      this.orderContacts(orderId),
+      shopIssueMessagesFor(this.db, [orderId]),
+    ]);
+    // The conversation: the shop's first words, what was said since, the closing answer (0082).
+    const messages = shopIssueThread(row as { message: string; at: string; resolution: string | null; resolvedAt: string | null }, stored.get(orderId));
+    return { ...row, messages, context, contacts };
+  }
+
+  /**
+   * The back office writes to the shop on its report — a question, or word of
+   * what is being done — without closing it. The shop is told, and it becomes
+   * its turn: the report leaves the count of those waiting on the platform
+   * until the shop answers. Refused once the report is closed.
+   */
+  async replyToShopIssue(adminId: string, orderId: string, input: ShopIssueMessageInput) {
+    await postShopIssueMessage(this.db, { orderId, author: 'admin', authorId: adminId, body: input.body });
+    await this.notify.shopIssueReplied(orderId);
+    return this.shopIssueDetail(orderId);
   }
 
   /**
@@ -517,7 +537,7 @@ export class AdminService {
     let q = this.db
       .from('vendor_issues')
       .select(
-        `orderId:order_id, reason, message, status, at, resolution, resolvedAt:resolved_at,
+        `orderId:order_id, reason, message, status, at, resolution, resolvedAt:resolved_at, awaitingShop:awaiting_shop,
          orders!inner(
            orderStatus:status,
            customerName:customer_name,
@@ -551,6 +571,8 @@ export class AdminService {
           at: r.at,
           resolution: r.resolution ?? null,
           resolvedAt: r.resolvedAt,
+          // On an open report: true when the back office wrote last and the shop is to answer.
+          awaitingShop: Boolean(r.awaitingShop),
           orderStatus: order?.orderStatus,
           customerName: order?.customerName ?? null,
           totalCad: order?.totalCad == null ? null : Number(order.totalCad),
@@ -626,13 +648,16 @@ export class AdminService {
           if (error) throw unexpectedDbError(error);
           return count ?? 0;
         }),
-      // What shops reported and nobody has closed — beside the function, like
-      // the support count. Zero against a database that migration `0068` has
-      // not reached: a badge must not take the whole back office down.
+      // What shops reported, still open, and where it is the platform's turn —
+      // a report waiting on the shop's answer is nobody's work here (0082).
+      // Beside the function, like the support count. Zero against a database
+      // the migrations have not reached: a badge must not take the whole back
+      // office down.
       this.db
         .from('vendor_issues')
         .select('order_id', { count: 'exact', head: true })
         .eq('status', 'open')
+        .eq('awaiting_shop', false)
         .then(({ count, error }) => (error ? 0 : (count ?? 0))),
       // Couriers and shops whose payout Stripe refused for want of balance.
       // They go again on their own; the badge is there until they have.

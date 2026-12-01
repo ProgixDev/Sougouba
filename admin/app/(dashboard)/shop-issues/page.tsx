@@ -59,6 +59,8 @@ export default function ShopIssuesPage() {
       header: translate('shopIssues.list.columns.status'),
       render: (i) => {
         const meta = courierIssueStatusMeta(i.status);
+        // Open, and the team has written last: nothing to do here until the shop answers.
+        if (i.status === 'open' && i.awaitingShop) return <StatusBadge label={translate('shopIssues.list.awaitingShop')} tone="neutral" />;
         return <StatusBadge label={i.status === 'resolved' ? translate('shopIssues.list.tabs.resolved') : meta.label} tone={meta.tone} />;
       },
     },

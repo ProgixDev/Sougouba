@@ -1,21 +1,24 @@
 import { Flag } from 'lucide-react-native';
 import { View } from 'react-native';
 
-import { Badge, Text } from '@/components/ui';
+import { Badge, Button, Text } from '@/components/ui';
 import type { ShopIssue } from '@/data/types';
 import { useThemeColors } from '@/hooks/useColorScheme';
-import { shopIssueKey } from '@/lib/disputes';
+import { canReplyToShopIssue, shopIssueKey, shopIssueThread } from '@/lib/disputes';
 import { formatDate, formatTime } from '@/lib/format';
 import { useT } from '@/lib/i18n/useT';
 
 /**
- * What the shop reported to Sougouba on this order, and what Sougouba answered.
+ * What the shop reported to Sougouba on this order, and the conversation that
+ * followed: what Sougouba asked or answered, what the shop added, and — once
+ * the report is closed — the answer it was closed with.
  *
  * The other half of `DisputeCard`: that one is a customer's complaint the shop
- * answers; this one is the shop's own, which the platform answers. Nothing to
- * type here — one report per order, and the answer comes from the back office.
+ * answers; this one is the shop's own, which the platform answers. Nothing is
+ * typed here: `onReply` opens the screen a message is written on, which has
+ * the keyboard's room. It is offered while the report is open.
  */
-export function ShopIssueCard({ issue }: { issue: ShopIssue }) {
+export function ShopIssueCard({ issue, onReply }: { issue: ShopIssue; onReply?: () => void }) {
   const t = useT();
   const colors = useThemeColors();
   const resolved = issue.status === 'resolved';
@@ -41,23 +44,56 @@ export function ShopIssueCard({ issue }: { issue: ShopIssue }) {
         />
       </View>
 
-      <Text variant="caption" className="text-[13px] leading-[19px]">
-        {issue.message}
-      </Text>
+      <ShopIssueMessages issue={issue} />
 
-      {resolved && issue.resolution ? (
-        <View className="rounded-2xl bg-muted p-3 gap-1">
-          <Text variant="label" tone="muted" className="text-[10px]">
-            {t('business.orderReport.answer')}
+      {resolved ? null : (
+        <>
+          <Text variant="caption" tone="muted" className="text-[12px] leading-[18px]">
+            {issue.awaitingShop ? t('business.orderReport.yourTurn') : t('business.orderReport.waiting')}
           </Text>
-          <Text variant="caption" className="text-[13px] leading-[19px]">
-            {issue.resolution}
-          </Text>
-        </View>
-      ) : (
-        <Text variant="caption" tone="muted" className="text-[12px] leading-[18px]">
-          {t('business.orderReport.waiting')}
-        </Text>
+          {onReply && canReplyToShopIssue(issue) ? (
+            <Button
+              label={t('business.orderReport.reply')}
+              variant={issue.awaitingShop ? 'primary' : 'outline'}
+              fullWidth
+              onPress={onReply}
+            />
+          ) : null}
+        </>
+      )}
+    </View>
+  );
+}
+
+/**
+ * The conversation itself, oldest first. The shop's own lines are plain, under
+ * « Vous »; Sougouba's are set apart, the way its answer always was.
+ */
+export function ShopIssueMessages({ issue }: { issue: ShopIssue }) {
+  const t = useT();
+  return (
+    <View className="gap-2.5">
+      {shopIssueThread(issue).map((message) =>
+        message.author === 'shop' ? (
+          <View key={message.id} className="gap-1">
+            <Text variant="label" tone="muted" className="text-[10px]">
+              {t('business.orderReport.you')} · {formatDate(message.at)} {formatTime(message.at)}
+            </Text>
+            <Text variant="caption" className="text-[13px] leading-[19px]">
+              {message.body}
+            </Text>
+          </View>
+        ) : (
+          <View key={message.id} className="rounded-2xl bg-muted p-3 gap-1">
+            <Text variant="label" tone="muted" className="text-[10px]">
+              {/* The platform's name is the same in both languages. */}
+              {message.closing ? t('business.orderReport.answer') : 'Sougouba'} · {formatDate(message.at)} {formatTime(message.at)}
+            </Text>
+            <Text variant="caption" className="text-[13px] leading-[19px]">
+              {message.body}
+            </Text>
+          </View>
+        )
       )}
     </View>
   );

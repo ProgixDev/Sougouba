@@ -25,6 +25,7 @@ export type {
   DisputeAuthor,
   DisputeMessage,
   ShopIssue,
+  ShopIssueMessage,
   ShopIssueReason,
   VehicleType,
   CourierStatus,
@@ -146,9 +147,11 @@ export interface AdminShopIssue {
   message: string;
   at: string;
   status: CourierIssueStatus;
-  /** What the team answered — what the shop reads. Null while the report is open. */
+  /** What the team answered when closing — the conversation's last line. Null while the report is open. */
   resolution: string | null;
   resolvedAt: string | null;
+  /** On an open report: true when the team wrote last and the shop is to answer. Absent from an older API. */
+  awaitingShop?: boolean;
   /** Order context, joined server-side. */
   orderStatus: OrderStatus;
   customerName: string | null;
@@ -170,6 +173,8 @@ export interface OrderContact {
 
 /** `GET /admin/shop-issues/:orderId` — the report, the order, and how to reach the people on it. */
 export interface AdminShopIssueDetail extends AdminShopIssue {
+  /** The conversation, oldest first: the report, what followed, the closing answer. Absent from an older API. */
+  messages?: import('../../data/types').ShopIssueMessage[];
   /** The same as a dispute's. Null when the order could not be read; absent from an older API. */
   context?: AdminDisputeDetail['context'];
   /** Null when they could not be read; absent from an older API. */
