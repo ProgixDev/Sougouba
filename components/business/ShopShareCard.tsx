@@ -22,7 +22,8 @@ export function ShopShareCard({ order }: { order: Order }) {
   const share = order.shopShare;
   if (!share) return null;
 
-  if (order.status === 'cancelled') {
+  // Cancelled after the courier left with it: the sale stands, and is shown as any other.
+  if (order.status === 'cancelled' && !share.saleKept) {
     return (
       <Text variant="caption" tone="muted" className="text-[13px] leading-[19px]">
         {t('business.share.cancelled')}
@@ -55,6 +56,11 @@ export function ShopShareCard({ order }: { order: Order }) {
       ) : null}
       <View className="h-px bg-border mt-0.5" />
       <PayoutRow label={t('business.payout.share')} value={formatCad(share.shareCad)} emphasis />
+      {share.saleKept ? (
+        <Text variant="caption" tone="muted" className="text-[12px] leading-[18px]">
+          {t('business.share.saleKept')}
+        </Text>
+      ) : null}
       {order.pointsDiscountCad ? (
         <Text variant="caption" tone="muted" className="text-[12px] leading-[18px]">
           {t('business.share.pointsNote', { amount: formatCad(order.pointsDiscountCad) })}

@@ -138,6 +138,7 @@ export const couriers: Shape<typeof fr> = {
       deliveries: 'Deliveries completed',
       lateDeliveries: 'Late deliveries',
       lateOf: '{late} of {total}',
+      notDelivered: 'Orders picked up and not delivered',
     },
     dialog: {
       rejectTitle: 'Reject this courier?',

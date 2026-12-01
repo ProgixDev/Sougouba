@@ -49,11 +49,30 @@ export interface ShopShare {
   taxesCad: number;
   /** The shop's part of a refund given after delivery, taken back from its payouts. */
   refundWithheldCad: number;
-  /** What the shop is owed: 0 on a cancelled order, which pays nothing. */
+  /**
+   * What the shop is owed: 0 on a cancelled order, which pays nothing —
+   * unless its sale was kept (`saleKept`), and then its whole share.
+   */
   shareCad: number;
+  /**
+   * The order was cancelled after the courier left with it, and the shop
+   * keeps the sale: paid as a delivered order is (migration 0087).
+   */
+  saleKept: boolean;
 }
 
-function shopShareOf(row: Record<string, unknown>): ShopShare | null {
+/**
+ * Which of these cancelled orders left the shop its sale. A database older
+ * than 0087 has no such column: nothing was kept there.
+ */
+async function salesKeptAmong(db: Db, orderIds: string[]): Promise<Set<string>> {
+  if (orderIds.length === 0) return new Set();
+  const { data, error } = await db.from('order_settlements').select('order_id').in('order_id', orderIds).not('sale_kept_at', 'is', null);
+  if (error) return new Set();
+  return new Set((data ?? []).map((row) => row.order_id));
+}
+
+function shopShareOf(row: Record<string, unknown>, saleKept = false): ShopShare | null {
   const num = (v: unknown) => (v === null || v === undefined ? null : Number(v));
   const recorded = num(row.commissionCad);
   const rate = num(row.commissionRate);
@@ -78,7 +97,8 @@ function shopShareOf(row: Record<string, unknown>): ShopShare | null {
     couponCad: money.couponDiscountCad ?? 0,
     taxesCad: roundCad(money.gstCad + money.qstCad),
     refundWithheldCad,
-    shareCad: row.status === 'cancelled' ? 0 : roundCad(split.merchantShareCad - refundWithheldCad),
+    shareCad: row.status === 'cancelled' && !saleKept ? 0 : roundCad(split.merchantShareCad - refundWithheldCad),
+    saleKept,
   };
 }
 
@@ -229,7 +249,7 @@ export async function hydrateOrders(
       db
         .from('order_deliveries')
         .select(
-          'order_id, courier_id, accepted_at, picked_up_at, delivered_at, pickup_eta_min, dropoff_eta_min, distance_km, pin, tip_cad, earnings_cad, pickup_distance_km, pickup_pay_cad, pickup_paid_km'
+          'order_id, courier_id, accepted_at, picked_up_at, delivered_at, pickup_eta_min, dropoff_eta_min, distance_km, pin, tip_cad, earnings_cad, pickup_distance_km, pickup_pay_cad, pickup_paid_km, customer_reported_at'
         )
         .in('order_id', ids)
     ),
@@ -244,6 +264,10 @@ export async function hydrateOrders(
     opts.disputeThread ? loadDisputeThreads(db, ids) : Promise.resolve(new Map<string, DisputeMessageView[]>()),
   ]);
   const vendorNameById = new Map(vendors.map((v) => [v.id, v.name]));
+  // Read only for the shop, and only when something on the page was cancelled.
+  const keptSales = opts.shopShare
+    ? await salesKeptAmong(db, rows.filter((r) => r.status === 'cancelled').map((r) => r.id))
+    : new Set<string>();
 
   const courierIds = [...new Set(deliveries.map((d) => d.courier_id as string))];
   const cards =
@@ -389,7 +413,7 @@ export async function hydrateOrders(
       courierIssue: p.courierIssue,
       // Present only on the shop's reads; absent — not null — on everyone else's.
       ...(opts.shopIssue ? { shopIssue: p.shopIssue } : {}),
-      ...(opts.shopShare ? { shopShare: shopShareOf(row) } : {}),
+      ...(opts.shopShare ? { shopShare: shopShareOf(row, keptSales.has(row.id)) } : {}),
       review: p.review,
       // Who ended the order and why, for whoever is looking at it — shopper,
       // shop or courier. The reason staff wrote stays in the back office: it is

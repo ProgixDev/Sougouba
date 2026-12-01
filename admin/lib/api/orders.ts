@@ -57,6 +57,18 @@ export interface CancellationOutcome {
   refund: 'refunded' | 'not_needed' | 'failed';
   refundAmountCad: number | null;
   courierId: ID | null;
+  /** What the shop is still owed for it, when its sale was kept. Null when it was not — or could not be. */
+  shopKeepsCad?: number | null;
+  /** The run was recorded against the courier as an order not delivered. */
+  courierAtFault?: boolean;
+}
+
+/** What the back office decides about an order a courier had already picked up. Ignored on any other. */
+export interface CancellationDecisions {
+  /** The shop prepared the order and handed it over: it is paid as for a delivered one. */
+  shopKeepsSale?: boolean;
+  /** The courier had the order and did not deliver it: recorded on their file. */
+  courierAtFault?: boolean;
 }
 
 /**
@@ -64,8 +76,8 @@ export interface CancellationOutcome {
  * refunded in full, stock and points come back, and a courier carrying it is
  * released. Audited. Refused (409) on a delivered or already cancelled order.
  */
-export async function cancelOrder(id: ID, reason: string): Promise<CancellationOutcome> {
-  return apiPost<CancellationOutcome>(`/admin/orders/${id}/cancel`, { reason });
+export async function cancelOrder(id: ID, reason: string, decisions: CancellationDecisions = {}): Promise<CancellationOutcome> {
+  return apiPost<CancellationOutcome>(`/admin/orders/${id}/cancel`, { reason, ...decisions });
 }
 
 /** A packed order no courier has taken. */
@@ -157,6 +169,8 @@ export interface LateDelivery {
   alerted: boolean;
   /** An incident is open on this order: the timer leaves it alone, and it is already in the incidents queue. */
   hasOpenIssue: boolean;
+  /** The customer said the order has not arrived. Listed then whatever its lateness. Absent from an older API. */
+  customerReported?: boolean;
 }
 
 /**

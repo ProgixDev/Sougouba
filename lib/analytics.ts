@@ -104,7 +104,9 @@ export function summariseOrders(orders: Order[], days: number, commissionRate: n
     if (placed < start || placed >= end) continue;
 
     statusCounts[order.status] = (statusCounts[order.status] ?? 0) + 1;
-    if (order.status === 'cancelled') {
+    // A sale the shop keeps although the order was cancelled — the courier had
+    // left with it — is paid like any other, and counts with them.
+    if (order.status === 'cancelled' && !order.shopShare?.saleKept) {
       cancelledCount += 1;
       cancelledGoodsCad += order.subtotalCad;
       continue;

@@ -166,6 +166,7 @@ export const business: Widen<typeof reference> = {
     couponNamed: 'Your promo code %{code}',
     commission: 'Sougouba commission',
     cancelled: 'Cancelled order: nothing is paid to you for it.',
+    saleKept: 'Order cancelled after you handed it to the courier: you keep the sale, and it is paid to you like a delivered order.',
     pointsNote: 'The customer used %{amount} of Sougouba points: Sougouba pays for them, your share is not reduced.',
   },
   orderDetail: {

@@ -25,6 +25,7 @@ import {
   type SubmitReviewInput,
 } from './dto/order.dto.js';
 import { OrdersService } from './orders.service.js';
+import { StalledOrdersService } from './stalled-orders.service.js';
 
 /**
  * The shopper's side of checkout, in the order it happens:
@@ -46,7 +47,8 @@ export class OrdersController {
   constructor(
     private readonly orders: OrdersService,
     /** Only for `nudge` — a no-op unless this is a serverless deploy. */
-    private readonly dispatcher: DispatchScheduler
+    private readonly dispatcher: DispatchScheduler,
+    private readonly stalled: StalledOrdersService
   ) {}
 
   /** Declared before `:id` — otherwise `quote` is matched as an order id and 400s on the uuid pipe. */
@@ -102,6 +104,18 @@ export class OrdersController {
   @Get(':id/courier-location')
   courierLocation(@CurrentUser() userId: string, @Param('id', ParseUUIDPipe) id: string) {
     return this.orders.courierLocation(userId, id);
+  }
+
+  /**
+   * The shopper says an order in delivery has not arrived — once it is late.
+   * The team is told at once and the courier is told the customer is waiting;
+   * nothing is cancelled here, a person decides.
+   */
+  @Post(':id/not-received')
+  @HttpCode(200)
+  async notReceived(@CurrentUser() userId: string, @Param('id', ParseUUIDPipe) id: string) {
+    await this.stalled.reportNotReceived(userId, id);
+    return this.orders.byId(userId, id, 'customer');
   }
 
   /**

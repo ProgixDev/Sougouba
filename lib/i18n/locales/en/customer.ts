@@ -231,6 +231,18 @@ export const customer: Widen<typeof reference> = {
     commentHint: 'Visible to the shop.',
     submit: 'Send my review',
   },
+  notReceived: {
+    action: 'I have not received my order',
+    hint: 'The estimated arrival time has passed. If the courier has not come, tell us.',
+    confirmTitle: 'Order not received?',
+    confirmBody:
+      'The Sougouba team is told right away and contacts your courier. If the order cannot be delivered to you, you are refunded in full.',
+    confirm: 'I have not received it',
+    reportedTitle: 'Order reported as not received',
+    reportedBody:
+      'The Sougouba team has been told and is contacting your courier. If the order cannot be delivered to you, you will be refunded in full.',
+    failedTitle: 'Report not sent',
+  },
   cancel: {
     action: 'Cancel order',
     title: 'Cancel order',

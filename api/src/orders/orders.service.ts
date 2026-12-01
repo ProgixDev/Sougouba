@@ -53,6 +53,7 @@ import { orIlike } from '../common/sql/postgrest.js';
 import { GeoService } from '../geo/geo.service.js';
 import type { DeliveryRoute } from '../geo/route.js';
 import { type Bilingual, both } from '../common/i18n/bilingual.js';
+import { notReceivedDelayMin, notReceivedFrom } from './not-received.js';
 
 /**
  * A cart line the shop cannot sell as asked — withdrawn (`available` 0), or
@@ -602,6 +603,13 @@ export class OrdersService {
       // by either side of it — never on a list, where nothing shows it.
       disputeThread: true,
     });
+    // An order on the road: from when its customer may say it has not arrived
+    // (migration 0087). The app shows the button from then, and not before.
+    const delivery = (order as { delivery?: { pickedUpAt?: string | null; deliveredAt?: string | null; dropoffEtaMin?: number; notReceivedFrom?: string } | null })
+      .delivery;
+    if (scope === 'customer' && raw.status === 'out_for_delivery' && delivery?.pickedUpAt && !delivery.deliveredAt) {
+      delivery.notReceivedFrom = notReceivedFrom(delivery.pickedUpAt, delivery.dropoffEtaMin, await notReceivedDelayMin(this.db)).toISOString();
+    }
     return order;
   }
 

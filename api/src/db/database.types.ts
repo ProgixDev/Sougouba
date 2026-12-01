@@ -1297,6 +1297,7 @@ export type Database = {
       }
       order_deliveries: {
         Row: {
+          customer_reported_at: string | null
           delivery_late_alerted_at: string | null
           delivery_late_reminded_at: string | null
           absent_wait_min: number | null
@@ -1320,6 +1321,7 @@ export type Database = {
           tip_cad: number
         }
         Insert: {
+          customer_reported_at?: string | null
           delivery_late_alerted_at?: string | null
           delivery_late_reminded_at?: string | null
           absent_wait_min?: number | null
@@ -1343,6 +1345,7 @@ export type Database = {
           tip_cad?: number
         }
         Update: {
+          customer_reported_at?: string | null
           delivery_late_alerted_at?: string | null
           delivery_late_reminded_at?: string | null
           absent_wait_min?: number | null
@@ -1542,6 +1545,7 @@ export type Database = {
       }
       order_settlements: {
         Row: {
+          sale_kept_at: string | null
           created_at: string
           order_id: string
           payout_id: string | null
@@ -1550,6 +1554,7 @@ export type Database = {
           vendor_id: string
         }
         Insert: {
+          sale_kept_at?: string | null
           created_at?: string
           order_id: string
           payout_id?: string | null
@@ -1558,6 +1563,7 @@ export type Database = {
           vendor_id: string
         }
         Update: {
+          sale_kept_at?: string | null
           created_at?: string
           order_id?: string
           payout_id?: string | null
@@ -2890,7 +2896,9 @@ export type Database = {
       admin_order_cancel: {
         Args: {
           p_admin_id: string
+          p_courier_at_fault?: boolean
           p_from: string
+          p_keep_sale?: boolean
           p_order_id: string
           p_reason: string
         }
@@ -3207,6 +3215,7 @@ export type Database = {
           courier_id: string
           courier_name: string
           customer_name: string
+          customer_reported: boolean
           due_at: string
           has_open_issue: boolean
           late_min: number

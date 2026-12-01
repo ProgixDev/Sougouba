@@ -168,6 +168,7 @@ export const business = {
     couponNamed: 'Votre code promo %{code}',
     commission: 'Commission Sougouba',
     cancelled: 'Commande annulée : rien ne vous est versé pour celle-ci.',
+    saleKept: 'Commande annulée après sa remise au livreur : votre vente vous reste acquise, elle vous est payée comme une commande livrée.',
     pointsNote: 'Le client a utilisé %{amount} de points Sougouba : c’est Sougouba qui les paie, votre part n’en est pas réduite.',
   },
   orderDetail: {

@@ -1,5 +1,5 @@
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
-import { CircleX, Headset, MapPin, MessageSquareWarning, ReceiptText, Sparkles, Star, Store } from 'lucide-react-native';
+import { CircleX, Headset, MapPin, MessageSquareWarning, PackageX, ReceiptText, Sparkles, Star, Store } from 'lucide-react-native';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Pressable, ScrollView, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -16,8 +16,9 @@ import { useOrderReceipt } from '@/hooks/useOrderReceipt';
 import { Badge, BackHeader, Button, EmptyState, PriceSummary, Reveal, Skeleton, StarRating, Text } from '@/components/ui';
 import { loyaltyApi, ordersApi, vendorsApi } from '@/data/api';
 import type { Courier, CustomerCancelReason, DisputeReason, Order, Vendor } from '@/data/types';
-import { canCustomerCancel, cancellationReasonKey, cancelledByKey } from '@/lib/cancellation';
+import { canCustomerCancel, canReportNotReceived, cancellationReasonKey, cancelledByKey } from '@/lib/cancellation';
 import { formatCad, formatDate, formatTime } from '@/lib/format';
+import { dialog } from '@/lib/dialog';
 import { canAskSupportAbout, canOpenDispute, canReview, disputeReasonKey, disputeStatusKey, isDisputeSettled } from '@/lib/disputes';
 import { useT } from '@/lib/i18n/useT';
 import { isActiveStatus, orderStatusKey, orderStatusTone } from '@/lib/orderStatus';
@@ -154,6 +155,33 @@ export default function OrderDetailScreen() {
     }
   }
 
+  // The order is on the road, past its time, and has not come: the shopper
+  // says so. The team is told at once; nothing is cancelled by this. A refusal
+  // — delivered in the meantime, mostly — is shown in the server's own words.
+  function confirmNotReceived() {
+    if (!order) return;
+    const orderId = order.id;
+    dialog.confirm({
+      title: t('customer.notReceived.confirmTitle'),
+      message: t('customer.notReceived.confirmBody'),
+      icon: PackageX,
+      tone: 'warning',
+      confirmLabel: t('customer.notReceived.confirm'),
+      onConfirm: async () => {
+        try {
+          setOrder(await ordersApi.reportNotReceived(orderId));
+        } catch (error) {
+          void load();
+          dialog.notice({
+            title: t('customer.notReceived.failedTitle'),
+            message: error instanceof Error ? error.message : undefined,
+            tone: 'warning',
+          });
+        }
+      },
+    });
+  }
+
   // Not caught here: a refusal (already rated, not delivered) is shown inside
   // the sheet, which stays open so the shopper is not left wondering.
   async function review(input: ReviewInput) {
@@ -247,6 +275,33 @@ export default function OrderDetailScreen() {
                     onMessage={() => router.push({ pathname: dynamicRoutes.customerChat, params: { id: order.id } })}
                     unread={chatUnread}
                   />
+                </View>
+              </Section>
+            ) : null}
+
+            {/* The courier has it and its time has passed: the shopper can say it has not come — once. */}
+            {canReportNotReceived(order) ? (
+              <View className="gap-2">
+                <Button
+                  label={t('customer.notReceived.action')}
+                  variant="outline"
+                  size="md"
+                  fullWidth
+                  icon={<PackageX size={17} color={colors.primary} strokeWidth={2.2} />}
+                  onPress={confirmNotReceived}
+                />
+                <Text variant="caption" tone="muted" className="text-center text-[12px] leading-[17px]">
+                  {t('customer.notReceived.hint')}
+                </Text>
+              </View>
+            ) : null}
+            {order.status === 'out_for_delivery' && order.delivery?.customerReportedAt ? (
+              <Section title={t('customer.notReceived.reportedTitle')}>
+                <View className="flex-row items-start gap-3">
+                  <PackageX size={18} color={colors.destructive} strokeWidth={2} />
+                  <Text variant="caption" className="flex-1 text-[13px] leading-[19px]">
+                    {t('customer.notReceived.reportedBody')}
+                  </Text>
                 </View>
               </Section>
             ) : null}

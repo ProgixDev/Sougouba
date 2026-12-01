@@ -64,6 +64,7 @@ export const orders = {
         one: '{count} livraison en cours, en retard chez le client',
         other: '{count} livraisons en cours, en retard chez le client',
       },
+      customerReported: 'non reçue selon le client',
       explanation:
         'Le livreur a récupéré la commande et dépasse de plus de {minutes} min l’heure d’arrivée prévue chez le client. Rien n’est annulé automatiquement : il a la commande. Ouvrez-la pour l’appeler, ou appeler le client.',
     },
@@ -137,8 +138,19 @@ export const orders = {
     cancel: {
       action: 'Annuler la commande',
       confirmTitle: 'Annuler cette commande ?',
-      willRefund: 'Le client sera remboursé de {amount}, le stock et ses points lui reviennent.',
-      nothingToRefund: 'Le stock et les points du client lui reviennent. Aucun paiement par carte à rembourser.',
+      willRefund: 'Le client sera remboursé de {amount} et ses points lui reviennent.',
+      nothingToRefund: 'Les points du client lui reviennent. Aucun paiement par carte à rembourser.',
+      stockBack: 'Le stock est remis en rayon.',
+      stockGone: 'La marchandise a quitté la boutique : le stock n’est pas remis en rayon.',
+      /** The two decisions on an order a courier had already picked up. */
+      keepSale: 'La boutique garde sa vente',
+      keepSaleHint:
+        'Elle a préparé la commande et l’a remise au livreur : elle est payée comme pour une commande livrée. Le remboursement du client est à la charge de Sougouba.',
+      atFault: 'Le livreur n’a pas livré la commande',
+      atFaultHint:
+        'Inscrit à son dossier comme commande non livrée. Ne cochez pas si le livreur n’y est pour rien : accident, client introuvable, annulation demandée par le client.',
+      saleNotKept:
+        'La vente n’a pas pu être laissée à la boutique : aucune part n’est enregistrée pour cette commande. Si elle doit être payée, voyez-le avec elle.',
       courierCarrying:
         'Attention : un livreur a déjà récupéré cette commande. Il sera libéré et ne sera pas payé pour cette course.',
       courierAssigned: 'Le livreur assigné sera libéré.',
@@ -156,6 +168,15 @@ export const orders = {
       customerNote: 'Précisions du client',
       refund: 'Remboursement',
       noCardPayment: 'Aucun paiement par carte sur cette commande',
+      shop: 'Boutique',
+      shopKeeps: 'Garde sa vente : {amount} lui sont payés comme pour une commande livrée',
+      courier: 'Livreur',
+      courierAtFault: 'Commande ramassée et non livrée, inscrite à son dossier',
+    },
+    /** The customer said the order has not arrived, while it is still on the road. */
+    notReceived: {
+      title: 'Le client dit ne pas avoir reçu cette commande',
+      body: 'Signalé le {date}. Le livreur a été prévenu que le client attend. Appelez le livreur ; s’il ne répond pas, annulez la commande : le client est remboursé et vous décidez si la boutique garde sa vente.',
     },
     /** The money sent back — its own card at the top, and a badge by the status. */
     refund: {
@@ -197,6 +218,7 @@ export const orders = {
       cancelledAfterPickup: 'Avait récupéré la commande quand elle a été annulée',
       cancelledEnRoute: 'En route vers le commerce quand la commande a été annulée',
       noShow: 'Course retirée automatiquement : commande non récupérée à temps',
+      notDelivered: 'Avait récupéré la commande et ne l’a pas livrée',
       gaveBack: 'A rendu la course — {reason}',
       /** What happened, then what the courier wrote about it. */
       withNote: '{summary} : {note}',

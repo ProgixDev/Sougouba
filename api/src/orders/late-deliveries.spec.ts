@@ -239,7 +239,10 @@ describe('what the back office lists', () => {
 
     const off = world({ settings: { delivery_late_remind_min: 0, delivery_late_alert_min: 0 }, deliveries: [{ order_id: 'a', late_min: 500 }] });
     expect((await off.service.listLateDeliveries()).deliveries).toEqual([]);
-    expect(off.asked).toEqual([]);
+    // Still asked — for a lateness no delivery reaches, which leaves only what
+    // a customer reported as not received (migration 0087, `courier-never-delivered.spec.ts`).
+    expect(off.asked).toHaveLength(1);
+    expect(Number(off.asked[0].p_min_late_min)).toBeGreaterThan(100_000);
   });
 });
 

@@ -924,9 +924,11 @@ export class AdminController {
 
   /**
    * Cancel an order that is still in flight — at any step before delivery,
-   * courier on the road included. The shopper is refunded in full, the stock
-   * and any points or coupon come back, and a courier carrying it is released.
-   * Audited as `order.cancel`, with the reason.
+   * courier on the road included. The shopper is refunded in full, any points
+   * or coupon come back, and a courier carrying it is released. The stock comes
+   * back too, unless a courier had already left with the goods — and then the
+   * body may say the shop keeps its sale, and that the courier is at fault.
+   * Audited as `order.cancel`, with the reason and those two decisions.
    *
    * Under `orders.refund`: cancelling *is* refunding, and a role trusted with
    * one is the role trusted with the other. A delivered order is refused here
@@ -940,7 +942,7 @@ export class AdminController {
     @Param('orderId', ParseUUIDPipe) orderId: string,
     @Body(new ZodValidationPipe(cancelOrderAdminSchema)) body: CancelOrderAdminInput
   ) {
-    return this.cancellation.byAdmin(adminId, orderId, body.reason);
+    return this.cancellation.byAdmin(adminId, orderId, body.reason, { shopKeepsSale: body.shopKeepsSale, courierAtFault: body.courierAtFault });
   }
 
   // ── receipts ──────────────────────────────────────────────────────────────

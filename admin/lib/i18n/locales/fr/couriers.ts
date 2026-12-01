@@ -138,6 +138,7 @@ export const couriers = {
       deliveries: 'Livraisons effectuées',
       lateDeliveries: 'Livraisons en retard',
       lateOf: '{late} sur {total}',
+      notDelivered: 'Commandes ramassées et non livrées',
     },
     dialog: {
       rejectTitle: 'Refuser ce livreur ?',

@@ -435,6 +435,13 @@ export type RefundOrderInput = z.infer<typeof refundOrderSchema>;
  */
 export const cancelOrderAdminSchema = z.object({
   reason: z.string().trim().min(5, bothText('Motif requis', 'Reason required')).max(500),
+  /**
+   * For an order a courier had picked up (migration 0087): the shop keeps its
+   * sale — it prepared the order and handed it over — and the courier is
+   * recorded as not having delivered it. Ignored for an order nobody had.
+   */
+  shopKeepsSale: z.boolean().optional(),
+  courierAtFault: z.boolean().optional(),
 });
 
 export type CancelOrderAdminInput = z.infer<typeof cancelOrderAdminSchema>;

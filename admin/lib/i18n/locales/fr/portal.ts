@@ -76,6 +76,7 @@ export const portal = {
         refunds: 'Remboursements (votre part)',
         total: 'Votre part',
         cancelled: 'Commande annulée : rien ne vous est versé pour celle-ci.',
+        saleKept: 'Commande annulée après sa remise au livreur : votre vente vous reste acquise, elle vous est payée comme une commande livrée.',
         pointsNote: 'Le client a utilisé {amount} de points Sougouba : c’est Sougouba qui les paie, votre part n’en est pas réduite.',
         taxesNote: 'Les TPS et TVQ vous sont versées avec la commande : c’est à vous de les remettre au gouvernement.',
       },

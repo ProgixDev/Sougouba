@@ -32,6 +32,20 @@ export function canCustomerCancel(order: Order): boolean {
   return order.status === 'pending';
 }
 
+/**
+ * Whether the shopper is offered « Je n’ai pas reçu ma commande ».
+ *
+ * Only on an order the courier has, once it is late — the server says from
+ * when (`notReceivedFrom`), so the button never appears before the route
+ * behind it would accept. Said once: after that the screen shows that the
+ * team has it.
+ */
+export function canReportNotReceived(order: Order, now: number = Date.now()): boolean {
+  const delivery = order.delivery;
+  if (order.status !== 'out_for_delivery' || !delivery?.notReceivedFrom || delivery.customerReportedAt) return false;
+  return now >= Date.parse(delivery.notReceivedFrom);
+}
+
 export const runReleaseReasons: RunReleaseReason[] = ['vehicle_problem', 'too_far', 'shop_delay', 'personal', 'other'];
 
 export function runReleaseReasonKey(reason: RunReleaseReason): MessageKey {

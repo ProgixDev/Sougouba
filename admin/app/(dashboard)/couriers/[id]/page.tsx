@@ -1,7 +1,7 @@
 'use client';
 import { useEffect, useState } from 'react';
 import { useParams } from 'next/navigation';
-import { CheckCircle2, XCircle, Ban, Phone, Car, Clock, ShieldCheck, MapPin, ExternalLink, PencilLine } from 'lucide-react';
+import { CheckCircle2, XCircle, Ban, Phone, Car, Clock, ShieldCheck, MapPin, ExternalLink, PencilLine, PackageX } from 'lucide-react';
 import { Breadcrumbs } from '@/components/layout/Breadcrumbs';
 import { Card } from '@/components/ui/Card';
 import { Text } from '@/components/ui/Text';
@@ -321,6 +321,10 @@ export default function CourierDetailPage() {
                     value={t('couriers.detail.details.lateOf', { late: courier.stats.lateDeliveries, total: courier.deliveryCount })}
                     icon={Clock}
                   />
+                )}
+                {/* Picked up and never delivered — not the same thing as late. */}
+                {courier.stats?.notDelivered !== undefined && (
+                  <Field label={t('couriers.detail.details.notDelivered')} value={String(courier.stats.notDelivered)} icon={PackageX} />
                 )}
               </>
             )}

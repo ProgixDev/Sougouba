@@ -304,7 +304,13 @@ export interface AdminOrderDetail {
     byName: string | null;
     reason: string | null;
     note: string | null;
+    /** What the shop is still owed: cancelled after the courier left with it, the sale kept. Absent from an older API. */
+    shopKeepsCad?: number | null;
+    /** Recorded against the courier as an order not delivered. */
+    courierAtFault?: boolean;
   } | null;
+  /** When the customer said the order had not arrived, while it was on the road. Absent from an older API. */
+  customerReportedAt?: string | null;
   /** Couriers who held the order and no longer do, oldest first. Absent from an older API. */
   releases?: {
     courier: { id: ID; fullName: string } | null;
@@ -563,6 +569,8 @@ export interface AdminCourierDetail {
     openIssues: number;
     /** Deliveries that ran late enough for the courier to be reminded or the team told. Absent from an older API. */
     lateDeliveries?: number;
+    /** Orders picked up and never delivered, as judged when they were cancelled. Absent from an older API. */
+    notDelivered?: number;
   };
 }
 

@@ -20,6 +20,14 @@ import { ReceiptsService } from './receipts/receipts.service.js';
 import { both } from '../common/i18n/bilingual.js';
 
 /** What a cancellation did, for whoever asked for it. */
+/** What the database answers a cancellation with (`order_cancel_apply`, and `admin_order_cancel` on top of it). */
+interface CancelResult {
+  courierId: string | null;
+  pickedUp?: boolean;
+  shopKeepsCad?: number | string | null;
+  courierAtFault?: boolean;
+}
+
 export interface CancellationOutcome {
   /**
    * `refunded` — the money is on its way back. `not_needed` — there was none to
@@ -29,6 +37,15 @@ export interface CancellationOutcome {
    */
   refund: 'refunded' | 'not_needed' | 'failed';
   refundAmountCad: number | null;
+  /**
+   * What the shop is still owed for this order, when the back office cancelled
+   * it after the courier had picked it up and said the shop keeps its sale
+   * (migration 0087). Null otherwise — and when it was asked for but there was
+   * nothing to keep: no courier had the order, or no card paid for it.
+   */
+  shopKeepsCad?: number | null;
+  /** The cancellation was recorded against the courier: they had the order and did not deliver it. */
+  courierAtFault?: boolean;
   /** The courier the cancellation released, when one was carrying or heading to the order. */
   courierId: string | null;
 }
@@ -106,8 +123,22 @@ export class OrderCancellationService {
     return this.cancel(order, { by: 'merchant', byId: ownerId, reason: null, note: null });
   }
 
-  /** The back office, on any order not yet delivered. Audited as `order.cancel`. */
-  async byAdmin(adminId: string, orderId: string, reason: string): Promise<CancellationOutcome> {
+  /**
+   * The back office, on any order not yet delivered. Audited as `order.cancel`.
+   *
+   * `decisions` are for an order a courier had already picked up — the one
+   * case where a cancellation is not the end of the story. The shop prepared
+   * the order and handed it over: `shopKeepsSale` leaves it owed its share as
+   * for a delivered order, the customer's refund coming out of the platform.
+   * `courierAtFault` records the run against the courier as not delivered.
+   * Both are ignored, by the database, for an order nobody had picked up.
+   */
+  async byAdmin(
+    adminId: string,
+    orderId: string,
+    reason: string,
+    decisions: { shopKeepsSale?: boolean; courierAtFault?: boolean } = {}
+  ): Promise<CancellationOutcome> {
     const order = await this.find(orderId);
     if (!canCancelAs(order.status, 'admin')) {
       throw new ConflictException(
@@ -116,7 +147,7 @@ export class OrderCancellationService {
           : both('Une commande livrée ne peut pas être annulée — remboursez-la plutôt', 'A delivered order cannot be cancelled — refund it instead')
       );
     }
-    return this.cancel(order, { by: 'admin', byId: adminId, reason: null, note: reason });
+    return this.cancel(order, { by: 'admin', byId: adminId, reason: null, note: reason }, decisions);
   }
 
   /**
@@ -151,7 +182,8 @@ export class OrderCancellationService {
 
   private async cancel(
     order: OrderRow,
-    actor: { by: CancelActor; byId: string | null; reason: string | null; note: string | null }
+    actor: { by: CancelActor; byId: string | null; reason: string | null; note: string | null },
+    decisions: { shopKeepsSale?: boolean; courierAtFault?: boolean } = {}
   ): Promise<CancellationOutcome> {
     const moved = (error: PostgrestError): never => {
       if (error.code === STATUS_MOVED) {
@@ -168,16 +200,19 @@ export class OrderCancellationService {
     // since `find` read it, nothing is written and nothing below runs.
     const result =
       actor.by === 'admin'
-        ? await unwrapRpc<{ courierId: string | null }>(
+        ? await unwrapRpc<CancelResult>(
             this.db.rpc('admin_order_cancel', {
               p_admin_id: actor.byId as string,
               p_order_id: order.id,
               p_from: order.status,
               p_reason: actor.note as string,
+              // Named only when asked for: a database from before 0087 does not know the arguments.
+              ...(decisions.shopKeepsSale ? { p_keep_sale: true } : {}),
+              ...(decisions.courierAtFault ? { p_courier_at_fault: true } : {}),
             }),
             moved
           )
-        : await unwrapRpc<{ courierId: string | null }>(
+        : await unwrapRpc<CancelResult>(
             this.db.rpc('order_cancel', {
               p_order_id: order.id,
               p_from: order.status,
@@ -190,10 +225,14 @@ export class OrderCancellationService {
           );
 
     const courierId = result?.courierId ?? null;
+    const shopKeepsCad = result?.shopKeepsCad == null ? null : Number(result.shopKeepsCad);
+    const courierAtFault = result?.courierAtFault === true;
     const refund = await this.refund(order, actor.by, actor.reason);
 
     this.logger.log(
-      `Order ${order.id} cancelled by ${actor.by}${actor.byId ? ` ${actor.byId}` : ''} from "${order.status}" — refund: ${refund.refund}`
+      `Order ${order.id} cancelled by ${actor.by}${actor.byId ? ` ${actor.byId}` : ''} from "${order.status}" — refund: ${refund.refund}` +
+        (shopKeepsCad === null ? '' : ` — the shop keeps its sale (${shopKeepsCad} CAD), the refund is the platform's`) +
+        (courierAtFault ? ` — recorded against courier ${courierId} as not delivered` : '')
     );
 
     // Alongside each other, and neither can fail the cancellation: it has
@@ -205,11 +244,13 @@ export class OrderCancellationService {
         reason: actor.reason,
         refunded: refund.refund === 'refunded',
         courierId,
+        // Said only when it is so: the shop is then told its sale stands.
+        ...(shopKeepsCad !== null ? { saleKept: true } : {}),
       }),
       refund.refund === 'refunded' ? this.receipts.orderRefunded(order.id) : Promise.resolve(),
     ]);
 
-    return { ...refund, courierId };
+    return { ...refund, courierId, ...(actor.by === 'admin' ? { shopKeepsCad, courierAtFault } : {}) };
   }
 
   /**

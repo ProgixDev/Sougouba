@@ -2,7 +2,7 @@
 import { useEffect, useState } from 'react';
 import { useParams } from 'next/navigation';
 import Link from 'next/link';
-import { Ban, CircleAlert, Flag, MapPin, MessageCircleWarning, ReceiptText, RotateCcw, Send, TriangleAlert, Undo2 } from 'lucide-react';
+import { Ban, CircleAlert, Flag, MapPin, MessageCircleWarning, PackageX, ReceiptText, RotateCcw, Send, TriangleAlert, Undo2 } from 'lucide-react';
 import { Breadcrumbs } from '@/components/layout/Breadcrumbs';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
@@ -12,6 +12,7 @@ import { Avatar } from '@/components/insights/Insights';
 import { StatusBadge } from '@/components/data/StatusBadge';
 import { Skeleton } from '@/components/data/Skeleton';
 import { ConfirmDialog } from '@/components/ConfirmDialog';
+import { Callout } from '@/components/merchant/PortalUi';
 import { useToast } from '@/components/Toast';
 import { cancelOrder, getOrder, getReceiptUrl, resendReceipt } from '@/lib/api/orders';
 import { useAdmin } from '@/lib/permissions';
@@ -37,6 +38,11 @@ export default function OrderDetailPage() {
   const [resending, setResending] = useState(false);
   const [confirmingCancel, setConfirmingCancel] = useState(false);
   const [cancelling, setCancelling] = useState(false);
+  // The two decisions on an order a courier already left with. The shop did
+  // its part whatever happened next, so its sale is kept unless unticked; a
+  // mark on a courier's file is never a default.
+  const [shopKeepsSale, setShopKeepsSale] = useState(true);
+  const [courierAtFault, setCourierAtFault] = useState(false);
   const toast = useToast();
   const { can } = useAdmin();
 
@@ -82,7 +88,9 @@ export default function OrderDetailPage() {
     if (!reason) return;
     setCancelling(true);
     try {
-      const outcome = await cancelOrder(id, reason);
+      // Only an order on the road has them to decide; the server ignores them on any other.
+      const decisions = order?.status === 'out_for_delivery' ? { shopKeepsSale, courierAtFault } : {};
+      const outcome = await cancelOrder(id, reason, decisions);
       if (outcome.refund === 'failed') {
         toast('error', t('orders.detail.cancel.refundFailed'));
       } else if (outcome.refund === 'refunded') {
@@ -90,11 +98,15 @@ export default function OrderDetailPage() {
       } else {
         toast('success', t('orders.detail.cancel.noRefund'));
       }
+      // Asked for and not done: said, so nobody believes the shop is paid when it is not.
+      if (decisions.shopKeepsSale && outcome.shopKeepsCad == null) toast('error', t('orders.detail.cancel.saleNotKept'));
     } catch (error) {
       toast('error', error instanceof Error ? error.message : t('orders.detail.cancel.failed'));
     } finally {
       setConfirmingCancel(false);
       setCancelling(false);
+      setShopKeepsSale(true);
+      setCourierAtFault(false);
       setOrder((await getOrder(id).catch(() => null)) ?? null);
     }
   }
@@ -190,6 +202,12 @@ export default function OrderDetailPage() {
         </div>
       </div>
 
+      {order.customerReportedAt && onTheRoad && (
+        <Callout tone="danger" icon={PackageX} title={t('orders.detail.notReceived.title')}>
+          {t('orders.detail.notReceived.body', { date: formatDateTime(order.customerReportedAt) })}
+        </Callout>
+      )}
+
       {refund && <RefundCard order={order} state={refund} />}
 
       {order.status === 'cancelled' && (
@@ -218,6 +236,18 @@ export default function OrderDetailPage() {
               <div className="flex flex-col gap-0.5">
                 <dt className="text-muted-foreground">{order.cancellation.by === 'admin' ? t('orders.detail.cancellation.reason') : t('orders.detail.cancellation.customerNote')}</dt>
                 <dd className="whitespace-pre-wrap">{order.cancellation.note}</dd>
+              </div>
+            )}
+            {order.cancellation?.shopKeepsCad != null && (
+              <div className="flex flex-wrap gap-x-2">
+                <dt className="text-muted-foreground">{t('orders.detail.cancellation.shop')}</dt>
+                <dd>{t('orders.detail.cancellation.shopKeeps', { amount: formatCad(order.cancellation.shopKeepsCad) })}</dd>
+              </div>
+            )}
+            {order.cancellation?.courierAtFault && (
+              <div className="flex flex-wrap gap-x-2">
+                <dt className="text-muted-foreground">{t('orders.detail.cancellation.courier')}</dt>
+                <dd>{t('orders.detail.cancellation.courierAtFault')}</dd>
               </div>
             )}
             {/* A card payment's refund has its own card above; this says there was none. */}
@@ -431,6 +461,8 @@ export default function OrderDetailPage() {
           (order.stripePaymentIntentId
             ? t('orders.detail.cancel.willRefund', { amount: formatCad(order.totals.totalCad) })
             : t('orders.detail.cancel.nothingToRefund')) +
+          // Goods a courier left with are not in the shop: its stock is not put back.
+          ` ${onTheRoad ? t('orders.detail.cancel.stockGone') : t('orders.detail.cancel.stockBack')}` +
           (onTheRoad
             ? ` ${t('orders.detail.cancel.courierCarrying')}`
             : order.delivery
@@ -445,13 +477,45 @@ export default function OrderDetailPage() {
         busy={cancelling}
         onConfirm={cancel}
         onCancel={() => setConfirmingCancel(false)}
-      />
+      >
+        {onTheRoad && (
+          <div className="flex flex-col gap-3 rounded-lg border border-border p-3">
+            <Decision
+              checked={shopKeepsSale}
+              onChange={setShopKeepsSale}
+              label={t('orders.detail.cancel.keepSale')}
+              hint={t('orders.detail.cancel.keepSaleHint')}
+            />
+            <Decision
+              checked={courierAtFault}
+              onChange={setCourierAtFault}
+              label={t('orders.detail.cancel.atFault')}
+              hint={t('orders.detail.cancel.atFaultHint')}
+            />
+          </div>
+        )}
+      </ConfirmDialog>
     </div>
+  );
+}
+
+/** One of the two things decided when an order on the road is cancelled: a tick, and what it does. */
+function Decision({ checked, onChange, label, hint }: { checked: boolean; onChange: (value: boolean) => void; label: string; hint: string }) {
+  useLocale();
+  return (
+    <label className="flex cursor-pointer items-start gap-2.5">
+      <input type="checkbox" checked={checked} onChange={(e) => onChange(e.target.checked)} className="mt-0.5 h-4 w-4 shrink-0 cursor-pointer accent-forest-600" />
+      <span className="flex flex-col gap-0.5">
+        <span className="font-sans text-[0.8125rem] font-semibold text-foreground">{label}</span>
+        <span className="font-sans text-[0.75rem] leading-snug text-muted-foreground">{hint}</span>
+      </span>
+    </label>
   );
 }
 
 /** What became of one courier's run — the sentence the note, if any, is attached to. */
 function releaseSummary(release: NonNullable<AdminOrderDetail['releases']>[number]): string {
+  if (release.reason === 'not_delivered') return t('orders.detail.releases.notDelivered');
   return release.reason === 'order_cancelled'
     ? release.pickedUpAt
       ? t('orders.detail.releases.cancelledAfterPickup')

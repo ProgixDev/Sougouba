@@ -31,6 +31,7 @@ import type {
   ShopIssueQuery,
 } from './dto/admin.dto.js';
 import { RefundsService } from './refunds.service.js';
+import { roundCad } from '../orders/pricing.js';
 import { formatReceiptNumber } from '../orders/receipts/receipt.js';
 import { deltaPct, overviewWindow, round2, type OverviewRange } from './stats-window.js';
 import { NotifyService } from '../notifications/notify.service.js';
@@ -973,9 +974,11 @@ export class AdminService {
     // Read apart from the main query on purpose: an embed of a table the
     // database does not have yet fails the whole read, and the order page is
     // the one staff open when something is already going wrong.
-    const [releases, cancelledByName] = await Promise.all([
+    const [releases, cancelledByName, shopKeepsCad, customerReportedAt] = await Promise.all([
       this.releasesOf(id),
       row.cancelledById ? this.nameOf(row.cancelledById) : Promise.resolve(null),
+      row.status === 'cancelled' ? this.saleKeptOn(id) : Promise.resolve(null),
+      row.status === 'out_for_delivery' ? this.customerReportedAt(id) : Promise.resolve(null),
     ]);
 
     return {
@@ -1037,8 +1040,15 @@ export class AdminService {
               byName: cancelledByName,
               reason: row.cancelReason ?? null,
               note: row.cancelNote ?? null,
+              // Cancelled after the courier left with it, the shop keeping its sale (migration 0087).
+              shopKeepsCad,
+              // …and recorded against that courier as not delivered.
+              courierAtFault: releases.some((release) => release.reason === 'not_delivered'),
             }
           : null,
+
+      // The customer said the order had not arrived, while it was on the road (migration 0087).
+      customerReportedAt,
 
       releases,
 
@@ -1135,6 +1145,24 @@ export class AdminService {
         releasedAt: row.releasedAt,
       };
     });
+  }
+
+  /**
+   * What the shop is owed for a cancelled order whose sale it keeps, or null.
+   * Null too against a database older than 0087: nothing was kept there.
+   */
+  private async saleKeptOn(orderId: string): Promise<number | null> {
+    const { data, error } = await this.db.from('order_settlements').select('*').eq('order_id', orderId).maybeSingle();
+    const row = data as { sale_kept_at?: string | null; share_cad: number | string; refund_cad: number | string } | null;
+    if (error || !row?.sale_kept_at) return null;
+    return roundCad(Number(row.share_cad) - Number(row.refund_cad));
+  }
+
+  /** When the customer said this order had not arrived, or null. */
+  private async customerReportedAt(orderId: string): Promise<string | null> {
+    const { data, error } = await this.db.from('order_deliveries').select('*').eq('order_id', orderId).maybeSingle();
+    if (error) return null;
+    return (data as { customer_reported_at?: string | null } | null)?.customer_reported_at ?? null;
   }
 
   private async nameOf(userId: string): Promise<string | null> {

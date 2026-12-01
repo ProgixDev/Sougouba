@@ -268,6 +268,17 @@ export async function cancelOrder(orderId: ID, input: { reason: string; note?: s
   return api<Order>(`/orders/${orderId}/cancel`, { method: 'POST', body: input });
 }
 
+/**
+ * The shopper says an order on the road has not arrived. The team is told at
+ * once and the courier that the customer is waiting; nothing is cancelled.
+ *
+ * Throws when the server refuses — too early, already said, delivered since —
+ * with the server's own sentence, which is the one to show.
+ */
+export async function reportNotReceived(orderId: ID): Promise<Order> {
+  return api<Order>(`/orders/${orderId}/not-received`, { method: 'POST', body: {} });
+}
+
 export async function openDispute(
   orderId: ID,
   input: { reason: string; message: string; attachments?: string[] }

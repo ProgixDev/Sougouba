@@ -77,7 +77,12 @@ export function StuckOrders({ waiting, lateDeliveries, latePickups, unanswered }
       person: d.courierName,
       amount: d.totalCad,
       minutes: d.lateMin,
-      note: d.hasOpenIssue ? t('orders.list.latePickups.issueReported') : undefined,
+      // What the customer said comes first: it is the reason to open this one now.
+      note: d.customerReported
+        ? t('orders.list.lateDeliveries.customerReported')
+        : d.hasOpenIssue
+          ? t('orders.list.latePickups.issueReported')
+          : undefined,
     })),
     latePickups: (latePickups?.pickups ?? []).map((p) => ({
       orderId: p.orderId,

@@ -106,6 +106,8 @@ export class NotifyService {
       reason?: string | null;
       refunded: boolean;
       courierId?: string | null;
+      /** The courier had left with the order and the shop keeps its sale (migration 0087). */
+      saleKept?: boolean;
     },
   ): Promise<void> {
     await this.guard('orderCancelled', async () => {
@@ -130,7 +132,7 @@ export class NotifyService {
         const by = event.by;
         sends.push(
           this.push.send([order.vendor.ownerId], {
-            content: (l) => merchantCopy.orderCancelled({ ref, by, reason: event.reason }, l),
+            content: (l) => merchantCopy.orderCancelled({ ref, by, reason: event.reason, saleKept: event.saleKept }, l),
             url: `/(business)/order/${order.id}`,
             channel: 'orders',
           }),
@@ -214,6 +216,21 @@ export class NotifyService {
       if (!courier) return;
       await this.push.send([courier.userId], {
         content: (l) => courierCopy.deliveryLate({ ref: orderReference(orderId), lateMin }, l),
+        url: `/(courier)/delivery/${orderId}`,
+        channel: 'orders',
+      });
+    });
+  }
+
+  /** The customer said the order has not arrived (migration 0087): the courier carrying it is told, once. */
+  async courierCustomerWaiting(orderId: string, courierId: string): Promise<void> {
+    await this.guard('courierCustomerWaiting', async () => {
+      const courier = await unwrap<{ userId: string } | null>(
+        this.db.from('couriers').select('userId:user_id').eq('id', courierId).maybeSingle(),
+      );
+      if (!courier) return;
+      await this.push.send([courier.userId], {
+        content: (l) => courierCopy.customerWaiting({ ref: orderReference(orderId) }, l),
         url: `/(courier)/delivery/${orderId}`,
         channel: 'orders',
       });

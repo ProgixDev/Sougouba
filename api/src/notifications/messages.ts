@@ -361,13 +361,16 @@ export const merchantCopy = {
     )) as Copy<{ ref: string }>,
 
   /** An order in the shop's queue was cancelled by someone else: stop preparing it. */
-  orderCancelled: (({ ref, by, reason }, l) =>
+  orderCancelled: (({ ref, by, reason, saleKept }, l) =>
     pick(
       l,
       {
         title: 'Commande annulée',
         body:
-          by === 'customer'
+          // The courier left with it and it never arrived: the shop did its part, and is paid for it.
+          saleKept
+            ? `Commande ${ref} annulée après sa remise au livreur. Votre vente vous reste acquise : elle vous est payée comme une commande livrée.`
+            : by === 'customer'
             ? `Le client a annulé la commande ${ref}. Ne la préparez pas.`
             : by === 'system'
               ? reason === 'shop_no_response'
@@ -378,7 +381,9 @@ export const merchantCopy = {
       {
         title: 'Order cancelled',
         body:
-          by === 'customer'
+          saleKept
+            ? `Order ${ref} was cancelled after you handed it to the courier. You keep the sale: it is paid to you like a delivered order.`
+            : by === 'customer'
             ? `The customer cancelled order ${ref}. Do not prepare it.`
             : by === 'system'
               ? reason === 'shop_no_response'
@@ -386,7 +391,7 @@ export const merchantCopy = {
                 : `Order ${ref} was cancelled: no courier was available.`
               : `Sougouba cancelled order ${ref}.`,
       },
-    )) as Copy<{ ref: string; by: 'customer' | 'admin' | 'system'; reason?: string | null }>,
+    )) as Copy<{ ref: string; by: 'customer' | 'admin' | 'system'; reason?: string | null; saleKept?: boolean }>,
 
   /**
    * An order is still waiting for the shop's answer. Sent once, before the
@@ -575,6 +580,20 @@ export const applicationCopy = {
 
 /** Courier-facing. */
 export const courierCopy = {
+  /** The customer has said the order the courier is carrying has not arrived. */
+  customerWaiting: (({ ref }, l) =>
+    pick(
+      l,
+      {
+        title: 'Le client attend sa commande',
+        body: `Commande ${ref} : le client signale ne pas l’avoir reçue. Livrez-la, ou signalez ce qui vous bloque depuis la course.`,
+      },
+      {
+        title: 'The customer is waiting for their order',
+        body: `Order ${ref}: the customer says it has not arrived. Deliver it, or report what is stopping you from the run.`,
+      },
+    )) as Copy<{ ref: string }>,
+
   /** A delivery in progress is past its estimated arrival: one reminder, and where to say what is wrong. */
   deliveryLate: (({ ref, lateMin }, l) =>
     pick(

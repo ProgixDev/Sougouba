@@ -116,6 +116,7 @@ export const RELEASE_REASON_LABELS: Record<string, string> = lazy(() => ({
   other: t('status.releaseReason.other'),
   order_cancelled: t('status.releaseReason.order_cancelled'),
   no_show: t('status.releaseReason.no_show'),
+  not_delivered: t('status.releaseReason.not_delivered'),
 }));
 
 export const COURIER_ISSUE_REASON_LABELS: Record<string, string> = lazy(() => ({

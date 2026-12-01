@@ -63,6 +63,7 @@ export const orders: Shape<typeof fr> = {
         one: '{count} delivery in progress, late at the customer’s',
         other: '{count} deliveries in progress, late at the customer’s',
       },
+      customerReported: 'not received, says the customer',
       explanation:
         'The courier has picked up the order and is more than {minutes} min past the arrival time estimated at the customer’s. Nothing is cancelled automatically: they have the order. Open it to call them, or the customer.',
     },
@@ -134,8 +135,18 @@ export const orders: Shape<typeof fr> = {
     cancel: {
       action: 'Cancel order',
       confirmTitle: 'Cancel this order?',
-      willRefund: 'The customer will be refunded {amount}, and the stock and their points are restored.',
-      nothingToRefund: 'The stock and the customer’s points are restored. No card payment to refund.',
+      willRefund: 'The customer will be refunded {amount} and their points are restored.',
+      nothingToRefund: 'The customer’s points are restored. No card payment to refund.',
+      stockBack: 'The stock goes back on the shelf.',
+      stockGone: 'The goods have left the shop: the stock is not put back.',
+      keepSale: 'The shop keeps its sale',
+      keepSaleHint:
+        'It prepared the order and handed it to the courier: it is paid as for a delivered order. The customer’s refund is at Sougouba’s expense.',
+      atFault: 'The courier did not deliver the order',
+      atFaultHint:
+        'Recorded on their file as an order not delivered. Leave unticked if the courier is not to blame: an accident, a customer who cannot be found, a cancellation the customer asked for.',
+      saleNotKept:
+        'The sale could not be left to the shop: no share is recorded for this order. If it must be paid, settle it with the shop.',
       courierCarrying:
         'Warning: a courier has already picked up this order. They will be released and will not be paid for this run.',
       courierAssigned: 'The assigned courier will be released.',
@@ -152,6 +163,14 @@ export const orders: Shape<typeof fr> = {
       customerNote: 'Customer’s note',
       refund: 'Refund',
       noCardPayment: 'No card payment on this order',
+      shop: 'Shop',
+      shopKeeps: 'Keeps its sale: {amount} is paid to it as for a delivered order',
+      courier: 'Courier',
+      courierAtFault: 'Order picked up and not delivered, recorded on their file',
+    },
+    notReceived: {
+      title: 'The customer says this order has not arrived',
+      body: 'Reported on {date}. The courier was told the customer is waiting. Call the courier; if there is no answer, cancel the order: the customer is refunded and you decide whether the shop keeps its sale.',
     },
     refund: {
       badge: 'Refunded',
@@ -192,6 +211,7 @@ export const orders: Shape<typeof fr> = {
       cancelledAfterPickup: 'Had picked up the order when it was cancelled',
       cancelledEnRoute: 'On the way to the shop when the order was cancelled',
       noShow: 'Run taken back automatically: order not picked up in time',
+      notDelivered: 'Had picked up the order and did not deliver it',
       gaveBack: 'Gave the run back — {reason}',
       withNote: '{summary}: {note}',
     },

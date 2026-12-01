@@ -1,8 +1,10 @@
-import { Inject, Injectable, Logger } from '@nestjs/common';
+import { ConflictException, Inject, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { Interval } from '@nestjs/schedule';
 
+import { both } from '../common/i18n/bilingual.js';
 import type { Env } from '../config/env.js';
+import { deliveryDueAt, notReceivedDelayMin, notReceivedFrom } from './not-received.js';
 import { isServerless } from '../config/runtime.js';
 import type { Db } from '../db/client.js';
 import { DB } from '../db/db.module.js';
@@ -76,7 +78,12 @@ export interface LateDelivery {
   alerted: boolean;
   /** An incident is open on this order — the timer leaves it to a person. */
   hasOpenIssue: boolean;
+  /** The customer has said the order has not arrived (migration 0087). */
+  customerReported: boolean;
 }
+
+/** A lateness no delivery reaches: asked of `deliveries_running_late`, it leaves only those a customer reported. */
+const ONLY_REPORTED_MIN = 1_000_000;
 
 /**
  * The automatic sweep never touches an order that has been waiting longer than
@@ -389,14 +396,15 @@ export class StalledOrdersService {
    * Deliveries in progress that are past the delay after which the team is
    * told — or, with that step off, past the reminder's. What the back office
    * lists; no age limit, and those with an incident open are in it, marked.
+   * One its customer has said is missing is in it whatever its lateness, and
+   * whatever the steps: nobody set a delay for that.
    */
   async listLateDeliveries(): Promise<{ remindAfterMin: number; alertAfterMin: number; deliveries: LateDelivery[] }> {
     const delays = await this.deliveryDelays();
     if (!delays) return { remindAfterMin: 0, alertAfterMin: 0, deliveries: [] };
     const threshold = delays.alertAfterMin > 0 ? delays.alertAfterMin : delays.remindAfterMin;
-    // Both steps off: nothing is late as far as the platform is asked to care.
-    if (threshold <= 0) return { ...delays, deliveries: [] };
-    return { ...delays, deliveries: await this.lateDeliveries(threshold, null) };
+    // Both steps off: nothing is late as far as the platform is asked to care — but a customer who says so is heard.
+    return { ...delays, deliveries: await this.lateDeliveries(threshold > 0 ? threshold : ONLY_REPORTED_MIN, null) };
   }
 
   /**
@@ -487,7 +495,102 @@ export class StalledOrdersService {
       reminded: row.reminded,
       alerted: row.alerted,
       hasOpenIssue: row.has_open_issue,
+      // Absent from a database older than 0087.
+      customerReported: row.customer_reported === true,
     }));
+  }
+
+  /**
+   * The customer says the order has not arrived.
+   *
+   * A dispute opens on a delivered order; one still « en livraison » long past
+   * its time offered the customer nothing but waiting. They may now say so —
+   * once the delivery is late enough (`not-received.ts` is the rule). The team
+   * is told at once, by email and in the back office's list, whatever the
+   * delay set for that; the courier is told the customer is waiting.
+   *
+   * It decides nothing about the order: a person does, from the back office —
+   * where cancelling it refunds the customer, and can leave the shop its sale.
+   */
+  async reportNotReceived(customerId: string, orderId: string): Promise<{ reportedAt: string }> {
+    const { data, error } = await this.db
+      .from('order_deliveries')
+      .select(
+        `courierId:courier_id, pickedUpAt:picked_up_at, deliveredAt:delivered_at, dropoffEtaMin:dropoff_eta_min, reportedAt:customer_reported_at,
+         orders!inner(status, customerId:customer_id, customerName:customer_name, totalCad:total_cad, vendorId:vendor_id, vendors(name)),
+         couriers(fullName:full_name)`
+      )
+      .eq('order_id', orderId)
+      .maybeSingle();
+    if (error) throw new Error(`reportNotReceived: ${error.code} ${error.message}`);
+    const row = data as Record<string, any> | null;
+    const order = Array.isArray(row?.orders) ? row?.orders[0] : row?.orders;
+    // Someone else's order answers as one that does not exist.
+    if (!row || !order || order.customerId !== customerId) throw new NotFoundException(both('Commande introuvable', 'Order not found'));
+    if (order.status !== 'out_for_delivery' || !row.pickedUpAt || row.deliveredAt) {
+      throw new ConflictException(
+        both('Cette commande n’est pas en cours de livraison.', 'This order is not out for delivery.')
+      );
+    }
+    if (row.reportedAt) {
+      throw new ConflictException(
+        both('Vous avez déjà signalé cette commande. L’équipe Sougouba s’en occupe.', 'You have already reported this order. The Sougouba team is on it.')
+      );
+    }
+
+    const dueAt = deliveryDueAt(row.pickedUpAt, row.dropoffEtaMin);
+    const lateMin = Math.floor((Date.now() - dueAt.getTime()) / 60_000);
+    const from = notReceivedFrom(row.pickedUpAt, row.dropoffEtaMin, await notReceivedDelayMin(this.db));
+    if (Date.now() < from.getTime()) {
+      const wait = Math.max(Math.ceil((from.getTime() - Date.now()) / 60_000), 1);
+      throw new ConflictException(
+        both(
+          `Votre livreur est encore dans les temps. Si la commande n’est pas arrivée dans ${wait} min, vous pourrez le signaler ici.`,
+          `Your courier is still within the expected time. If the order has not arrived in ${wait} min, you can report it here.`
+        )
+      );
+    }
+
+    const reportedAt = new Date().toISOString();
+    const claimed = await this.db
+      .from('order_deliveries')
+      .update({ customer_reported_at: reportedAt })
+      .eq('order_id', orderId)
+      .is('delivered_at', null)
+      .is('customer_reported_at', null)
+      .select('order_id');
+    if (claimed.error) throw new Error(`reportNotReceived: ${claimed.error.code} ${claimed.error.message}`);
+    // Delivered, or reported from another phone, in the second this took.
+    if ((claimed.data ?? []).length === 0) {
+      throw new ConflictException(
+        both('Cette commande vient de changer d’état. Rechargez-la avant de réessayer.', 'This order has just changed status. Reload it before trying again.')
+      );
+    }
+
+    const vendor = Array.isArray(order.vendors) ? order.vendors[0] : order.vendors;
+    const courier = Array.isArray(row.couriers) ? row.couriers[0] : row.couriers;
+    const delivery: LateDelivery = {
+      orderId,
+      courierId: row.courierId,
+      courierName: courier?.fullName ?? '—',
+      vendorId: order.vendorId,
+      vendorName: vendor?.name ?? 'Sougouba',
+      customerName: order.customerName ?? null,
+      totalCad: Number(order.totalCad),
+      pickedUpAt: row.pickedUpAt,
+      dueAt: dueAt.toISOString(),
+      lateMin,
+      reminded: false,
+      alerted: false,
+      hasOpenIssue: false,
+      customerReported: true,
+    };
+    this.logger.warn(`Customer says order ${orderId} has not arrived: ${lateMin} min past its estimated arrival, courier ${row.courierId}`);
+
+    // The team now, whatever its own delay — and the stamp, so the sweep does not say it a second time.
+    await this.claimLateDelivery(delivery, 'delivery_late_alerted_at');
+    await Promise.all([this.alertStaffLateDeliveries([delivery]), this.notify.courierCustomerWaiting(orderId, row.courierId)]);
+    return { reportedAt };
   }
 
   /**
@@ -524,14 +627,18 @@ export class StalledOrdersService {
     if (!to) return;
 
     const lines = deliveries.map(
-      (d) => `• ${orderReference(d.orderId)} — ${d.vendorName} — ${money(d.totalCad, 'fr')} — livreur : ${d.courierName} — en retard de ${d.lateMin} min`
+      (d) =>
+        `• ${orderReference(d.orderId)} — ${d.vendorName} — ${money(d.totalCad, 'fr')} — livreur : ${d.courierName} — en retard de ${d.lateMin} min` +
+        (d.customerReported ? ' — LE CLIENT DIT NE PAS L’AVOIR REÇUE' : '')
     );
     const single = deliveries.length === 1;
     try {
       await this.mail.send({
         to,
         subject: single
-          ? `Commande ${orderReference(deliveries[0].orderId)} : livraison en retard de ${deliveries[0].lateMin} min`
+          ? deliveries[0].customerReported
+            ? `Commande ${orderReference(deliveries[0].orderId)} : le client dit ne pas l’avoir reçue`
+            : `Commande ${orderReference(deliveries[0].orderId)} : livraison en retard de ${deliveries[0].lateMin} min`
           : `${deliveries.length} livraisons en retard`,
         text: [
           single

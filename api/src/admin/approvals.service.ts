@@ -561,11 +561,12 @@ export class ApprovalsService {
     // no raw bank details by design; Stripe collects them during onboarding.
     const payout = one<any>(row.payout);
 
-    const [accountAuth, stats, documents, lateDeliveries] = await Promise.all([
+    const [accountAuth, stats, documents, lateDeliveries, notDelivered] = await Promise.all([
       unwrap<{ id: string; email: string | null }[]>(this.db.rpc('admin_auth_users', { p_ids: [row.userId] })),
       unwrap<Record<string, any>>(this.db.rpc('admin_courier_stats', { p_courier_id: id })),
       this.courierDocuments(id),
       this.lateDeliveryCount(id),
+      this.notDeliveredCount(id),
     ]);
 
     const base = {
@@ -643,6 +644,10 @@ export class ApprovalsService {
         // courier to be reminded or the team told (migration 0086). Left out
         // when it could not be counted: the page then says nothing rather than 0.
         ...(lateDeliveries === null ? {} : { lateDeliveries }),
+        // Orders this courier picked up and never delivered, as the back office
+        // judged when cancelling them (migration 0087) — not the same thing as
+        // being late, and counted apart from it.
+        ...(notDelivered === null ? {} : { notDelivered }),
       },
     };
   }
@@ -655,6 +660,22 @@ export class ApprovalsService {
    * the count cannot be made, as against a database from before the stamps:
    * a figure that helps judge someone is not invented.
    */
+  /**
+   * How many orders this courier picked up and did not deliver: the runs a
+   * cancellation recorded against them (`delivery_releases.reason =
+   * 'not_delivered'`, written only when the back office says the courier is at
+   * fault). Null when it cannot be counted, as for the count below.
+   */
+  private async notDeliveredCount(courierId: string): Promise<number | null> {
+    const { count, error } = await this.db
+      .from('delivery_releases')
+      .select('id', { count: 'exact', head: true })
+      .eq('courier_id', courierId)
+      .eq('reason', 'not_delivered');
+    if (error) return null;
+    return count ?? 0;
+  }
+
   private async lateDeliveryCount(courierId: string): Promise<number | null> {
     const { count, error } = await this.db
       .from('order_deliveries')

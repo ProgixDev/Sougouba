@@ -61,6 +61,7 @@ export const status: Shape<typeof fr> = {
     other: 'Other',
     order_cancelled: 'Order cancelled',
     no_show: 'Did not come to pick up the order',
+    not_delivered: 'Picked up the order and did not deliver it',
   },
   courierIssueReason: {
     customer_absent: 'Customer absent',

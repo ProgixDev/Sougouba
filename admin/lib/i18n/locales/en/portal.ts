@@ -75,6 +75,7 @@ export const portal: Shape<typeof fr> = {
         refunds: 'Refunds (your part)',
         total: 'Your share',
         cancelled: 'Cancelled order: nothing is paid to you for it.',
+        saleKept: 'Order cancelled after you handed it to the courier: you keep the sale, and it is paid to you like a delivered order.',
         pointsNote: 'The customer used {amount} of Sougouba points: Sougouba pays for them, your share is not reduced.',
         taxesNote: 'GST and QST are paid to you with the order: it is up to you to remit them to the government.',
       },

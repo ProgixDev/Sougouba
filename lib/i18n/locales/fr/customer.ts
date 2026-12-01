@@ -240,6 +240,19 @@ export const customer = {
     commentHint: 'Visible par le commerce.',
     submit: 'Envoyer mon avis',
   },
+  /** An order on the road, past its time: the shopper says it has not come. */
+  notReceived: {
+    action: 'Je n’ai pas reçu ma commande',
+    hint: 'L’heure d’arrivée prévue est dépassée. Si le livreur n’est pas venu, dites-le-nous.',
+    confirmTitle: 'Commande non reçue ?',
+    confirmBody:
+      'L’équipe Sougouba est prévenue tout de suite et contacte votre livreur. Si la commande ne peut pas vous être livrée, vous êtes remboursé en totalité.',
+    confirm: 'Je ne l’ai pas reçue',
+    reportedTitle: 'Commande signalée non reçue',
+    reportedBody:
+      'L’équipe Sougouba est prévenue et contacte votre livreur. Si la commande ne peut pas vous être livrée, vous serez remboursé en totalité.',
+    failedTitle: 'Signalement non envoyé',
+  },
   cancel: {
     action: 'Annuler la commande',
     title: 'Annuler la commande',

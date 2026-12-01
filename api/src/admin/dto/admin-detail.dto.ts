@@ -126,12 +126,24 @@ export interface AdminOrderDetail {
     byName: string | null;
     reason: string | null;
     note: string | null;
+    /**
+     * What the shop is still owed for it: the order was cancelled after the
+     * courier left with it, and the back office said the shop keeps its sale
+     * (migration 0087). Null otherwise.
+     */
+    shopKeepsCad: number | null;
+    /** The cancellation was recorded against the courier, as an order not delivered. */
+    courierAtFault: boolean;
   } | null;
+
+  /** When the customer said the order had not arrived, while it was on the road. Null: they have not. */
+  customerReportedAt: string | null;
 
   /**
    * Couriers who held this order and no longer do, oldest first. `reason` is
    * the courier's (`vehicle_problem`, `too_far`, `shop_delay`, `personal`,
-   * `other`) or `order_cancelled` when the cancellation released them;
+   * `other`), `not_delivered` when the back office cancelled the order and
+   * held it against them, or `order_cancelled` when the cancellation released them;
    * `pickedUpAt` is only ever set in that last case.
    */
   releases: {

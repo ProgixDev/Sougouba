@@ -59,6 +59,7 @@ export const status = {
     other: 'Autre',
     order_cancelled: 'Commande annulée',
     no_show: 'N’est pas venu chercher la commande',
+    not_delivered: 'A récupéré la commande et ne l’a pas livrée',
   },
   courierIssueReason: {
     customer_absent: 'Client absent',

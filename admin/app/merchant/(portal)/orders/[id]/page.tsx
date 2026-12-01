@@ -324,7 +324,7 @@ function ShopShareCard({ order }: { order: Order }) {
       <Text variant="subtitle" className="mb-3">
         {t('portal.orders.detail.share.title')}
       </Text>
-      {order.status === 'cancelled' ? (
+      {order.status === 'cancelled' && !share.saleKept ? (
         <Text variant="body" tone="muted">
           {t('portal.orders.detail.share.cancelled')}
         </Text>
@@ -354,6 +354,12 @@ function ShopShareCard({ order }: { order: Order }) {
               {formatCad(share.shareCad)}
             </Text>
           </div>
+          {/* Cancelled after the courier left with it: the sale stands. */}
+          {share.saleKept && (
+            <Text variant="caption" className="mt-3 font-semibold text-forest-700 dark:text-forest-300">
+              {t('portal.orders.detail.share.saleKept')}
+            </Text>
+          )}
           <Text variant="caption" tone="muted" className="mt-3">
             {t('portal.orders.detail.share.taxesNote')}
           </Text>

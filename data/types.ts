@@ -529,8 +529,13 @@ export interface ShopShare {
   taxesCad: number;
   /** The shop's part of a refund given after delivery, taken back from its payouts. */
   refundWithheldCad: number;
-  /** What the shop is owed; 0 on a cancelled order. */
+  /** What the shop is owed; 0 on a cancelled order — unless its sale was kept. */
   shareCad: number;
+  /**
+   * The order was cancelled after the courier left with it and the shop keeps
+   * the sale: it is paid as a delivered order is. Absent from an older server.
+   */
+  saleKept?: boolean;
 }
 
 /** Everyone who can cancel an order. `system` is the timer that gives up on finding a courier. */
@@ -679,6 +684,14 @@ export interface OrderDelivery {
   /** Leg durations, frozen at acceptance so the ETA does not drift between renders. */
   pickupEtaMin: number;
   dropoffEtaMin: number;
+  /**
+   * From when the shopper may say the order has not arrived: the estimated
+   * arrival plus the server's delay. Only on the shopper's own order while it
+   * is on the road; absent from a server that does not take the report.
+   */
+  notReceivedFrom?: string;
+  /** When the shopper said it had not arrived. The team was told then. */
+  customerReportedAt?: string | null;
   /** Shop -> shopper, in kilometres. What the courier is paid on. */
   distanceKm: number;
   /** Courier -> shop, in road kilometres, when the run was offered. Absent on a run from before it was kept. */

@@ -17,6 +17,8 @@ interface ConfirmDialogProps {
   onConfirm: (reason?: string) => void;
   onCancel: () => void;
   busy?: boolean;
+  /** Choices that go with the action — shown under the description, above the reason. */
+  children?: React.ReactNode;
 }
 
 /** Confirms before a destructive or status-changing action, with an optional required reason field. */
@@ -31,6 +33,7 @@ export function ConfirmDialog({
   onConfirm,
   onCancel,
   busy = false,
+  children,
 }: ConfirmDialogProps) {
   useLocale();
   const [reason, setReason] = useState('');
@@ -70,6 +73,7 @@ export function ConfirmDialog({
         <Text variant="body" tone="muted" className="mt-2">
           {description}
         </Text>
+        {children && <div className="mt-4">{children}</div>}
         {requireReason && (
           <div className="mt-4">
             <label htmlFor={`${id}-reason`} className="mb-1.5 block font-sans text-[0.75rem] font-semibold text-foreground">
