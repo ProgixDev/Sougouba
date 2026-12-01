@@ -34,6 +34,11 @@ export const courierIssues = {
     },
   },
   detail: {
+    /** An incident opened by « Je ne peux plus livrer »: the courier has the order and cannot go on. */
+    cannotDeliver: {
+      title: 'Le livreur a la commande et ne peut plus la livrer',
+      body: 'Envoyez un autre livreur : la commande repart en recherche, à récupérer là où il se trouve, et il est payé pour la distance parcourue. Cela clôt cet incident. Si personne ne peut la reprendre, annulez la commande depuis sa page.',
+    },
     notFound: 'Incident introuvable',
     title: 'Incident — {reason}',
     unassignedCourier: 'Livreur non assigné',

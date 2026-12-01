@@ -314,6 +314,8 @@ export type CourierIssueReason =
   | 'access_problem'
   | 'shop_not_ready'
   | 'order_incomplete'
+  /** Opened by « Je ne peux plus livrer », not chosen on the report screen (migration 0089). */
+  | 'cannot_deliver'
   | 'other';
 
 /**

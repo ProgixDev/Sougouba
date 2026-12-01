@@ -133,6 +133,7 @@ export const COURIER_ISSUE_REASON_LABELS: Record<string, string> = lazy(() => ({
   access_problem: t('status.courierIssueReason.access_problem'),
   shop_not_ready: t('status.courierIssueReason.shop_not_ready'),
   order_incomplete: t('status.courierIssueReason.order_incomplete'),
+  cannot_deliver: t('status.courierIssueReason.cannot_deliver'),
   other: t('status.courierIssueReason.other'),
 }));
 

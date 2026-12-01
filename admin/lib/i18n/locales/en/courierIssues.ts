@@ -36,6 +36,10 @@ export const courierIssues: Shape<typeof fr> = {
     },
   },
   detail: {
+    cannotDeliver: {
+      title: 'The courier has the order and cannot deliver it',
+      body: 'Send another courier: the order goes back in search, to be collected where they are, and they are paid for the distance done. This closes the incident. If nobody can take it over, cancel the order from its page.',
+    },
     notFound: 'Incident not found',
     title: 'Incident — {reason}',
     unassignedCourier: 'No courier assigned',

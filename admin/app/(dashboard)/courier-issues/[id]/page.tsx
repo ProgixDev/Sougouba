@@ -2,7 +2,7 @@
 import { useEffect, useState } from 'react';
 import { useParams } from 'next/navigation';
 import Link from 'next/link';
-import { CheckCircle2, Hourglass, Info } from 'lucide-react';
+import { CheckCircle2, Hourglass, Info, Repeat2 } from 'lucide-react';
 import { Breadcrumbs } from '@/components/layout/Breadcrumbs';
 import { Card } from '@/components/ui/Card';
 import { Text } from '@/components/ui/Text';
@@ -17,6 +17,8 @@ import { OrderContextCard } from '@/components/orders/OrderContextCard';
 import { ShopIssueComposer } from '@/components/orders/ShopIssueThread';
 import { useToast } from '@/components/Toast';
 import { getCourierIssue, replyToCourierIssue, resolveCourierIssue } from '@/lib/api/courierIssues';
+import { handOverOrder } from '@/lib/api/orders';
+import { formatCad } from '@/lib/format';
 import { courierIssueStatusMeta, COURIER_ISSUE_REASON_LABELS } from '@/lib/statusMeta';
 import { formatDateTime } from '@/lib/format';
 import { t, useLocale } from '@/lib/i18n';
@@ -45,6 +47,7 @@ export default function CourierIssueDetailPage() {
   const [issue, setIssue] = useState<AdminCourierIssueDetail | null | undefined>(undefined);
   const [busy, setBusy] = useState(false);
   const [dialog, setDialog] = useState(false);
+  const [confirmingHandover, setConfirmingHandover] = useState(false);
 
   async function load() {
     // Anything but the incident itself reads as "not found": a mistyped address
@@ -80,6 +83,23 @@ export default function CourierIssueDetailPage() {
   const open = issue.status === 'open';
   const courierName = issue.courierName ?? t('courierIssues.detail.unassignedCourier');
   const waitOver = issue.wait ? Date.parse(issue.wait.readyAt) <= Date.now() : false;
+
+  // The courier cannot go on with the order in hand (0089): the answer is
+  // another courier, sent from here. Closes this incident by itself.
+  const cannotDeliver = issue.reason === 'cannot_deliver';
+  async function handleHandover() {
+    setBusy(true);
+    try {
+      const outcome = await handOverOrder(issue!.orderId);
+      toast('success', t('orders.detail.handover.done', { amount: formatCad(outcome.payCad), km: `${outcome.doneKm} km` })); // i18n-ignore: the unit.
+      await load();
+    } catch (error) {
+      toast('error', error instanceof Error ? error.message : t('orders.detail.handover.failed'));
+    } finally {
+      setConfirmingHandover(false);
+      setBusy(false);
+    }
+  }
 
   async function handleResolve(note?: string) {
     setBusy(true);
@@ -134,6 +154,19 @@ export default function CourierIssueDetailPage() {
         )}
       </div>
 
+      {open && cannotDeliver && issue.orderStatus === 'out_for_delivery' && (
+        <Callout tone="danger" icon={Repeat2} title={t('courierIssues.detail.cannotDeliver.title')}>
+          <p>{t('courierIssues.detail.cannotDeliver.body')}</p>
+          {can('courier_issues.resolve') && (
+            <div className="mt-3">
+              <Button variant="primary" size="sm" onClick={() => setConfirmingHandover(true)} disabled={busy}>
+                <Repeat2 size={15} /> {t('orders.detail.handover.action')}
+              </Button>
+            </div>
+          )}
+        </Callout>
+      )}
+
       {/* A courier at a door, right now: the customer has been told, and the delivery will close this by itself. */}
       {open && issue.wait && (
         <div data-absent-wait>
@@ -186,6 +219,16 @@ export default function CourierIssueDetailPage() {
         busy={busy}
         onConfirm={handleResolve}
         onCancel={() => setDialog(false)}
+      />
+
+      <ConfirmDialog
+        open={confirmingHandover}
+        title={t('orders.detail.handover.confirmTitle')}
+        description={t('orders.detail.handover.confirmBody', { name: courierName })}
+        confirmLabel={t('orders.detail.handover.action')}
+        busy={busy}
+        onConfirm={handleHandover}
+        onCancel={() => setConfirmingHandover(false)}
       />
     </div>
   );

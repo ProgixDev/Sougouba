@@ -74,6 +74,7 @@ export const status = {
     access_problem: 'Problème d’accès',
     shop_not_ready: 'Commerce non prêt',
     order_incomplete: 'Commande incomplète',
+    cannot_deliver: 'Ne peut plus livrer',
     other: 'Autre',
   },
   shopIssueReason: {

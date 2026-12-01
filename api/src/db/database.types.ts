@@ -3900,6 +3900,7 @@ export type Database = {
         | "access_problem"
         | "shop_not_ready"
         | "order_incomplete"
+        | "cannot_deliver"
         | "other"
       courier_change_status: "pending" | "approved" | "rejected" | "cancelled"
       courier_issue_author: "courier" | "admin"
@@ -4106,6 +4107,7 @@ export const Constants = {
         "access_problem",
         "shop_not_ready",
         "order_incomplete",
+        "cannot_deliver",
         "other",
       ],
       courier_change_status: ["pending", "approved", "rejected", "cancelled"],

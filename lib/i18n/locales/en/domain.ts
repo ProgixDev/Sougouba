@@ -105,6 +105,7 @@ export const domain: Widen<typeof reference> = {
     access_problem: 'Could not get in',
     shop_not_ready: 'Order not ready',
     order_incomplete: 'Order incomplete',
+    cannot_deliver: 'Cannot deliver',
     other: 'Other',
   },
   shopIssueReason: {

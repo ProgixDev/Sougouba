@@ -75,6 +75,7 @@ export const status: Shape<typeof fr> = {
     access_problem: 'Access problem',
     shop_not_ready: 'Shop not ready',
     order_incomplete: 'Incomplete order',
+    cannot_deliver: 'Cannot deliver',
     other: 'Other',
   },
   shopIssueReason: {

@@ -134,6 +134,7 @@ export const domain = {
     access_problem: 'Accès impossible',
     shop_not_ready: 'Commande pas prête',
     order_incomplete: 'Commande incomplète',
+    cannot_deliver: 'Ne peut plus livrer',
     other: 'Autre',
   },
   shopIssueReason: {
