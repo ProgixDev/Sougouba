@@ -68,8 +68,8 @@ export class SignupService {
    * signed in rather than as `service_role`.
    */
   private readonly exchanger: SupabaseClient;
-  /** The App Store review account and its fixed code, when both are set (see `start`). */
-  private readonly review: { email: string; code: string } | null;
+  /** The App Store review accounts and their fixed code, when both are set (see `start`). */
+  private readonly review: { emails: Set<string>; code: string } | null;
 
   constructor(
     @Inject(DB) private readonly db: Db,
@@ -81,10 +81,15 @@ export class SignupService {
     this.exchanger = createClient(url, this.hmacKey, {
       auth: { persistSession: false, autoRefreshToken: false },
     });
-    const reviewEmail = config.get('REVIEW_LOGIN_EMAIL', { infer: true })?.trim().toLowerCase();
+    const reviewEmails = new Set(
+      (config.get('REVIEW_LOGIN_EMAIL', { infer: true }) ?? '')
+        .split(',')
+        .map((address) => address.trim().toLowerCase())
+        .filter(Boolean)
+    );
     const reviewCode = config.get('REVIEW_LOGIN_CODE', { infer: true })?.trim();
-    this.review = reviewEmail && reviewCode ? { email: reviewEmail, code: reviewCode } : null;
-    if (this.review) this.logger.warn(`App Store review sign-in is on for ${this.review.email}`);
+    this.review = reviewEmails.size > 0 && reviewCode ? { emails: reviewEmails, code: reviewCode } : null;
+    if (this.review) this.logger.warn(`App Store review sign-in is on for ${[...this.review.emails].join(', ')}`);
   }
 
   async start(email: string): Promise<void> {
@@ -107,11 +112,11 @@ export class SignupService {
     // without reading the server console. Both read the same `mail.simulated`,
     // so a deploy that mails codes can never accept six zeros.
     //
-    // The App Store review account gets its fixed code, and no email: Apple's
-    // reviewers cannot read that inbox. Stored and checked like any other —
+    // The App Store review accounts get their fixed code, and no email: Apple's
+    // reviewers cannot read those inboxes. Stored and checked like any other —
     // same expiry, same five attempts — so it is no weaker than a mailed code
     // while it is on, and it is off as soon as the two settings are emptied.
-    const forReview = this.review !== null && email === this.review.email;
+    const forReview = this.review !== null && this.review.emails.has(email);
     const code = forReview
       ? this.review!.code
       : this.mail.simulated

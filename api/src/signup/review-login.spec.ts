@@ -71,6 +71,19 @@ describe('the App Store review account', () => {
     expect(ttl).toBeLessThanOrEqual(10 * 60_000);
   });
 
+  it('takes several addresses, comma-separated — a customer, a merchant, a courier — all on the one code', async () => {
+    const accounts = ['client@sougouba.ca', 'commerce@sougouba.ca', 'livreur@sougouba.ca'];
+    const h = service({ REVIEW_LOGIN_EMAIL: ' Client@Sougouba.ca, commerce@sougouba.ca ,livreur@sougouba.ca', REVIEW_LOGIN_CODE: CODE });
+    for (const email of accounts) {
+      await h.signup.start(email);
+      expect(h.accepts(email, CODE)).toBe(true);
+    }
+    expect(h.sent).toEqual([]);
+    await h.signup.start('awa@exemple.ca');
+    expect(h.accepts('awa@exemple.ca', CODE)).toBe(false);
+    expect(h.sent).toHaveLength(1);
+  });
+
   it('opens nothing for any other address: theirs is random and mailed', async () => {
     const h = service();
     await h.signup.start('awa@exemple.ca');
@@ -110,5 +123,10 @@ describe('the two settings', () => {
     expect(valid({ REVIEW_LOGIN_CODE: '1234' })).toBe(false);
     expect(valid({ REVIEW_LOGIN_CODE: 'abcdef' })).toBe(false);
     expect(valid({ REVIEW_LOGIN_EMAIL: 'not-an-address' })).toBe(false);
+    expect(valid({ REVIEW_LOGIN_EMAIL: `${REVIEW}, not-an-address` })).toBe(false);
+  });
+
+  it('take several addresses separated by commas', () => {
+    expect(valid({ REVIEW_LOGIN_EMAIL: 'client@sougouba.ca, commerce@sougouba.ca,livreur@sougouba.ca', REVIEW_LOGIN_CODE: CODE })).toBe(true);
   });
 });
