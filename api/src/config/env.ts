@@ -169,6 +169,20 @@ const envSchema = z.object({
    * neither set no email goes out and the back office's list is the only alert.
    */
   STAFF_ALERT_EMAIL: z.string().optional(),
+
+  /**
+   * The App Store review account: one address that signs in with a fixed
+   * 6-digit code instead of one sent by email, because Apple's reviewers
+   * cannot read our mailbox. Both set, or neither — and empty outside a
+   * review, so there is no standing way in. Every other address is untouched.
+   */
+  REVIEW_LOGIN_EMAIL: z.string().trim().toLowerCase().email().optional().or(z.literal('')),
+  REVIEW_LOGIN_CODE: z
+    .string()
+    .trim()
+    .regex(/^\d{6}$/, 'REVIEW_LOGIN_CODE must be 6 digits')
+    .optional()
+    .or(z.literal('')),
 });
 
 export type Env = z.infer<typeof envSchema>;

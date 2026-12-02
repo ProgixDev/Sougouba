@@ -68,6 +68,8 @@ export class SignupService {
    * signed in rather than as `service_role`.
    */
   private readonly exchanger: SupabaseClient;
+  /** The App Store review account and its fixed code, when both are set (see `start`). */
+  private readonly review: { email: string; code: string } | null;
 
   constructor(
     @Inject(DB) private readonly db: Db,
@@ -79,6 +81,10 @@ export class SignupService {
     this.exchanger = createClient(url, this.hmacKey, {
       auth: { persistSession: false, autoRefreshToken: false },
     });
+    const reviewEmail = config.get('REVIEW_LOGIN_EMAIL', { infer: true })?.trim().toLowerCase();
+    const reviewCode = config.get('REVIEW_LOGIN_CODE', { infer: true })?.trim();
+    this.review = reviewEmail && reviewCode ? { email: reviewEmail, code: reviewCode } : null;
+    if (this.review) this.logger.warn(`App Store review sign-in is on for ${this.review.email}`);
   }
 
   async start(email: string): Promise<void> {
@@ -100,7 +106,17 @@ export class SignupService {
     // without SMTP) the code is always 000000, so anyone testing can get in
     // without reading the server console. Both read the same `mail.simulated`,
     // so a deploy that mails codes can never accept six zeros.
-    const code = this.mail.simulated ? SIMULATED_CODE : randomInt(0, 1_000_000).toString().padStart(6, '0');
+    //
+    // The App Store review account gets its fixed code, and no email: Apple's
+    // reviewers cannot read that inbox. Stored and checked like any other —
+    // same expiry, same five attempts — so it is no weaker than a mailed code
+    // while it is on, and it is off as soon as the two settings are emptied.
+    const forReview = this.review !== null && email === this.review.email;
+    const code = forReview
+      ? this.review!.code
+      : this.mail.simulated
+        ? SIMULATED_CODE
+        : randomInt(0, 1_000_000).toString().padStart(6, '0');
     await unwrapVoid(
       this.db.from('email_verification_codes').upsert({
         email,
@@ -111,6 +127,10 @@ export class SignupService {
       })
     );
 
+    if (forReview) {
+      this.logger.log(`App Store review sign-in code issued for ${email}`);
+      return;
+    }
     await this.mail.send({ to: email, ...renderSignInCodeEmail(code, CODE_TTL_MS / 60_000) });
   }
 
