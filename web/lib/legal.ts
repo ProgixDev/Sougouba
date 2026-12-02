@@ -48,7 +48,7 @@ import { site } from './content';
 export const REVIEWED = false;
 
 /** Shown on both documents. Bump when the text changes, not when the code does. */
-export const LAST_UPDATED = '29 novembre 2026';
+export const LAST_UPDATED = '2 décembre 2026';
 
 export const draftNotice =
   "Version de travail. Ce texte décrit le fonctionnement réel du service mais n'a pas encore été revu par un conseiller juridique, et les mentions surlignées restent à compléter. Il ne lie personne en l'état.";
@@ -122,7 +122,9 @@ export const privacy: LegalDoc = {
       id: 'exploitant',
       title: "1. Qui exploite le service",
       blocks: [
-        p("L'application mobile et le site Sougouba sont exploités par ⟦dénomination légale de l'exploitant⟧, dont le siège social est situé au ⟦adresse du siège social⟧, Québec, Canada ⟦NEQ de l'exploitant⟧."),
+        // Head-office address and NEQ held back until the client supplies them; restore:
+        // "…exploités par Sougouba inc., dont le siège social est situé au ⟦adresse du siège social⟧, Québec, Canada ⟦NEQ de l'exploitant⟧."
+        p("L'application mobile et le site Sougouba sont exploités par Sougouba inc., Québec, Canada."),
         p(`Le développement et la maintenance technique sont assurés par ${site.builtBy} (${site.builtByNeq}), Montréal, à titre de fournisseur. Progix n'exploite pas le service et n'accède aux renseignements que pour les besoins de la maintenance, sur instruction de l'exploitant.`),
         p("Dans ce document, « nous » désigne l'exploitant."),
       ],
@@ -133,9 +135,10 @@ export const privacy: LegalDoc = {
       blocks: [
         p("La loi québécoise exige qu'une personne soit nommément responsable de la protection des renseignements personnels et que ses coordonnées soient publiques. Elles le sont ici."),
         ul(
-          "Responsable : ⟦nom et titre du responsable⟧",
-          `Courriel : ${site.support}`,
-          'Adresse postale : ⟦adresse postale pour les demandes d\'accès⟧'
+          'Responsable : Salif Eric Sogodogo',
+          `Courriel : ${site.support}`
+          // Held back until the client supplies it:
+          // 'Adresse postale : ⟦adresse postale pour les demandes d\'accès⟧'
         ),
         p("C'est à cette personne que s'adressent les demandes décrites à la section 10."),
       ],
@@ -147,7 +150,7 @@ export const privacy: LegalDoc = {
         p("Cela dépend de ce que vous faites sur Sougouba. Nous ne recueillons rien qui ne serve à l'une des finalités de la section 4."),
         h3('Si vous commandez'),
         ul(
-          "Votre nom, votre adresse courriel et votre mot de passe. Le mot de passe est chiffré à sens unique : nous ne le connaissons pas et ne pouvons pas vous le rappeler.",
+          "Votre nom et votre adresse courriel. Vous vous connectez avec un code à usage unique envoyé à cette adresse : il n'y a pas de mot de passe, ni chez vous à retenir, ni chez nous à conserver.",
           "Votre numéro de téléphone, pour que le livreur puisse vous joindre.",
           "Vos adresses de livraison : rue, ville, code postal, et les indications que vous ajoutez vous-même (« porte de côté », « sonner deux fois »).",
           "Vos commandes : les articles, le commerce, les montants, les taxes, les frais de livraison, et l'heure de chaque changement de statut.",
@@ -236,7 +239,7 @@ export const privacy: LegalDoc = {
             ['Stripe', 'Paiements, commissions, versements', "Montants, identifiants de transaction, coordonnées bancaires des commerçants et des livreurs"],
             ['Supabase', 'Hébergement de la base de données et des fichiers', "L'ensemble des renseignements décrits à la section 3"],
             ['Mapbox', 'Géocodage et itinéraires', 'Adresses et coordonnées, sans votre identité'],
-            ['Firebase Cloud Messaging (Google)', 'Notifications poussées ⟦prévu, pas encore en service⟧', "Identifiant d'appareil"],
+            ['Firebase Cloud Messaging (Google)', 'Notifications poussées', "Identifiant d'appareil"],
           ]
         ),
         h3('Personne d\'autre'),
@@ -297,7 +300,7 @@ export const privacy: LegalDoc = {
       blocks: [
         ul(
           "L'accès aux données est appliqué par la base de données elle-même, et non seulement par l'application : un client ne peut lire que ses propres commandes, un livreur que ses propres courses, un commerçant que sa propre boutique. Une erreur dans le code de l'application ne suffit donc pas à ouvrir les données d'autrui.",
-          "Les mots de passe sont chiffrés à sens unique.",
+          "La connexion se fait par un code à usage unique envoyé par courriel, valable 10 minutes. Aucun mot de passe de client, de commerçant ou de livreur n'est conservé.",
           "Les échanges entre l'application et nos serveurs sont chiffrés en transit.",
           "Les documents d'inscription et les preuves de livraison sont conservés dans un stockage privé, jamais derrière une adresse publique devinable.",
           "Les coordonnées bancaires ne sont pas dans notre base de données : elles sont chez Stripe."
@@ -364,7 +367,7 @@ export const terms: LegalDoc = {
         ul(
           "Vous devez avoir 18 ans ou plus pour ouvrir un compte.",
           "Les renseignements que vous fournissez doivent être exacts et tenus à jour. Une adresse de livraison erronée est une commande perdue.",
-          "Votre mot de passe est personnel. Ce qui se passe depuis votre compte vous est imputé, sauf si vous nous avez signalé qu'il était compromis.",
+          "L'accès à votre adresse courriel est personnel : c'est là qu'arrive votre code de connexion. Ce qui se passe depuis votre compte vous est imputé, sauf si vous nous avez signalé qu'il était compromis.",
           "Un compte par personne. Les comptes multiples ouverts pour toucher plusieurs fois une récompense de parrainage sont fermés et les récompenses annulées."
         ),
       ],
@@ -494,7 +497,7 @@ export const terms: LegalDoc = {
       id: 'propriete',
       title: '13. Contenu et propriété intellectuelle',
       blocks: [
-        p("La marque Sougouba, le logo, l'application et le site appartiennent à ⟦dénomination légale de l'exploitant⟧."),
+        p("La marque Sougouba, le logo, l'application et le site appartiennent à Sougouba inc."),
         p("Le commerce conserve ses droits sur ses photos et ses descriptions, et nous accorde une licence non exclusive et sans redevance pour les afficher dans l'application, sur le site et dans la promotion du service, tant que la boutique y est présente."),
         p("Ce que vous écrivez dans un signalement ou un message reste le vôtre."),
       ],
