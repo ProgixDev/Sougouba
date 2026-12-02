@@ -70,7 +70,8 @@ const config = {
     url: 'https://u.expo.dev/e6a4ddb9-c49d-45c6-a211-d34bc3f28113',
   },
   ios: {
-    supportsTablet: true,
+    supportsTablet: false,
+    buildNumber: '4',
     // The client's own id, on the client's Apple Developer account
     // (2026-11-30; `pro.progix.sougouba` before, on Progix's). An id is fixed
     // at the first upload, on both stores.
