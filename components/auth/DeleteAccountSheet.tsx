@@ -15,6 +15,11 @@ export interface DeleteAccountSheetProps {
   error: string | null;
   onClose: () => void;
   onConfirm: () => void;
+  /**
+   * What this account must do itself before it goes — a subscription bought
+   * through Apple or Google, which only its owner can cancel. Null otherwise.
+   */
+  notice?: string | null;
 }
 
 /**
@@ -38,7 +43,7 @@ export function matchesConfirmWord(typed: string, word: string): boolean {
  * A refusal stays inside the sheet, in the server's words: the usual one is an
  * order still on its way, and that is something to read, not to dismiss.
  */
-export function DeleteAccountSheet({ visible, deleting, error, onClose, onConfirm }: DeleteAccountSheetProps) {
+export function DeleteAccountSheet({ visible, deleting, error, onClose, onConfirm, notice }: DeleteAccountSheetProps) {
   const t = useT();
   const insets = useSafeAreaInsets();
   const colors = useThemeColors();
@@ -96,6 +101,11 @@ export function DeleteAccountSheet({ visible, deleting, error, onClose, onConfir
               <Text variant="caption" tone="muted" className="text-[13px] leading-[19px]">
                 {t('common.deleteAccount.confirmBody')}
               </Text>
+              {notice ? (
+                <Text variant="caption" tone="destructive" weight="semibold" className="text-[13px] leading-[19px]">
+                  {notice}
+                </Text>
+              ) : null}
 
               <View className="gap-2.5">
                 <Text variant="caption" weight="semibold" className="text-[13px] leading-[19px]">

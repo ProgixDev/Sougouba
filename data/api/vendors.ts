@@ -342,11 +342,17 @@ export async function getMyPlan(): Promise<PlatformPlan> {
  */
 export interface MerchantSubscription {
   status: 'inactive' | 'active' | 'past_due' | 'canceled';
+  /**
+   * Who bills it: Stripe (the web portal), or Apple / Google (bought in the
+   * app). Null while never subscribed; absent from a server older than store
+   * purchases, where it was always Stripe.
+   */
+  source?: 'stripe' | 'app_store' | 'play_store' | null;
   /** What this shop is billed each month — or, before it subscribes, what subscribing costs. */
   priceCad: number;
   currentPeriodEnd: string | null;
   cancelAt: string | null;
-  /** False when the server cannot reach Stripe: there is nothing to subscribe with. */
+  /** False when the server cannot reach Stripe. The app buys through the store and no longer reads it. */
   available: boolean;
   /** True while a shop must be subscribed to sell. Absent from a server older than the rule. */
   required?: boolean;
@@ -361,6 +367,10 @@ export interface MerchantSubscription {
    * The end of the shop's free period, while it is still running and the shop
    * has not subscribed. It ends at midnight: show `lastFreeDay(freeUntil)`.
    * Absent from a server older than the free period.
+   *
+   * While it is set the app offers no subscription: Apple and Google charge on
+   * the day of purchase, and no merchant should pay for a free day. Once it
+   * ends the shop has the grace days (`offlineAt`) to subscribe in.
    */
   freeUntil?: string | null;
   /** When the card would first be charged if the shop subscribed now — never before its free period ends. Null: at once. */
@@ -385,18 +395,22 @@ export async function getMySubscription(): Promise<MerchantSubscription> {
  */
 export const SUBSCRIPTION_RETURN_URL = 'sougouba://subscription-return';
 
-const billingReturn = (state: 'done' | 'cancel') => `${process.env.EXPO_PUBLIC_API_URL}/stripe/billing/return?state=${state}`;
+const billingReturn = (state: 'done') => `${process.env.EXPO_PUBLIC_API_URL}/stripe/billing/return?state=${state}`;
 
-/** A link to Stripe's hosted checkout, where the merchant enters a card and the subscription starts. */
-export async function startSubscriptionCheckout(): Promise<string> {
-  const { url } = await api<{ url: string }>('/vendors/me/subscription/checkout', {
-    method: 'POST',
-    body: { successUrl: billingReturn('done'), cancelUrl: billingReturn('cancel') },
-  });
-  return url;
+/**
+ * The store has just sold or restored the subscription: the API reads it from
+ * RevenueCat now, rather than wait for the webhook, and answers with where the
+ * shop stands — back online, if that is what it was waiting for.
+ */
+export async function syncStoreSubscription(): Promise<MerchantSubscription> {
+  return api<MerchantSubscription>('/vendors/me/subscription/store-sync', { method: 'POST' });
 }
 
-/** A link to Stripe's portal: change the card, read the invoices, cancel. */
+/**
+ * A link to Stripe's portal, for a shop that subscribed on the web portal:
+ * change the card, read the invoices, cancel. The app never starts a Stripe
+ * subscription — inside the app it is bought through Apple or Google.
+ */
 export async function openSubscriptionPortal(): Promise<string> {
   const { url } = await api<{ url: string }>('/vendors/me/subscription/portal', {
     method: 'POST',

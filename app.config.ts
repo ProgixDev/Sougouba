@@ -71,7 +71,7 @@ const config = {
   },
   ios: {
     supportsTablet: false,
-    buildNumber: '4',
+    buildNumber: '5',
     // The client's own id, on the client's Apple Developer account
     // (2026-11-30; `pro.progix.sougouba` before, on Progix's). An id is fixed
     // at the first upload, on both stores.

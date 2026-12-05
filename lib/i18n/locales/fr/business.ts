@@ -313,13 +313,31 @@ export const business = {
     /** Offline for want of a payout account, not for the subscription. */
     offlinePayouts: 'Votre boutique est hors ligne tant que votre compte de versement n’est pas actif. Configurez vos versements depuis « Versements et relevés ».',
     required: 'L’abonnement est requis pour que votre boutique soit en ligne.',
-    /** A shop selling on its free period; `date` is the period's last day. */
-    freeUntil: 'Gratuit jusqu’au %{date}. Abonnez-vous d’ici là pour que votre boutique reste en ligne.',
-    /** Under the subscribe button, while subscribing now would not charge the card yet. */
-    firstCharge: 'En vous abonnant aujourd’hui, votre carte ne sera débitée que le %{date}.',
+    /**
+     * A shop selling on its free period; `date` is its last day, `from` the
+     * day the app offers the subscription — no store purchase is offered
+     * before, since Apple and Google charge on the day of purchase.
+     */
+    freeUntil: 'Gratuit jusqu’au %{date}. Vous pourrez vous abonner depuis l’application à partir du %{from}.',
     subscribe: 'Souscrire l’abonnement',
+    /** The subscribe button once the store has given its price. */
+    subscribeAt: 'S’abonner — %{price} par mois',
     manage: 'Gérer l’abonnement',
     updateCard: 'Mettre la carte à jour',
+    /** A store subscription whose renewal failed: the payment is changed in the phone's settings. */
+    updatePayment: 'Mettre à jour le paiement',
+    /** Under the standing of a subscription bought in the app. */
+    managedInStore: 'Payé via %{store}. Gérez-le ou résiliez-le dans les réglages de votre téléphone.',
+    /** The store's terms, under the subscribe button — Apple and Google require them there. */
+    autoRenew: 'Abonnement mensuel à renouvellement automatique. Le paiement est débité sur votre compte %{store} à la confirmation de l’achat, puis chaque mois, sauf résiliation au moins 24 heures avant la fin de la période en cours, dans les réglages de votre compte %{store}.',
+    terms: 'Conditions d’utilisation',
+    privacy: 'Politique de confidentialité',
+    restore: 'Restaurer mes achats',
+    nothingToRestore: 'Aucun abonnement à restaurer sur ce compte.',
+    /** The store returned no subscription to sell — a store set-up, not the merchant's doing. */
+    notInStore: 'L’abonnement n’est pas disponible dans la boutique d’applications pour le moment. Réessayez plus tard.',
+    /** In the delete-account sheet, for a subscription bought in the app. */
+    cancelBeforeDelete: 'Votre abonnement est payé via %{store} : supprimer le compte ne l’annule pas. Résiliez-le d’abord dans les réglages de votre téléphone.',
   },
   /** `SubscriptionHoldBanner` — an approved shop offline for its subscription. */
   subscriptionHold: {
@@ -448,7 +466,7 @@ export const business = {
     subscription: {
       title: 'Souscrivez l’abonnement',
       hint: 'Requis pour que votre boutique reste en ligne.',
-      hintFree: 'Gratuit jusqu’au %{date}. Votre carte ne sera débitée qu’ensuite.',
+      hintFree: 'Gratuit jusqu’au %{date}. Vous pourrez vous abonner à partir du %{from}.',
     },
   },
   dispute: {

@@ -7,11 +7,12 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { Button, Skeleton, Text } from '@/components/ui';
 import { usePlatformPlan } from '@/data/queries';
 import { useThemeColors } from '@/hooks/useColorScheme';
-import { useMerchantSubscription } from '@/hooks/useMerchantSubscription';
+import { inStore, useMerchantSubscription } from '@/hooks/useMerchantSubscription';
 import { useTabBarInset } from '@/hooks/useTabBarInset';
 import { formatCad, formatPercent } from '@/lib/format';
 import { useT } from '@/lib/i18n/useT';
 import { routes } from '@/lib/routes';
+import { StoreSubscribe } from './StoreSubscribe';
 
 export interface SubscriptionPaywallProps {
   /** Re-reads the shop. Called when the subscription says the shop is back online, and on a pull. */
@@ -30,11 +31,12 @@ export interface SubscriptionPaywallProps {
  * where they are, and this screen points at both. What is closed is new sales,
  * which the server closes whatever the app shows.
  *
- * The payment is Stripe's hosted page, opened from here rather than from the
- * profile the old banner pointed at: one tap fewer between "you must pay" and
- * paying. Reading the subscription afterwards is what puts the shop back
- * online (`useMerchantSubscription`); `onChanged` then re-reads the shop, and
- * the tab draws itself again.
+ * The payment is the store's — Apple or Google — taken from here rather than
+ * from the profile: one tap fewer between "you must pay" and paying. A renewal
+ * that failed is settled where it was bought: the phone's settings, or
+ * Stripe's portal for a shop that pays on the web. Reading the subscription
+ * afterwards is what puts the shop back online (`useMerchantSubscription`);
+ * `onChanged` then re-reads the shop, and the tab draws itself again.
  */
 export function SubscriptionPaywall({ onChanged }: SubscriptionPaywallProps) {
   const t = useT();
@@ -59,7 +61,7 @@ export function SubscriptionPaywall({ onChanged }: SubscriptionPaywallProps) {
     setRefreshing(false);
   }, [reload, onChanged]);
 
-  // A card to update rather than a subscription to start: Stripe's portal, not its checkout.
+  // A payment to fix rather than a subscription to start: where it was bought, not a second purchase.
   const overdue = subscription?.status === 'past_due';
   const reason = overdue
     ? 'business.paywall.pastDue'
@@ -110,19 +112,21 @@ export function SubscriptionPaywall({ onChanged }: SubscriptionPaywallProps) {
 
           {!billing.loaded ? (
             <Skeleton height={52} radius={16} />
-          ) : subscription?.available ? (
-            <Button
-              label={t(overdue ? 'business.subscription.updateCard' : 'business.subscription.subscribe')}
-              variant="primary"
-              fullWidth
-              loading={billing.busy}
-              onPress={() => void (overdue ? billing.manage() : billing.subscribe())}
-            />
-          ) : (
-            // Unread, or a server that cannot reach Stripe: nothing to open. Pulling down asks again.
+          ) : !subscription ? (
+            // Unread: nothing to offer yet. Pulling down asks again.
             <Text variant="caption" tone="destructive" className="text-[13px] leading-[19px]">
               {t('business.paywall.unavailable')}
             </Text>
+          ) : overdue ? (
+            <Button
+              label={t(inStore(subscription) ? 'business.subscription.updatePayment' : 'business.subscription.updateCard')}
+              variant="primary"
+              fullWidth
+              loading={billing.busy}
+              onPress={() => void billing.manage()}
+            />
+          ) : (
+            <StoreSubscribe billing={billing} />
           )}
           {billing.error ? (
             <Text variant="caption" tone="destructive" className="text-[13px]">

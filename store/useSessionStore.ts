@@ -9,6 +9,7 @@ import { useFavoritesStore } from './useFavoritesStore';
 import { usePreferencesStore } from './usePreferencesStore';
 import { useRecentSearchesStore } from './useRecentSearchesStore';
 import * as authApi from '../data/api/auth';
+import { forgetStoreUser } from '../lib/purchases';
 import { withdrawPushRegistration } from '../lib/push';
 
 interface SessionState {
@@ -73,6 +74,8 @@ export const useSessionStore = create<SessionState>()(
         void withdrawPushRegistration()
           .then(() => authApi.signOut())
           .catch(() => undefined);
+        // The next purchase made on this phone must not land on this account.
+        void forgetStoreUser();
 
         // Account-scoped stores must not leak into the next session.
         useCartStore.getState().clear();

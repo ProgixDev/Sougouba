@@ -32,13 +32,14 @@ import {
   Skeleton,
   Text,
 } from '@/components/ui';
+import { StoreSubscribe, storeName } from '@/components/business/StoreSubscribe';
 import type { MerchantSubscription } from '@/data/api/vendors';
 import { minDeliveryFee } from '@/data/deliveryPricing';
 import { useDeliveryPricing, usePlatformPlan } from '@/data/queries';
 import type { VendorHours } from '@/data/types';
 import { useThemeColors } from '@/hooks/useColorScheme';
 import { useDeleteAccount } from '@/hooks/useDeleteAccount';
-import { useMerchantSubscription } from '@/hooks/useMerchantSubscription';
+import { inStore, useMerchantSubscription } from '@/hooks/useMerchantSubscription';
 import { useSignOut } from '@/hooks/useSignOut';
 import { useTabBarInset } from '@/hooks/useTabBarInset';
 import { useOwnerVendor } from '@/hooks/useOwnerVendor';
@@ -46,7 +47,6 @@ import { formatCad, formatDate, formatPercent } from '@/lib/format';
 import type { TFunction } from '@/lib/i18n';
 import { useT } from '@/lib/i18n/useT';
 import { routes } from '@/lib/routes';
-import { lastFreeDay } from '@/lib/subscription';
 import { shopDay, shopStatusLine, shopWeekday } from '@/lib/shopHours';
 import { weekdayLongKey } from '@/lib/weekdays';
 import { useSessionStore } from '@/store/useSessionStore';
@@ -266,8 +266,8 @@ export default function BusinessProfileScreen() {
               </View>
             </View>
             {/* Where the subscription stands, and the one thing to do about it. Absent
-                while it is unread or the server has no Stripe: the price above still holds. */}
-            {billing.subscription?.available ? (
+                while it is unread: the price above still holds. */}
+            {billing.subscription ? (
               <View className="gap-2.5 pt-1">
                 <Text
                   variant="caption"
@@ -277,6 +277,12 @@ export default function BusinessProfileScreen() {
                 >
                   {subscriptionLine(t, billing.subscription)}
                 </Text>
+                {/* Bought in the app: only the phone's settings can change or cancel it. */}
+                {inStore(billing.subscription) && billing.subscription.status !== 'canceled' ? (
+                  <Text variant="caption" tone="muted" className="text-[12px] leading-[18px]">
+                    {t('business.subscription.managedInStore', { store: storeName(billing.subscription.source) })}
+                  </Text>
+                ) : null}
                 {/* What the subscription means for the shop being online — only while it is required to sell. */}
                 {subscriptionNotice(t, billing.subscription) ? (
                   <Text
@@ -304,7 +310,9 @@ export default function BusinessProfileScreen() {
                   />
                 ) : billing.subscription.status === 'past_due' ? (
                   <Button
-                    label={t('business.subscription.updateCard')}
+                    label={t(
+                      inStore(billing.subscription) ? 'business.subscription.updatePayment' : 'business.subscription.updateCard'
+                    )}
                     variant="primary"
                     size="sm"
                     fullWidth
@@ -312,21 +320,9 @@ export default function BusinessProfileScreen() {
                     onPress={() => void billing.manage()}
                   />
                 ) : (
-                  <Button
-                    label={t('business.subscription.subscribe')}
-                    variant="primary"
-                    size="sm"
-                    fullWidth
-                    loading={billing.busy}
-                    onPress={() => void billing.subscribe()}
-                  />
+                  // Bought through Apple or Google — or, on a free period, the day it can be.
+                  <StoreSubscribe billing={billing} size="sm" />
                 )}
-                {/* Subscribing during the free period costs none of it: the card is charged when it ends. */}
-                {billing.subscription.firstChargeAt ? (
-                  <Text variant="caption" tone="muted" className="text-[12px] leading-[18px]">
-                    {t('business.subscription.firstCharge', { date: formatDate(billing.subscription.firstChargeAt) })}
-                  </Text>
-                ) : null}
                 {billing.error ? (
                   <Text variant="caption" tone="destructive" className="text-[12px]">
                     {billing.error}
@@ -405,7 +401,15 @@ export default function BusinessProfileScreen() {
         </Reveal>
       </ScrollView>
 
-      <DeleteAccountSheet {...deleteAccountSheet} />
+      <DeleteAccountSheet
+        {...deleteAccountSheet}
+        // A subscription bought in the app outlives the account unless its owner cancels it: Apple and Google let no one else.
+        notice={
+          inStore(billing.subscription) && billing.subscription?.status !== 'canceled' && !billing.subscription?.cancelAt
+            ? t('business.subscription.cancelBeforeDelete', { store: storeName(billing.subscription?.source) })
+            : null
+        }
+      />
     </View>
   );
 }
@@ -489,10 +493,8 @@ function subscriptionNotice(t: TFunction, subscription: MerchantSubscription): s
     return t('business.subscription.offlinePayouts');
   }
   if (subscription.offline) return t('business.subscription.offline');
-  // Selling on its free period: the last day of it, and what keeps the shop online after.
-  if (subscription.required && subscription.freeUntil) {
-    return t('business.subscription.freeUntil', { date: lastFreeDay(subscription.freeUntil) });
-  }
+  // Selling on its free period: `StoreSubscribe` says until when, and from when it can subscribe.
+  if (subscription.freeUntil) return null;
   if (subscription.offlineAt) return t('business.subscription.offlineOn', { date: formatDate(subscription.offlineAt) });
   const subscribed = subscription.status === 'active' || subscription.status === 'past_due';
   return subscription.required && !subscribed ? t('business.subscription.required') : null;
