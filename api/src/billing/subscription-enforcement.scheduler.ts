@@ -5,6 +5,7 @@ import { Cron, CronExpression } from '@nestjs/schedule';
 import type { Env } from '../config/env.js';
 import { isServerless } from '../config/runtime.js';
 import { SubscriptionEnforcementService } from './subscription-enforcement.service.js';
+import { SubscriptionsService } from './subscriptions.service.js';
 
 /** Long enough after start-up for the server to be answering requests first. */
 const AFTER_BOOT_MS = 30_000;
@@ -31,7 +32,8 @@ export class SubscriptionEnforcementScheduler implements OnApplicationBootstrap 
 
   constructor(
     private readonly enforcement: SubscriptionEnforcementService,
-    private readonly config: ConfigService<Env, true>
+    private readonly config: ConfigService<Env, true>,
+    private readonly subscriptions: SubscriptionsService
   ) {}
 
   private get env(): Pick<Env, 'VERCEL' | 'SERVERLESS'> {
@@ -59,6 +61,10 @@ export class SubscriptionEnforcementScheduler implements OnApplicationBootstrap 
     if (this.running) return;
     this.running = true;
     try {
+      // First, so the pass below works from what the stores say now.
+      await this.subscriptions.refreshLapsedStoreSubscriptions().catch((error: unknown) => {
+        this.logger.error(`Store subscriptions not refreshed: ${String(error)}`);
+      });
       await this.enforcement.sweep();
     } catch (error) {
       // Never let this kill the cron — a thrown error would stop every future pass.

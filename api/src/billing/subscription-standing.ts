@@ -18,8 +18,13 @@
  *   given a first stretch of selling before it is asked to pay (`freeUntil`).
  * - **A renewal failed** — still in order for `graceDays` from the moment the
  *   subscription became overdue, while Stripe retries the card; not after.
+ * - **Free period just over**, nothing subscribed — still in order for
+ *   `graceDays` after it ends. In the app the subscription is bought through
+ *   Apple or Google, who charge on the day of purchase, so the app offers it
+ *   only once the free period is over (no merchant pays for a free day); these
+ *   days are the time to do it without the shop going offline at midnight.
  * - **Never subscribed**, or **the subscription has ended**, with the free
- *   period over — not in order.
+ *   period and the days after it over — not in order.
  */
 
 /** The standings `merchant_subscriptions.status` holds — see `localStatus`. */
@@ -96,6 +101,12 @@ export function subscriptionStanding(
 
   const freeUntil = facts?.freeUntil ? new Date(facts.freeUntil).getTime() : null;
   const free = freeUntil !== null && now.getTime() < freeUntil;
+  /** The days after the free period, to subscribe in: null for a shop that never had one, or once they are over. */
+  const afterFreeUntil = freeUntil === null ? null : freeUntil + rule.graceDays * DAY_MS;
+  const subscribeBy = (cause: SubscriptionCause): SubscriptionStanding | null =>
+    afterFreeUntil !== null && now.getTime() < afterFreeUntil
+      ? { inOrder: true, cause, offlineAt: new Date(afterFreeUntil).toISOString(), free: false }
+      : null;
   /** Selling on the free period alone: nothing paid, and when that stops. */
   const onFreePeriod = (cause: SubscriptionCause): SubscriptionStanding => ({
     inOrder: true,
@@ -118,15 +129,20 @@ export function subscriptionStanding(
         : { inOrder: false, cause: 'past_due', offlineAt: null, free: false };
     }
     case 'canceled':
-      return free ? onFreePeriod('canceled') : { inOrder: false, cause: 'canceled', offlineAt: null, free: false };
+      if (free) return onFreePeriod('canceled');
+      return subscribeBy('canceled') ?? { inOrder: false, cause: 'canceled', offlineAt: null, free: false };
     default:
-      return free
-        ? onFreePeriod('never_subscribed')
-        : { inOrder: false, cause: 'never_subscribed', offlineAt: null, free: false };
+      if (free) return onFreePeriod('never_subscribed');
+      return subscribeBy('never_subscribed') ?? { inOrder: false, cause: 'never_subscribed', offlineAt: null, free: false };
   }
 }
 
-// ── the free period's two side questions ────────────────────────────────────
+// ── the free period's side questions ────────────────────────────────────────
+
+/** When a shop that has not subscribed goes offline: its free period's end, plus the days given to subscribe. */
+export function offlineAfterFree(freeUntil: string, graceDays: number): string {
+  return new Date(new Date(freeUntil).getTime() + graceDays * DAY_MS).toISOString();
+}
 
 /**
  * How long before its end a shop is reminded that its free period is ending:

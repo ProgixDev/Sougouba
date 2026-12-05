@@ -82,6 +82,22 @@ const envSchema = z.object({
   STRIPE_SECRET_KEY: z.string().optional(),
   STRIPE_WEBHOOK_SECRET: z.string().optional(),
 
+  /**
+   * The merchant's subscription bought in the app, through Apple or Google,
+   * read from RevenueCat (`billing/revenuecat.client.ts`).
+   *
+   * `REVENUECAT_SECRET_KEY` is the project's secret key (`sk_…`, API v1) —
+   * RevenueCat → API keys. **A secret**: it reads every subscriber and can
+   * grant one access. Without it nothing bought in the app is ever recorded,
+   * and the server says so in its log.
+   *
+   * `REVENUECAT_WEBHOOK_AUTH` is the value RevenueCat sends in the
+   * `Authorization` header of its webhook, set to the same thing on both sides.
+   * Without it the webhook answers 503 to everyone.
+   */
+  REVENUECAT_SECRET_KEY: z.string().optional(),
+  REVENUECAT_WEBHOOK_AUTH: z.string().optional(),
+
   /** Phase 1/5: geocoding and Directions — same account as the mobile app's map rendering. */
   MAPBOX_SECRET_TOKEN: z.string().optional(),
 

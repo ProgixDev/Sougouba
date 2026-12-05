@@ -10,8 +10,8 @@ import { MailService } from '../mail/mail.service.js';
 import { freePeriodEndingMail } from '../notifications/messages.js';
 import { NotifyService } from '../notifications/notify.service.js';
 import {
-  firstChargeAt,
   freeRemindersDue,
+  offlineAfterFree,
   subscriptionStanding,
   type SubscriptionFacts,
   type SubscriptionRule,
@@ -182,7 +182,7 @@ export class SubscriptionEnforcementService {
     for (const shop of shops) {
       const standing = subscriptionStanding(rule, facts.get(shop.id) ?? null, now);
       if (!standing.free || !standing.offlineAt) continue;
-      await this.notify.subscriptionNowRequired(shop.id, standing.offlineAt);
+      await this.notify.subscriptionNowRequired(shop.id, standing.offlineAt, offlineAfterFree(standing.offlineAt, rule.graceDays));
       told += 1;
     }
     this.logger.log(`Subscription now required: ${told} shop(s) told of their free period`);
@@ -300,12 +300,14 @@ export class SubscriptionEnforcementService {
     if (!data?.length) return;
 
     this.logger.log(`Shop ${vendorId} reminded that its free period ends on ${facts.freeUntil} (reminder ${due})`);
-    await this.notify.freePeriodEnding(vendorId, facts.freeUntil);
-    await this.mailFreePeriodEnding(vendorId, facts.freeUntil, now);
+    const { subscriptionGraceDays } = await this.settings.all();
+    const offlineOn = offlineAfterFree(facts.freeUntil, subscriptionGraceDays);
+    await this.notify.freePeriodEnding(vendorId, facts.freeUntil, offlineOn);
+    await this.mailFreePeriodEnding(vendorId, facts.freeUntil, offlineOn);
   }
 
   /** The same reminder by email, which is read at a desk where the push is swiped away. Never throws. */
-  private async mailFreePeriodEnding(vendorId: string, freeUntil: string, now: Date): Promise<void> {
+  private async mailFreePeriodEnding(vendorId: string, freeUntil: string, offlineOn: string): Promise<void> {
     try {
       const [vendor, settings] = await Promise.all([
         unwrap<{ name: string; ownerId: string } | null>(
@@ -323,8 +325,7 @@ export class SubscriptionEnforcementService {
           shop: vendor.name,
           freeUntil,
           priceCad: settings.monthlySubscriptionCad,
-          // The day the card would be charged if they subscribed today.
-          chargedOn: firstChargeAt(freeUntil, now),
+          offlineOn,
         }),
       });
     } catch (error) {

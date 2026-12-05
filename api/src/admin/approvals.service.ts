@@ -381,6 +381,9 @@ export class ApprovalsService {
       },
       subscription: {
         status: subscription?.status ?? 'inactive',
+        // Who bills it: Stripe (web portal), or Apple / Google (bought in the app). Test purchases are flagged.
+        source: subscription && subscription.status !== 'inactive' ? (subscription.source ?? 'stripe') : null,
+        storeSandbox: subscription?.store_sandbox === true,
         currentPeriodEnd: subscription?.current_period_end ?? null,
         cancelAt: subscription?.cancel_at ?? null,
         priceCad: subscription?.price_cad == null ? null : Number(subscription.price_cad),

@@ -102,15 +102,33 @@ describe('a shop’s free period', () => {
     });
   });
 
-  it('ends to the minute: offline once it is over, with nothing subscribed', () => {
-    expect(subscriptionStanding(required, facts('inactive', null, inHours(1)), NOW).inOrder).toBe(true);
+  it('is followed by the grace days, to subscribe in once it is over — the app offers it only then', () => {
+    expect(subscriptionStanding(required, facts('inactive', null, inHours(1)), NOW)).toMatchObject({ inOrder: true, free: true });
+    // Ended just now: seven days to subscribe, and nothing free about them.
     expect(subscriptionStanding(required, facts('inactive', null, NOW.toISOString()), NOW)).toEqual({
-      inOrder: false,
+      inOrder: true,
       cause: 'never_subscribed',
-      offlineAt: null,
+      offlineAt: inDays(7),
       free: false,
     });
-    expect(subscriptionStanding(required, facts('inactive', null, daysAgo(3)), NOW).inOrder).toBe(false);
+    expect(subscriptionStanding(required, facts('inactive', null, daysAgo(3)), NOW).offlineAt).toBe(inDays(4));
+  });
+
+  it('then takes the shop offline to the minute, with nothing subscribed', () => {
+    const never = { inOrder: false, cause: 'never_subscribed', offlineAt: null, free: false };
+    expect(subscriptionStanding(required, facts('inactive', null, daysAgo(7)), NOW)).toEqual(never);
+    expect(subscriptionStanding(required, facts('inactive', null, daysAgo(30)), NOW)).toEqual(never);
+    // No grace set: offline as the free period ends.
+    expect(subscriptionStanding({ required: true, graceDays: 0 }, facts('inactive', null, NOW.toISOString()), NOW)).toEqual(never);
+  });
+
+  it('gives the same days to a shop that cancelled during it', () => {
+    expect(subscriptionStanding(required, facts('canceled', null, daysAgo(2)), NOW)).toEqual({
+      inOrder: true,
+      cause: 'canceled',
+      offlineAt: inDays(5),
+      free: false,
+    });
   });
 
   it('still covers a shop that subscribed and then cancelled before it ended', () => {

@@ -262,12 +262,16 @@ export interface AdminVendorDetail {
   owner: { id: string; fullName: string; email: string | null; avatarUrl: string | null; memberSince: Date };
 
   /**
-   * The monthly subscription (CDC addendum §05), as last recorded from Stripe.
-   * `inactive` for a shop that never subscribed; `priceCad` is what it is billed,
-   * null until it has subscribed.
+   * The monthly subscription (CDC addendum §05), as last recorded from Stripe
+   * or the store. `inactive` for a shop that never subscribed; `priceCad` is
+   * what it is billed, null until it has subscribed.
    */
   subscription: {
     status: 'inactive' | 'active' | 'past_due' | 'canceled';
+    /** Who bills it: Stripe (web portal), or Apple / Google (bought in the app). Null while never subscribed. */
+    source: 'stripe' | 'app_store' | 'play_store' | null;
+    /** Bought in the store with a test account — App Review's or a TestFlight tester's. */
+    storeSandbox: boolean;
     currentPeriodEnd: Date | null;
     cancelAt: Date | null;
     priceCad: number | null;

@@ -55,6 +55,23 @@ export function lastDay(iso: string, locale: Locale): string {
 
 type Copy<P> = (params: P, locale: Locale) => PushContent;
 
+/**
+ * When a shop on a free period is to subscribe: once it is over — the app
+ * offers the subscription only then, Apple and Google charging on the day of
+ * purchase — and before the shop goes offline, `offlineOn`.
+ */
+function subscribeWhen(freeUntil: string, offlineOn: string, l: Locale): string {
+  const later = new Date(offlineOn).getTime() > new Date(freeUntil).getTime();
+  if (l === 'fr') {
+    return later
+      ? `Abonnez-vous depuis l’application à partir du ${day(freeUntil, l)}, au plus tard le ${lastDay(offlineOn, l)}, pour que votre boutique reste en ligne.`
+      : `Abonnez-vous depuis l’application le ${day(freeUntil, l)} pour que votre boutique reste en ligne.`;
+  }
+  return later
+    ? `Subscribe from the app from ${day(freeUntil, l)}, by ${lastDay(offlineOn, l)} at the latest, to keep your shop online.`
+    : `Subscribe from the app on ${day(freeUntil, l)} to keep your shop online.`;
+}
+
 const pick = (locale: Locale, fr: PushContent, en: PushContent) =>
   locale === 'fr' ? fr : en;
 
@@ -478,32 +495,35 @@ export const merchantCopy = {
     )) as Copy<{ cause: 'never_subscribed' | 'past_due' | 'canceled' | 'no_payout_account'; afterFreePeriod?: boolean }>,
 
   /** The subscription has just become required, and this shop was given a free period from today. */
-  subscriptionNowRequired: (({ freeUntil }, l) =>
+  subscriptionNowRequired: (({ freeUntil, offlineOn }, l) =>
     pick(
       l,
       {
         title: 'L’abonnement Sougouba devient obligatoire',
-        body: `Votre boutique reste en ligne gratuitement jusqu’au ${lastDay(freeUntil, l)}. Abonnez-vous d’ici là pour continuer à vendre.`,
+        body: `Votre boutique reste en ligne gratuitement jusqu’au ${lastDay(freeUntil, l)}. ${subscribeWhen(freeUntil, offlineOn, l)}`,
       },
       {
         title: 'The Sougouba subscription is now required',
-        body: `Your shop stays online for free until ${lastDay(freeUntil, l)}. Subscribe by then to keep selling.`,
+        body: `Your shop stays online for free until ${lastDay(freeUntil, l)}. ${subscribeWhen(freeUntil, offlineOn, l)}`,
       },
-    )) as Copy<{ freeUntil: string }>,
+    )) as Copy<{ freeUntil: string; offlineOn: string }>,
 
-  /** The shop is selling on its free period, which ends on `freeUntil`. */
-  freePeriodEnding: (({ freeUntil }, l) =>
+  /**
+   * The shop is selling on its free period, which ends on `freeUntil`; it goes
+   * offline on `offlineOn` unless it has subscribed.
+   */
+  freePeriodEnding: (({ freeUntil, offlineOn }, l) =>
     pick(
       l,
       {
         title: `Votre période gratuite se termine le ${lastDay(freeUntil, l)}`,
-        body: 'Souscrivez l’abonnement d’ici là pour que votre boutique reste en ligne.',
+        body: subscribeWhen(freeUntil, offlineOn, l),
       },
       {
         title: `Your free period ends on ${lastDay(freeUntil, l)}`,
-        body: 'Subscribe by then to keep your shop online.',
+        body: subscribeWhen(freeUntil, offlineOn, l),
       },
-    )) as Copy<{ freeUntil: string }>,
+    )) as Copy<{ freeUntil: string; offlineOn: string }>,
 
   shopBackOnline: ((_params, l) =>
     pick(
@@ -532,7 +552,7 @@ export const applicationCopy = {
           : awaitingSubscription
           ? `Souscrivez l’abonnement depuis votre profil pour mettre ${name} en ligne.`
           : freeUntil
-            ? `${name} est en ligne, gratuitement jusqu’au ${lastDay(freeUntil, l)}. Abonnez-vous d’ici là pour le rester.`
+            ? `${name} est en ligne, gratuitement jusqu’au ${lastDay(freeUntil, l)}. Vous pourrez ensuite vous abonner depuis l’application pour le rester.`
             : `${name} est en ligne : vous pouvez recevoir des commandes.`,
       },
       {
@@ -542,7 +562,7 @@ export const applicationCopy = {
           : awaitingSubscription
           ? `Subscribe from your profile to put ${name} online.`
           : freeUntil
-            ? `${name} is live, free until ${lastDay(freeUntil, l)}. Subscribe by then to stay online.`
+            ? `${name} is live, free until ${lastDay(freeUntil, l)}. You can then subscribe from the app to stay online.`
             : `${name} is live — you can start taking orders.`,
       },
     )) as Copy<{ name: string; awaitingSubscription: boolean; awaitingPayouts?: boolean; freeUntil?: string | null }>,
@@ -821,9 +841,10 @@ export function freePeriodEndingMail(input: {
   shop: string;
   freeUntil: string;
   priceCad: number;
-  chargedOn: string | null;
+  offlineOn: string;
 }): { subject: string; text: string } {
-  const { shop, freeUntil, priceCad, chargedOn } = input;
+  const { shop, freeUntil, priceCad, offlineOn } = input;
+  const later = new Date(offlineOn).getTime() > new Date(freeUntil).getTime();
   const part = (l: Locale): string[] =>
     l === 'fr'
       ? [
@@ -831,10 +852,9 @@ export function freePeriodEndingMail(input: {
           '',
           `La période gratuite de ${shop} sur Sougouba se termine le ${lastDay(freeUntil, l)}.`,
           '',
-          `Pour que votre boutique reste en ligne après cette date, souscrivez l’abonnement mensuel de ${money(priceCad, l)} depuis l’application : onglet Boutique, puis « Souscrire l’abonnement ».` +
-            (chargedOn ? ` Votre carte ne sera pas débitée avant le ${day(chargedOn, l)}.` : ''),
+          `Pour que votre boutique reste en ligne ensuite, souscrivez l’abonnement mensuel de ${money(priceCad, l)} depuis l’application, à partir du ${day(freeUntil, l)} : onglet Boutique, puis « Souscrire l’abonnement ». Vous n’êtes facturé qu’à partir de ce jour-là.`,
           '',
-          'Sans abonnement d’ici là, votre boutique sera mise hors ligne le lendemain : les clients ne la verront plus et vous ne recevrez plus de nouvelles commandes. Les commandes déjà reçues se poursuivent, et la boutique revient en ligne dès que l’abonnement est souscrit.',
+          `Sans abonnement ${later ? `au plus tard le ${lastDay(offlineOn, l)}` : 'ce jour-là'}, votre boutique sera mise hors ligne : les clients ne la verront plus et vous ne recevrez plus de nouvelles commandes. Les commandes déjà reçues se poursuivent, et la boutique revient en ligne dès que l’abonnement est souscrit.`,
           '',
           'L’équipe Sougouba',
         ]
@@ -843,10 +863,9 @@ export function freePeriodEndingMail(input: {
           '',
           `${shop}'s free period on Sougouba ends on ${lastDay(freeUntil, l)}.`,
           '',
-          `To keep your shop online after that date, start the ${money(priceCad, l)} monthly subscription from the app: Shop tab, then "Subscribe".` +
-            (chargedOn ? ` Your card will not be charged before ${day(chargedOn, l)}.` : ''),
+          `To keep your shop online after that, start the ${money(priceCad, l)} monthly subscription from the app from ${day(freeUntil, l)}: Shop tab, then "Subscribe". You are only charged from that day on.`,
           '',
-          'Without a subscription by then, your shop will be taken offline the next day: customers will no longer see it and you will receive no new orders. Orders already received are carried through, and the shop comes back online as soon as you subscribe.',
+          `Without a subscription ${later ? `by ${lastDay(offlineOn, l)} at the latest` : 'that day'}, your shop will be taken offline: customers will no longer see it and you will receive no new orders. Orders already received are carried through, and the shop comes back online as soon as you subscribe.`,
           '',
           'The Sougouba team',
         ];

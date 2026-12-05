@@ -348,16 +348,16 @@ export class NotifyService {
   }
 
   /** The subscription has just become required: the shop is told it sells for free until `freeUntil`. */
-  async subscriptionNowRequired(vendorId: string, freeUntil: string): Promise<void> {
+  async subscriptionNowRequired(vendorId: string, freeUntil: string, offlineOn: string): Promise<void> {
     await this.guard('subscriptionNowRequired', async () => {
-      await this.toShopOwner(vendorId, (l) => merchantCopy.subscriptionNowRequired({ freeUntil }, l));
+      await this.toShopOwner(vendorId, (l) => merchantCopy.subscriptionNowRequired({ freeUntil, offlineOn }, l));
     });
   }
 
   /** The shop's free period is about to end: subscribe to stay online. Sent twice, see `SubscriptionEnforcementService`. */
-  async freePeriodEnding(vendorId: string, freeUntil: string): Promise<void> {
+  async freePeriodEnding(vendorId: string, freeUntil: string, offlineOn: string): Promise<void> {
     await this.guard('freePeriodEnding', async () => {
-      await this.toShopOwner(vendorId, (l) => merchantCopy.freePeriodEnding({ freeUntil }, l));
+      await this.toShopOwner(vendorId, (l) => merchantCopy.freePeriodEnding({ freeUntil, offlineOn }, l));
     });
   }
 

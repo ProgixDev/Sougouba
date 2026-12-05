@@ -176,31 +176,36 @@ describe('pushes about the shop’s subscription', () => {
   });
 
   it('tells the owner the subscription became required, and how long the shop stays online for free', async () => {
-    const now = await pushed((n) => n.subscriptionNowRequired(SHOP, '2026-12-30T05:00:00.000Z'));
+    const now = await pushed((n) => n.subscriptionNowRequired(SHOP, '2026-12-30T05:00:00.000Z', '2027-01-06T05:00:00.000Z'));
     expect(now.fr).toEqual({
       title: 'L’abonnement Sougouba devient obligatoire',
-      body: 'Votre boutique reste en ligne gratuitement jusqu’au 29 décembre. Abonnez-vous d’ici là pour continuer à vendre.',
+      body: 'Votre boutique reste en ligne gratuitement jusqu’au 29 décembre. Abonnez-vous depuis l’application à partir du 30 décembre, au plus tard le 5 janvier, pour que votre boutique reste en ligne.',
     });
-    expect(now.en.body).toBe('Your shop stays online for free until December 29. Subscribe by then to keep selling.');
+    expect(now.en.body).toBe(
+      'Your shop stays online for free until December 29. Subscribe from the app from December 30, by January 5 at the latest, to keep your shop online.'
+    );
   });
 
   it('reminds the owner that the free period is ending, naming its last day', async () => {
     // The period ends as the 30th begins in Montréal: the last free day is the 29th.
-    const ending = await pushed((n) => n.freePeriodEnding(SHOP, '2026-12-30T05:00:00.000Z'));
+    const ending = await pushed((n) => n.freePeriodEnding(SHOP, '2026-12-30T05:00:00.000Z', '2027-01-06T05:00:00.000Z'));
     expect(ending.userIds).toEqual(['owner-1']);
     expect(ending.url).toBe('/(business)/(tabs)/profile');
     expect(ending.fr).toEqual({
       title: 'Votre période gratuite se termine le 29 décembre',
-      body: 'Souscrivez l’abonnement d’ici là pour que votre boutique reste en ligne.',
+      body: 'Abonnez-vous depuis l’application à partir du 30 décembre, au plus tard le 5 janvier, pour que votre boutique reste en ligne.',
     });
     expect(ending.en.title).toBe('Your free period ends on December 29');
+    // No grace days set: the one day it can be done.
+    const sameDay = await pushed((n) => n.freePeriodEnding(SHOP, '2026-12-30T05:00:00.000Z', '2026-12-30T05:00:00.000Z'));
+    expect(sameDay.fr.body).toBe('Abonnez-vous depuis l’application le 30 décembre pour que votre boutique reste en ligne.');
   });
 
   it('tells a shop approved onto a free period that it is live, and until when', async () => {
     const approved = await pushed((n) => n.applicationApproved('vendor', SHOP, { freeUntil: '2026-12-30T05:00:00.000Z' }));
     expect(approved.url).toBe('/(business)/(tabs)/dashboard');
-    expect(approved.fr.body).toBe('Épicerie Dakar est en ligne, gratuitement jusqu’au 29 décembre. Abonnez-vous d’ici là pour le rester.');
-    expect(approved.en.body).toBe('Épicerie Dakar is live, free until December 29. Subscribe by then to stay online.');
+    expect(approved.fr.body).toBe('Épicerie Dakar est en ligne, gratuitement jusqu’au 29 décembre. Vous pourrez ensuite vous abonner depuis l’application pour le rester.');
+    expect(approved.en.body).toBe('Épicerie Dakar is live, free until December 29. You can then subscribe from the app to stay online.');
   });
 
   it('tells a shop offline for want of a payout account what to set up — free period or not', async () => {

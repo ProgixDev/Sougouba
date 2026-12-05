@@ -320,8 +320,14 @@ describe('a shop on its free period', () => {
     expect(h.rpc).not.toHaveBeenCalled();
   });
 
-  it('goes offline when the period is over and nothing was subscribed — and is told it was the free period', async () => {
+  it('keeps selling for the grace days once the period is over, to subscribe in', async () => {
     const h = harness({ shops: { a: 'approved' }, subscriptions: { a: { status: 'inactive', free_until: daysAgo(1) } } });
+    await expect(h.service.sweep()).resolves.toEqual({ held: 0, released: 0 });
+    expect(h.status('a')).toBe('approved');
+  });
+
+  it('goes offline once those days are over too, with nothing subscribed — and is told it was the free period', async () => {
+    const h = harness({ shops: { a: 'approved' }, subscriptions: { a: { status: 'inactive', free_until: daysAgo(8) } } });
     await expect(h.service.sweep()).resolves.toEqual({ held: 1, released: 0 });
 
     expect(h.status('a')).toBe('subscription_hold');
@@ -357,16 +363,23 @@ describe('the reminders before a free period ends', () => {
     await h.service.sweep();
 
     expect(h.notify.freePeriodEnding).toHaveBeenCalledTimes(1);
-    expect(h.notify.freePeriodEnding).toHaveBeenCalledWith('a', h.subscriptions.get('a')?.free_until);
+    const freeUntil = h.subscriptions.get('a')?.free_until as string;
+    // And the last day to subscribe: the grace days after it.
+    expect(h.notify.freePeriodEnding).toHaveBeenCalledWith(
+      'a',
+      freeUntil,
+      new Date(new Date(freeUntil).getTime() + 7 * 86_400_000).toISOString()
+    );
     expect(h.subscriptions.get('a')?.free_reminders).toBe(1);
 
     expect(h.mail.send).toHaveBeenCalledTimes(1);
     const mail = h.mail.send.mock.calls[0][0];
     expect(mail.to).toBe('owner-a@example.test');
-    // Both languages, and the promise that subscribing now charges nothing before the period ends.
+    // Both languages; subscribe once the period is over, and by when.
     expect(mail.text).toContain('La période gratuite de Shop a');
     expect(mail.text).toContain("Shop a's free period");
-    expect(mail.text).toContain('Votre carte ne sera pas débitée avant le');
+    expect(mail.text).toContain('Vous n’êtes facturé qu’à partir de ce jour-là');
+    expect(mail.text).toContain('au plus tard le');
   });
 
   it('reminds a second time two days ahead', async () => {
@@ -432,7 +445,12 @@ describe('the day the subscription becomes required', () => {
     });
     await expect(h.service.announce()).resolves.toBe(1);
     expect(h.notify.subscriptionNowRequired).toHaveBeenCalledTimes(1);
-    expect(h.notify.subscriptionNowRequired).toHaveBeenCalledWith('free', h.subscriptions.get('free')?.free_until);
+    const freeUntil = h.subscriptions.get('free')?.free_until as string;
+    expect(h.notify.subscriptionNowRequired).toHaveBeenCalledWith(
+      'free',
+      freeUntil,
+      new Date(new Date(freeUntil).getTime() + 7 * 86_400_000).toISOString()
+    );
   });
 
   it('says nothing while the subscription is not required', async () => {

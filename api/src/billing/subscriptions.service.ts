@@ -7,15 +7,23 @@ import { unwrap, unwrapVoid } from '../db/unwrap.js';
 import { SettingsService } from '../loyalty/settings.service.js';
 import { NotifyService } from '../notifications/notify.service.js';
 import { PaymentsService, type BillingSubscription } from '../orders/payments.service.js';
+import { RevenueCatClient, type StoreSubscription } from './revenuecat.client.js';
 import { SubscriptionEnforcementService, type EnforcementResult } from './subscription-enforcement.service.js';
 import { firstChargeAt } from './subscription-standing.js';
 import { both } from '../common/i18n/bilingual.js';
 
 export type SubscriptionStatus = Tables<'merchant_subscriptions'>['status'];
+export type SubscriptionSource = Tables<'merchant_subscriptions'>['source'];
 
 /** What the merchant's screens, and the back office, are told about a shop's subscription. */
 export interface MerchantSubscription {
   status: SubscriptionStatus;
+  /**
+   * Who bills it: Stripe (the web portal), or Apple / Google (bought in the
+   * app). Null for a shop that never subscribed. The app manages a store
+   * subscription in the phone's settings, and offers no second one anywhere.
+   */
+  source: SubscriptionSource | null;
   /** What this shop pays each month once subscribed — or, before that, what subscribing costs today. */
   priceCad: number;
   /** When the month already paid for ends: the next charge, or the last day of a cancelled subscription. */
@@ -58,7 +66,20 @@ export interface MerchantSubscription {
 type Row = Pick<
   Tables<'merchant_subscriptions'>,
   'vendor_id' | 'status' | 'stripe_customer_id' | 'stripe_subscription_id' | 'current_period_end' | 'cancel_at' | 'price_cad'
-> & { past_due_since?: string | null; free_until?: string | null };
+> & {
+  past_due_since?: string | null;
+  free_until?: string | null;
+  source?: SubscriptionSource;
+  store_sandbox?: boolean;
+};
+
+/** Paying, or owing: a subscription that is still running somewhere. */
+const LIVE: SubscriptionStatus[] = ['active', 'past_due'];
+
+/** The shop's subscription runs through Apple or Google. Absent `source` is a database `0090` has not reached: Stripe. */
+const isStore = (row: Row | null): boolean => row?.source === 'app_store' || row?.source === 'play_store';
+
+const STORE_NAME: Record<'app_store' | 'play_store', string> = { app_store: 'App Store', play_store: 'Google Play' };
 
 /** The shop statuses a merchant can subscribe from: selling, or offline until they do. */
 const CAN_SUBSCRIBE = ['approved', 'subscription_hold'];
@@ -109,6 +130,13 @@ export function localStatus(status: Stripe.Subscription.Status): SubscriptionSta
  * late, twice or out of order cannot leave the copy wrong — it only causes one
  * more read of the truth.
  *
+ * **Or Apple and Google bill it.** Inside the app the subscription is bought
+ * through the store (their rule for anything digital sold in an app), and
+ * RevenueCat reports on it: its webhook, and the app after a purchase, end in
+ * `syncStore`, which reads the subscriber from RevenueCat the same way. A shop
+ * pays on one side only — each side refuses to start a subscription while the
+ * other runs one — so the row keeps one standing, and `source` says whose.
+ *
  * **Whether an unpaid subscription stops a shop from selling is not decided
  * here.** This service records where the subscription stands; every time it
  * does, it hands the shop to `SubscriptionEnforcementService`, which applies
@@ -124,7 +152,8 @@ export class SubscriptionsService {
     private readonly payments: PaymentsService,
     private readonly settings: SettingsService,
     private readonly notify: NotifyService,
-    private readonly enforcement: SubscriptionEnforcementService
+    private readonly enforcement: SubscriptionEnforcementService,
+    private readonly revenueCat: RevenueCatClient
   ) {}
 
   // ── the merchant ──────────────────────────────────────────────────────────
@@ -132,7 +161,7 @@ export class SubscriptionsService {
   /** Where the caller's shop stands, re-read from Stripe when it has ever started a subscription. */
   async statusFor(userId: string): Promise<MerchantSubscription> {
     const vendor = await this.vendorOf(userId);
-    return this.view(vendor);
+    return this.view(vendor, userId);
   }
 
   /**
@@ -158,6 +187,8 @@ export class SubscriptionsService {
     if (!(monthlySubscriptionCad > 0)) {
       throw new ConflictException(both('Aucun abonnement n’est exigé pour le moment', 'No subscription is required for now'));
     }
+
+    this.assertNotInStore(await this.row(vendor.id));
 
     const customerId = await this.customerFor(vendor, userId);
     const current = await this.sync(customerId);
@@ -187,10 +218,83 @@ export class SubscriptionsService {
     this.assertConfigured();
     const vendor = await this.vendorOf(userId);
     const row = await this.row(vendor.id);
+    this.assertNotInStore(row);
     if (!row?.stripe_customer_id) {
       throw new ConflictException(both('Aucun abonnement à gérer : souscrivez-le d’abord', 'No subscription to manage: subscribe first'));
     }
     return { url: await this.payments.createBillingPortal(row.stripe_customer_id, returnUrl) };
+  }
+
+  /**
+   * The app has just bought or restored the subscription through the store:
+   * read it from RevenueCat now rather than wait for the webhook, and answer
+   * with where the shop stands.
+   */
+  async refreshFromStore(userId: string): Promise<MerchantSubscription> {
+    const vendor = await this.vendorOf(userId);
+    if (!this.revenueCat.configured) {
+      throw new ServiceUnavailableException(both(
+        'Les achats dans l’application ne sont pas configurés sur ce serveur',
+        'In-app purchases are not configured on this server'
+      ));
+    }
+    await this.syncStore(vendor.id, userId);
+    return this.view(vendor, userId);
+  }
+
+  // ── RevenueCat's callback ─────────────────────────────────────────────────
+
+  /**
+   * Something happened to a store subscriber — a purchase, a renewal, a failed
+   * renewal, a cancellation, a refund. As with Stripe, the event is not
+   * believed: the subscriber is read again and what RevenueCat says is written.
+   *
+   * An id that owns no shop is not an error: RevenueCat's test event, an
+   * anonymous id, a shop deleted since.
+   */
+  async onStoreEvent(userId: string): Promise<void> {
+    const vendor = await unwrap<{ id: string } | null>(
+      this.db.from('vendors').select('id').eq('owner_id', userId).maybeSingle()
+    );
+    if (!vendor) return;
+
+    const before = (await this.row(vendor.id))?.status ?? 'inactive';
+    const after = await this.syncStore(vendor.id, userId);
+    const { outcome, standing } = await this.enforcement.apply(vendor.id);
+
+    // As for Stripe: told once, as it becomes overdue, unless that took the shop offline.
+    if (after?.status === 'past_due' && before !== 'past_due' && outcome !== 'held') {
+      await this.notify.subscriptionPaymentFailed(vendor.id, standing.offlineAt);
+    }
+  }
+
+  /**
+   * The hourly safety net for store subscriptions: one recorded as running
+   * whose paid month ended over an hour ago, or one overdue, is read again
+   * from RevenueCat. An expiry or a recovered payment is reported by webhook;
+   * this is for the one that never arrived. Returns how many were read.
+   */
+  async refreshLapsedStoreSubscriptions(now = new Date()): Promise<number> {
+    if (!this.revenueCat.configured) return 0;
+    const before = new Date(now.getTime() - 60 * 60 * 1000).toISOString();
+    const rows = await unwrap<{ vendor_id: string }[]>(
+      this.db
+        .from('merchant_subscriptions')
+        .select('vendor_id')
+        .in('source', ['app_store', 'play_store'])
+        .or(`status.eq.past_due,and(status.eq.active,current_period_end.lt.${before})`)
+    );
+    if (rows.length === 0) return 0;
+    const owners = await unwrap<{ owner_id: string }[]>(
+      this.db.from('vendors').select('owner_id').in('id', rows.map((row) => row.vendor_id))
+    );
+    for (const { owner_id } of owners) {
+      // One subscriber RevenueCat could not answer for must not stop the others.
+      await this.onStoreEvent(owner_id).catch((error: unknown) => {
+        this.logger.error(`Store subscription of ${owner_id} not refreshed: ${String(error)}`);
+      });
+    }
+    return owners.length;
   }
 
   // ── Stripe's callbacks ────────────────────────────────────────────────────
@@ -231,6 +335,14 @@ export class SubscriptionsService {
    */
   async cancelForVendor(vendorId: string): Promise<void> {
     const row = await this.row(vendorId).catch(() => null);
+    if (row && isStore(row) && LIVE.includes(row.status)) {
+      // Apple and Google let no one but the subscriber cancel. The app tells
+      // the merchant to do it in the phone's settings before deleting.
+      this.logger.warn(
+        `Vendor ${vendorId} was deleted with a ${STORE_NAME[row.source as 'app_store' | 'play_store']} subscription still running: only its owner can cancel it, in the phone's settings.`
+      );
+      return;
+    }
     if (!row?.stripe_subscription_id || row.status === 'canceled' || row.status === 'inactive') return;
     try {
       await this.payments.cancelSubscription(row.stripe_subscription_id);
@@ -258,6 +370,19 @@ export class SubscriptionsService {
     }
   }
 
+  /** A shop paying through Apple or Google manages its subscription there, and is not sold a second one here. */
+  private assertNotInStore(row: Row | null): void {
+    if (!row || !isStore(row) || !LIVE.includes(row.status)) return;
+    const store = STORE_NAME[row.source as 'app_store' | 'play_store'];
+    throw new ConflictException({
+      ...both(
+        `Votre abonnement est payé via ${store}. Gérez-le dans les réglages de votre téléphone.`,
+        `Your subscription is paid through ${store}. Manage it in your phone's settings.`
+      ),
+      code: 'subscription_in_store',
+    });
+  }
+
   private async vendorOf(userId: string): Promise<{ id: string; name: string; status: string }> {
     const vendor = await unwrap<{ id: string; name: string; status: string } | null>(
       this.db.from('vendors').select('id, name, status').eq('owner_id', userId).maybeSingle()
@@ -271,13 +396,18 @@ export class SubscriptionsService {
   }
 
   /** The shop's standing: Stripe's answer if it can be had, the recorded one if not. */
-  private async view(vendor: { id: string; status: string }): Promise<MerchantSubscription> {
+  private async view(vendor: { id: string; status: string }, userId: string): Promise<MerchantSubscription> {
     const [row, { monthlySubscriptionCad }] = await Promise.all([this.row(vendor.id), this.settings.all()]);
     if (row?.stripe_customer_id && this.payments.isConfigured) {
       // A screen that fails because Stripe hiccupped is worse than one that shows
       // what was true a moment ago.
       await this.sync(row.stripe_customer_id).catch((error: unknown) => {
         this.logger.warn(`Subscription of vendor ${vendor.id} not refreshed from Stripe: ${String(error)}`);
+      });
+    }
+    if (isStore(row) && this.revenueCat.configured) {
+      await this.syncStore(vendor.id, userId).catch((error: unknown) => {
+        this.logger.warn(`Subscription of vendor ${vendor.id} not refreshed from RevenueCat: ${String(error)}`);
       });
     }
 
@@ -301,6 +431,7 @@ export class SubscriptionsService {
     const freeUntil = row?.free_until && new Date(row.free_until).getTime() > now.getTime() ? row.free_until : null;
     return {
       status: row?.status ?? 'inactive',
+      source: subscribed ? (row.source ?? 'stripe') : null,
       // A subscribed shop is shown the price it is actually billed, which may
       // be an older one than today's setting.
       priceCad: subscribed && row.price_cad != null ? Number(row.price_cad) : monthlySubscriptionCad,
@@ -363,6 +494,20 @@ export class SubscriptionsService {
     const status = live ? localStatus(live.status) : 'inactive';
     const now = new Date().toISOString();
 
+    // A shop billed by Apple or Google keeps that standing while Stripe has
+    // nothing running for it: an old Stripe customer is not a subscription.
+    const row = await unwrap<Row | null>(
+      this.db.from('merchant_subscriptions').select(ROW).eq('stripe_customer_id', customerId).maybeSingle()
+    );
+    if (row && isStore(row)) {
+      if (!LIVE.includes(status)) return live ? { status } : null;
+      if (LIVE.includes(row.status)) {
+        this.logger.error(
+          `Vendor ${row.vendor_id} pays its subscription twice: Stripe ${live?.id} and ${STORE_NAME[row.source as 'app_store' | 'play_store']}. Stripe is kept; REFUND ONE BY HAND.`
+        );
+      }
+    }
+
     await unwrapVoid(
       this.db
         .from('merchant_subscriptions')
@@ -372,7 +517,9 @@ export class SubscriptionsService {
           current_period_end: live?.currentPeriodEnd ?? null,
           cancel_at: live?.cancelAt ?? null,
           price_cad: live?.priceCad ?? null,
-          past_due_since: status === 'past_due' ? await this.pastDueSince(customerId, now) : null,
+          past_due_since: status === 'past_due' ? (row?.past_due_since ?? now) : null,
+          source: 'stripe',
+          store_sandbox: false,
           updated_at: now,
         })
         .eq('stripe_customer_id', customerId)
@@ -381,17 +528,52 @@ export class SubscriptionsService {
   }
 
   /**
-   * When an overdue subscription became overdue: the date already recorded, or
-   * now if this is the first time it is seen so.
+   * Ask RevenueCat where the shop's store subscription stands, and record it.
+   * Returns what was recorded, or null when nothing was written.
    *
-   * Kept here rather than read from Stripe, whose dates move — an unpaid
-   * subscription opens a new billing period every month, and the grace period
-   * a shop is given must not start over with each one.
+   * Never over a Stripe subscription that is running: the shop is already
+   * subscribed, and a store purchase made anyway is logged to be refunded
+   * rather than allowed to replace it.
+   *
+   * When an overdue subscription became overdue is kept, not re-read: the
+   * stores move their dates on each retry, and the grace a shop is given must
+   * not start over with each one.
    */
-  private async pastDueSince(customerId: string, now: string): Promise<string> {
-    const row = await unwrap<Row | null>(
-      this.db.from('merchant_subscriptions').select(ROW).eq('stripe_customer_id', customerId).maybeSingle()
+  private async syncStore(vendorId: string, userId: string): Promise<{ status: SubscriptionStatus } | null> {
+    const store: StoreSubscription | null = await this.revenueCat.subscriptionOf(userId);
+    const row = await this.row(vendorId);
+
+    if (row && !isStore(row) && LIVE.includes(row.status)) {
+      if (store && LIVE.includes(store.status)) {
+        this.logger.error(
+          `Vendor ${vendorId} pays its subscription twice: Stripe ${row.stripe_subscription_id} and ${STORE_NAME[store.source]}. Stripe is kept; REFUND ONE BY HAND.`
+        );
+      }
+      return null;
+    }
+    // Nothing bought in a store, and nothing recorded from one: nothing to say.
+    if (!store && !isStore(row)) return null;
+
+    const now = new Date().toISOString();
+    // Known to the store before, unknown now (a refund, a transfer to another account): ended.
+    const status: SubscriptionStatus = store?.status ?? 'canceled';
+    await unwrapVoid(
+      this.db.from('merchant_subscriptions').upsert(
+        {
+          vendor_id: vendorId,
+          status,
+          source: store?.source ?? row?.source ?? 'app_store',
+          store_sandbox: store?.sandbox ?? false,
+          stripe_subscription_id: null,
+          current_period_end: store?.currentPeriodEnd ?? null,
+          cancel_at: store?.cancelAt ?? null,
+          price_cad: store?.priceCad ?? null,
+          past_due_since: status === 'past_due' ? (row?.past_due_since ?? now) : null,
+          updated_at: now,
+        },
+        { onConflict: 'vendor_id' }
+      )
     );
-    return row?.past_due_since ?? now;
+    return { status };
   }
 }

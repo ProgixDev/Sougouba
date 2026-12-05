@@ -121,6 +121,15 @@ export class MerchantBillingController {
   portal(@CurrentUser() userId: string, @Body(new ZodValidationPipe(portalSchema)) body: PortalInput) {
     return this.subscriptions.openPortal(userId, body.returnUrl);
   }
+
+  /**
+   * The app has just bought or restored the subscription through Apple or
+   * Google: read it from RevenueCat now, and answer with where the shop stands.
+   */
+  @Post('subscription/store-sync')
+  storeSync(@CurrentUser() userId: string) {
+    return this.subscriptions.refreshFromStore(userId);
+  }
 }
 
 @ApiTags('courier')

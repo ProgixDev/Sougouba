@@ -16,6 +16,8 @@ import { MerchantPayoutsService } from './merchant-payouts.service.js';
 import { PayoutsScheduler } from './payouts.scheduler.js';
 import { PayoutScheduleService } from './payout-schedule.service.js';
 import { PayoutsService } from './payouts.service.js';
+import { RevenueCatClient } from './revenuecat.client.js';
+import { RevenueCatWebhookController } from './revenuecat-webhook.controller.js';
 import { StripeWebhookController } from './stripe-webhook.controller.js';
 import { SubscriptionEnforcementScheduler } from './subscription-enforcement.scheduler.js';
 import { SubscriptionEnforcementService } from './subscription-enforcement.service.js';
@@ -49,6 +51,8 @@ import { PayoutRetryService } from './payout-retry.service.js';
     // Stripe's one callback. Here rather than in `OrdersModule` because it
     // records subscriptions as well as reconciling order payments.
     StripeWebhookController,
+    // RevenueCat's: the subscription bought in the app, through Apple or Google.
+    RevenueCatWebhookController,
     MerchantStatementsController,
     AdminStatementsController,
     StatementDownloadController,
@@ -61,6 +65,7 @@ import { PayoutRetryService } from './payout-retry.service.js';
     PayoutsScheduler,
     PayoutScheduleService,
     PayoutRetryService,
+    RevenueCatClient,
     SubscriptionsService,
     SubscriptionEnforcementService,
     SubscriptionEnforcementScheduler,

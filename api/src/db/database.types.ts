@@ -1258,7 +1258,9 @@ export type Database = {
           past_due_since: string | null
           payouts_ready: boolean
           price_cad: number | null
+          source: Database["public"]["Enums"]["subscription_source"]
           status: Database["public"]["Enums"]["subscription_status"]
+          store_sandbox: boolean
           stripe_connect_account_id: string | null
           stripe_customer_id: string | null
           stripe_subscription_id: string | null
@@ -1274,7 +1276,9 @@ export type Database = {
           past_due_since?: string | null
           payouts_ready?: boolean
           price_cad?: number | null
+          source?: Database["public"]["Enums"]["subscription_source"]
           status?: Database["public"]["Enums"]["subscription_status"]
+          store_sandbox?: boolean
           stripe_connect_account_id?: string | null
           stripe_customer_id?: string | null
           stripe_subscription_id?: string | null
@@ -1290,7 +1294,9 @@ export type Database = {
           past_due_since?: string | null
           payouts_ready?: boolean
           price_cad?: number | null
+          source?: Database["public"]["Enums"]["subscription_source"]
           status?: Database["public"]["Enums"]["subscription_status"]
+          store_sandbox?: boolean
           stripe_connect_account_id?: string | null
           stripe_customer_id?: string | null
           stripe_subscription_id?: string | null
@@ -3937,6 +3943,7 @@ export type Database = {
         | "cancelled"
       proof_method: "photo" | "signature" | "pin"
       role: "customer" | "business" | "courier" | "admin"
+      subscription_source: "stripe" | "app_store" | "play_store"
       subscription_status: "inactive" | "active" | "past_due" | "canceled"
       support_conversation_status: "open" | "escalated" | "closed"
       support_message_role: "user" | "assistant" | "system" | "agent"
@@ -4149,6 +4156,7 @@ export const Constants = {
       ],
       proof_method: ["photo", "signature", "pin"],
       role: ["customer", "business", "courier", "admin"],
+      subscription_source: ["stripe", "app_store", "play_store"],
       subscription_status: ["inactive", "active", "past_due", "canceled"],
       support_conversation_status: ["open", "escalated", "closed"],
       support_message_role: ["user", "assistant", "system", "agent"],
