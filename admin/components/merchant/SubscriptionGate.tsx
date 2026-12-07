@@ -7,7 +7,14 @@ import { Text } from '@/components/ui/Text';
 import { Skeleton } from '@/components/data/Skeleton';
 import { useToast } from '@/components/Toast';
 import { Callout } from './PortalUi';
-import { getMyPlan, getMySubscription, openSubscriptionPortal, startSubscriptionCheckout, type Subscription } from '@/lib/api/merchantBilling';
+import {
+  getMyPlan,
+  getMySubscription,
+  openSubscriptionPortal,
+  startSubscriptionCheckout,
+  storeBilling,
+  type Subscription,
+} from '@/lib/api/merchantBilling';
 import { formatCad, formatPercent } from '@/lib/format';
 import { t, useLocale } from '@/lib/i18n';
 import { failureMessage } from '@/lib/merchantForm';
@@ -127,6 +134,8 @@ function PayScreen({ subscription, onCheck }: { subscription: Subscription; onCh
 
   // A card to update rather than a subscription to start: Stripe's portal, not its checkout.
   const overdue = subscription.status === 'past_due';
+  // Bought in the mobile app: the payment is fixed in the phone's settings, not here.
+  const store = storeBilling(subscription);
   const reason = overdue
     ? t('portalShop.paywall.pastDue')
     : subscription.status === 'canceled'
@@ -163,7 +172,9 @@ function PayScreen({ subscription, onCheck }: { subscription: Subscription; onCh
           )}
         </div>
 
-        {subscription.available ? (
+        {store ? (
+          <Callout tone="danger">{t('portalShop.subscription.inStorePastDue', { store })}</Callout>
+        ) : subscription.available ? (
           <Button onClick={() => go(overdue ? openSubscriptionPortal : startSubscriptionCheckout)} disabled={leaving} className="w-full sm:w-auto sm:self-start">
             {leaving ? t('portalShop.subscription.opening') : t(overdue ? 'portalShop.subscription.updateCard' : 'portalShop.subscription.subscribe')}
           </Button>

@@ -76,7 +76,9 @@ export const merchants: Shape<typeof fr> = {
       payoutTitle: 'Offline: payout account to set up',
       payoutBody: 'This shop is approved, but it has no active Stripe payout account, and one is required to sell. Customers do not see it. It goes online by itself as soon as Stripe activates its account.',
       freeTitle: 'On its free period',
-      freeBody: 'This shop sells without a subscription until {date} included. It is reminded 7 days, then 2 days before, and will be taken offline the next day if it has not subscribed.',
+      freeBody: 'This shop sells without a subscription until {date} included. It is reminded 7 days, then 2 days before; it then has the grace days to subscribe from the app.',
+      afterFreeTitle: 'Free period over',
+      afterFreeBody: 'This shop is still selling while it subscribes. Without a subscription, it will be taken offline on {date}.',
     },
     registration: {
       title: 'Registration file',
@@ -124,6 +126,9 @@ export const merchants: Shape<typeof fr> = {
       none: 'Not subscribed',
       endedFree: 'Ended, free period until {date}',
       noneFree: 'Not subscribed, free period until {date}',
+      via: '{state} · {source}',
+      source: { stripe: 'Stripe (web portal)', app_store: 'App Store', play_store: 'Google Play' },
+      sandbox: '{source}, test purchase',
     },
     statements: {
       title: 'Monthly statements',

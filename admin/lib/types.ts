@@ -426,6 +426,14 @@ export interface AdminVendorDetail {
    */
   subscription?: {
     status: 'inactive' | 'active' | 'past_due' | 'canceled';
+    /**
+     * Who bills it: Stripe (the web portal), or Apple / Google (bought in the
+     * app, read from RevenueCat). Null while never subscribed; absent from an
+     * API older than store purchases, where it was always Stripe.
+     */
+    source?: 'stripe' | 'app_store' | 'play_store' | null;
+    /** Bought in the store with a test account — App Review's or a TestFlight tester's. */
+    storeSandbox?: boolean;
     currentPeriodEnd: string | null;
     cancelAt: string | null;
     priceCad: number | null;

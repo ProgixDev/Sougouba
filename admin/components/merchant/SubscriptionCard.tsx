@@ -7,7 +7,14 @@ import { Badge, type Tone } from '@/components/ui/Badge';
 import { Skeleton } from '@/components/data/Skeleton';
 import { useToast } from '@/components/Toast';
 import { Callout, PortalSection } from './PortalUi';
-import { getMyPlan, getMySubscription, openSubscriptionPortal, startSubscriptionCheckout, type Subscription } from '@/lib/api/merchantBilling';
+import {
+  getMyPlan,
+  getMySubscription,
+  openSubscriptionPortal,
+  startSubscriptionCheckout,
+  storeBilling,
+  type Subscription,
+} from '@/lib/api/merchantBilling';
 import { failureMessage } from '@/lib/merchantForm';
 import { formatCad, formatDate, formatPercent, lastFreeDay } from '@/lib/format';
 import { t, lazy, useLocale } from '@/lib/i18n';
@@ -16,6 +23,9 @@ import { t, lazy, useLocale } from '@/lib/i18n';
  * The shop's monthly subscription: what it costs beside the commission, where
  * it stands, and the way to Stripe to start it, change the card or cancel. The
  * card is entered on Stripe's own page — this portal never sees it.
+ *
+ * A shop that bought it in the mobile app pays Apple or Google instead: it is
+ * told so, and sent to its phone's settings, with no Stripe button at all.
  *
  * `reloadKey` changes when the merchant comes back from Stripe, so the status
  * is read again rather than assumed from the address they came back to.
@@ -69,6 +79,7 @@ export function SubscriptionCard({ reloadKey, onLoaded }: { reloadKey: number; o
   }
 
   const subscribed = subscription?.status === 'active' || subscription?.status === 'past_due';
+  const store = subscription ? storeBilling(subscription) : null;
   // What the subscription means for the shop being online — said only while it is required to sell.
   const notice = !subscription
     ? null
@@ -121,7 +132,7 @@ export function SubscriptionCard({ reloadKey, onLoaded }: { reloadKey: number; o
 
           <div className="flex flex-col gap-3 rounded-xl bg-muted/50 p-4 sm:flex-row sm:items-center sm:justify-between">
             <Text variant="body">{describe(subscription)}</Text>
-            {subscription.available && (
+            {subscription.available && !store && (
               <div className="shrink-0">
                 {subscribed ? (
                   <Button variant="outline" onClick={() => go(openSubscriptionPortal)} disabled={leaving}>
@@ -140,7 +151,13 @@ export function SubscriptionCard({ reloadKey, onLoaded }: { reloadKey: number; o
             )}
           </div>
 
-          {!subscription.available ? (
+          {store ? (
+            <Callout tone={subscription.status === 'past_due' ? 'danger' : 'info'}>
+              {t(subscription.status === 'past_due' ? 'portalShop.subscription.inStorePastDue' : 'portalShop.subscription.inStore', {
+                store,
+              })}
+            </Callout>
+          ) : !subscription.available ? (
             <Text variant="caption" tone="muted">
               {t('portalShop.subscription.unavailable')}
             </Text>

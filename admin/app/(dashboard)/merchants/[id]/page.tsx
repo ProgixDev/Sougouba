@@ -221,14 +221,25 @@ export default function MerchantDetailPage() {
         vendor.status === 'approved' &&
         vendor.subscription?.offlineAt && (
           <Card elevated={false} className="border-mustard-500/40 bg-mustard-50 p-4 dark:bg-mustard-950">
-            {/* Two different deadlines: a free period running out, or a failed payment's grace. */}
+            {/* Three deadlines: a free period running out, the days after it to subscribe in, or a failed payment's grace. */}
             <Text variant="label">
-              {t(vendor.subscription.free ? 'merchants.detail.subscriptionHold.freeTitle' : 'merchants.detail.subscriptionHold.graceTitle')}
+              {t(
+                vendor.subscription.free
+                  ? 'merchants.detail.subscriptionHold.freeTitle'
+                  : vendor.subscription.status === 'past_due'
+                    ? 'merchants.detail.subscriptionHold.graceTitle'
+                    : 'merchants.detail.subscriptionHold.afterFreeTitle'
+              )}
             </Text>
             <Text variant="body" className="mt-1">
               {vendor.subscription.free
                 ? t('merchants.detail.subscriptionHold.freeBody', { date: lastFreeDay(vendor.subscription.offlineAt) })
-                : t('merchants.detail.subscriptionHold.graceBody', { date: formatDate(vendor.subscription.offlineAt) })}
+                : t(
+                    vendor.subscription.status === 'past_due'
+                      ? 'merchants.detail.subscriptionHold.graceBody'
+                      : 'merchants.detail.subscriptionHold.afterFreeBody',
+                    { date: formatDate(vendor.subscription.offlineAt) }
+                  )}
             </Text>
           </Card>
         )
@@ -461,8 +472,22 @@ function Field({ label, value, icon: Icon }: { label: string; value: string; ico
   );
 }
 
-/** Where a shop's monthly subscription stands, in one line. */
+/**
+ * Where a shop's monthly subscription stands, in one line — and who bills it,
+ * once it has subscribed: Stripe, or the store it was bought in, flagged when
+ * that purchase was made with a test account.
+ */
 function subscriptionLabel(subscription: NonNullable<AdminVendorDetail['subscription']>): string {
+  const state = subscriptionState(subscription);
+  if (!subscription.source) return state;
+  const source = t(`merchants.detail.subscription.source.${subscription.source}`);
+  return t('merchants.detail.subscription.via', {
+    state,
+    source: subscription.storeSandbox ? t('merchants.detail.subscription.sandbox', { source }) : source,
+  });
+}
+
+function subscriptionState(subscription: NonNullable<AdminVendorDetail['subscription']>): string {
   // « Actif — 29,00 $/mois »: the price follows the state, once the shop has one.
   const withPrice = (state: string) =>
     subscription.priceCad === null

@@ -150,6 +150,8 @@ export const portalShop: Shape<typeof fr> = {
     manage: 'Manage my subscription',
     subscribe: 'Subscribe',
     stripeFailed: 'Could not open Stripe. Please try again.',
+    inStore: 'Subscription active, paid through {store} from the app. Manage or cancel it in your phone’s settings.',
+    inStorePastDue: 'Your subscription payment through {store} failed. Update it in your phone’s settings: your shop comes back online as soon as it goes through.',
     describe: {
       cancelling: 'Cancelled: your subscription stays active until {date}.',
       nextCharge: 'Next charge on {date}.',

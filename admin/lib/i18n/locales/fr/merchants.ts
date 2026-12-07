@@ -77,7 +77,10 @@ export const merchants = {
       payoutBody: 'Ce commerce est approuvé, mais il n’a pas de compte de versement Stripe actif, et un tel compte est exigé pour vendre. Les clients ne le voient pas. Il passe en ligne de lui-même dès que Stripe active son compte.',
       /** `date` is the free period's last day. */
       freeTitle: 'Période gratuite en cours',
-      freeBody: 'Ce commerce vend sans abonnement jusqu’au {date} inclus. Il est prévenu 7 jours puis 2 jours avant, et sera mis hors ligne le lendemain s’il ne s’est pas abonné.',
+      freeBody: 'Ce commerce vend sans abonnement jusqu’au {date} inclus. Il est prévenu 7 jours puis 2 jours avant ; il aura ensuite le délai de grâce pour s’abonner depuis l’application.',
+      /** The grace days after a free period, to subscribe in — the app sells nothing before. */
+      afterFreeTitle: 'Période gratuite terminée',
+      afterFreeBody: 'Ce commerce vend encore, le temps de s’abonner. Sans abonnement, il sera mis hors ligne le {date}.',
     },
     registration: {
       title: "Dossier d'inscription",
@@ -127,6 +130,11 @@ export const merchants = {
       none: 'Non souscrit',
       endedFree: 'Terminé, période gratuite jusqu’au {date}',
       noneFree: 'Non souscrit, période gratuite jusqu’au {date}',
+      /** Who bills it, after the state: « Actif — 70,00 $/mois · App Store ». */
+      via: '{state} · {source}',
+      source: { stripe: 'Stripe (portail web)', app_store: 'App Store', play_store: 'Google Play' },
+      /** A store purchase made with a test account: App Review's, or a TestFlight tester's. */
+      sandbox: '{source}, achat de test',
     },
     statements: {
       title: 'Relevés mensuels',

@@ -46,6 +46,12 @@ export const deactivateCoupon = (id: ID) => merchantApiPost<Coupon>(`/vendors/me
 
 export interface Subscription {
   status: 'inactive' | 'active' | 'past_due' | 'canceled';
+  /**
+   * Who bills it: Stripe (this portal), or Apple / Google (bought in the
+   * mobile app). Null while never subscribed; absent from an API older than
+   * store purchases, where it was always Stripe.
+   */
+  source?: 'stripe' | 'app_store' | 'play_store' | null;
   /** What this shop is billed each month — or, before it subscribes, what subscribing costs. */
   priceCad: number;
   currentPeriodEnd: string | null;
@@ -72,6 +78,21 @@ export interface Subscription {
 }
 
 export const getMySubscription = () => merchantApiGet<Subscription>('/vendors/me/subscription');
+
+/**
+ * The store a subscription that is still running was bought in — `App Store`
+ * or `Google Play` — or null when Stripe bills it, or nothing runs. A store
+ * subscription is managed in the phone's settings: this portal offers neither
+ * Stripe's checkout nor its portal for it, and the API would refuse both.
+ */
+export function storeBilling(subscription: Subscription): string | null {
+  if (subscription.status !== 'active' && subscription.status !== 'past_due') return null;
+  // i18n-ignore: the stores' own names, the same in every language.
+  if (subscription.source === 'app_store') return 'App Store';
+  // i18n-ignore: as above.
+  if (subscription.source === 'play_store') return 'Google Play';
+  return null;
+}
 
 /** The commission rate and monthly fee the platform has set — the same for every shop. */
 export const getMyPlan = () => merchantApiGet<{ commissionRate: number; monthlySubscriptionCad: number }>('/vendors/me/plan');

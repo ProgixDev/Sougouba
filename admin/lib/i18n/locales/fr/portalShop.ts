@@ -157,6 +157,9 @@ export const portalShop = {
     manage: 'Gérer mon abonnement',
     subscribe: 'S’abonner',
     stripeFailed: 'Ouverture de Stripe impossible. Veuillez réessayer.',
+    /** A subscription bought in the mobile app: Apple or Google bill it, not Stripe. */
+    inStore: 'Abonnement actif, payé via {store} depuis l’application. Gérez-le ou résiliez-le dans les réglages de votre téléphone.',
+    inStorePastDue: 'Le paiement de votre abonnement via {store} a échoué. Mettez-le à jour dans les réglages de votre téléphone : votre boutique revient en ligne dès qu’il passe.',
     describe: {
       cancelling: 'Résilié : votre abonnement reste actif jusqu’au {date}.',
       nextCharge: 'Prochain prélèvement le {date}.',
