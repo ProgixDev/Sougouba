@@ -2,8 +2,8 @@ import type { ExpoConfig } from 'expo/config';
 
 /**
  * Firebase's two client files, kept together in `firebase/`. Both belong to the
- * Firebase project `sougouba-c10b5` and must name this app (`ca.sougouba.app`,
- * the id below): each is the registration of one app id with Firebase, so a
+ * Firebase project `sougouba-c10b5` and must name this app (`ca.sougouba.app`
+ * on iOS, `ca.sougouba.android` on Android — the ids below): each is the registration of one app id with Firebase, so a
  * change of id means two new files, downloaded from the Firebase console. With
  * a file that names another id, Android does not build and no iPhone is sent a
  * notification.
@@ -88,7 +88,10 @@ const config = {
     usesAppleSignIn: true,
   },
   android: {
-    package: 'ca.sougouba.app',
+    // Not the iOS id. `ca.sougouba.app` was taken on Play by an app left in
+    // Progix's Play account, and Play never frees a name, so the client's own
+    // account publishes under this one (2026-12-09).
+    package: 'ca.sougouba.android',
     googleServicesFile,
     adaptiveIcon: {
       backgroundColor: '#1C5439',

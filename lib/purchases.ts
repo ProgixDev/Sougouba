@@ -89,7 +89,7 @@ export async function openStoreSubscriptions(userId: string): Promise<void> {
     await Purchases.showManageSubscriptions();
     return;
   }
-  await Linking.openURL('https://play.google.com/store/account/subscriptions?package=ca.sougouba.app');
+  await Linking.openURL('https://play.google.com/store/account/subscriptions?package=ca.sougouba.android');
 }
 
 /**

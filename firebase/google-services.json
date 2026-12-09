@@ -7,6 +7,25 @@
   "client": [
     {
       "client_info": {
+        "mobilesdk_app_id": "1:611132459115:android:2069a12f9d9d5bc653c92e",
+        "android_client_info": {
+          "package_name": "ca.sougouba.android"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDMqAraHe532MpdDkLDXlPRk7Mpeb1G6MM"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    },
+    {
+      "client_info": {
         "mobilesdk_app_id": "1:611132459115:android:5eb2f3ad973775e153c92e",
         "android_client_info": {
           "package_name": "ca.sougouba.app"
