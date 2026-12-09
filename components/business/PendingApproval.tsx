@@ -8,6 +8,7 @@ import { Button, Skeleton, Text } from '@/components/ui';
 import { vendorsApi } from '@/data/api';
 import { useThemeColors } from '@/hooks/useColorScheme';
 import type { ShopGateState } from '@/hooks/useOwnerVendor';
+import { useSignOut } from '@/hooks/useSignOut';
 import { useTabBarInset } from '@/hooks/useTabBarInset';
 import { SUPPORT_EMAIL } from '@/lib/contact';
 import { MERCHANT_SIGNUP_STEPS } from '@/lib/merchantOnboarding';
@@ -51,6 +52,7 @@ export function PendingApproval({ state, onRefresh }: PendingApprovalProps) {
   const t = useT();
   const colors = useThemeColors();
   const tabBarInset = useTabBarInset();
+  const { confirmSignOut } = useSignOut();
   const [refreshing, setRefreshing] = useState(false);
   /** Bumped by a pull, so the administrator's message is read again too. */
   const [asked, setAsked] = useState(0);
@@ -171,6 +173,18 @@ export function PendingApproval({ state, onRefresh }: PendingApprovalProps) {
             onPress={() => router.push(routes.businessSignup)}
           />
         )}
+
+        {/* The one way out of this screen. The tabs all show it while the file
+            waits, and only the merchant's Shop tab kept a sign-out further down —
+            the courier's Profile tab is this screen too — so an account waiting
+            for approval had no way to sign out from where it stood. */}
+        <Button
+          label={t('common.signOut.confirmAction')}
+          variant="ghost"
+          size="lg"
+          fullWidth
+          onPress={confirmSignOut}
+        />
       </ScrollView>
     </SafeAreaView>
   );

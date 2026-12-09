@@ -7,6 +7,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { Button, Text } from '@/components/ui';
 import { useThemeColors } from '@/hooks/useColorScheme';
 import type { CourierGateState } from '@/hooks/useCourierProfile';
+import { useSignOut } from '@/hooks/useSignOut';
 import { useTabBarInset } from '@/hooks/useTabBarInset';
 import { SUPPORT_EMAIL } from '@/lib/contact';
 import { COURIER_SIGNUP_STEPS } from '@/lib/courierOnboarding';
@@ -49,6 +50,7 @@ export function CourierGate({ state, reason, onRefresh }: CourierGateProps) {
   const t = useT();
   const colors = useThemeColors();
   const tabBarInset = useTabBarInset();
+  const { confirmSignOut } = useSignOut();
   const [refreshing, setRefreshing] = useState(false);
   const refresh = useCallback(async () => {
     if (!onRefresh) return;
@@ -147,6 +149,18 @@ export function CourierGate({ state, reason, onRefresh }: CourierGateProps) {
             onPress={() => router.push(routes.courierSignup)}
           />
         )}
+
+        {/* The one way out of this screen. The tabs all show it while the file
+            waits, and only the merchant's Shop tab kept a sign-out further down —
+            the courier's Profile tab is this screen too — so an account waiting
+            for approval had no way to sign out from where it stood. */}
+        <Button
+          label={t('common.signOut.confirmAction')}
+          variant="ghost"
+          size="lg"
+          fullWidth
+          onPress={confirmSignOut}
+        />
       </ScrollView>
     </SafeAreaView>
   );
