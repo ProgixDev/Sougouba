@@ -92,6 +92,9 @@ const config = {
     // Progix's Play account, and Play never frees a name, so the client's own
     // account publishes under this one (2026-12-09).
     package: 'ca.sougouba.android',
+    // Kept here so a prebuild does not write `android/` back to 1: Play refuses
+    // a code it has already seen.
+    versionCode: 3,
     googleServicesFile,
     adaptiveIcon: {
       backgroundColor: '#1C5439',
