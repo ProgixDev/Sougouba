@@ -78,6 +78,7 @@ export const common = {
     close: 'Fermer %{label}',
     choose: 'Choisir',
     city: 'Ville',
+    cityPick: 'Choisissez votre ville parmi celles où Sougouba livre.',
     showPassword: 'Afficher le mot de passe',
     hidePassword: 'Masquer le mot de passe',
     /**

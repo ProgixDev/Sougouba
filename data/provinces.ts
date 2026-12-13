@@ -76,3 +76,55 @@ export function currentServedProvinces(): ProvinceCode[] {
 export function isPostalCodeServed(postalCode: string, served: readonly string[] = servedNow): boolean {
   return provincesOfPostalCode(postalCode).some((p) => served.includes(p));
 }
+
+/**
+ * Per province, the cities it is limited to (migration 0092); a province
+ * absent is served whole. Port of `servedCitiesOf` in `api/src/geo/provinces.ts`.
+ */
+export type ServedCities = Partial<Record<ProvinceCode, string[]>>;
+
+/** "Montréal", "montreal " and "MONTRÉAL" are one city. */
+export function cityKey(city: string): string {
+  return city
+    .normalize('NFD')
+    .replace(/[̀-ͯ]/g, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, ' ')
+    .trim();
+}
+
+export function servedCitiesOf(value: unknown): ServedCities {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return {};
+  const out: ServedCities = {};
+  for (const [code, list] of Object.entries(value as Record<string, unknown>)) {
+    if (!isProvinceCode(code) || !Array.isArray(list)) continue;
+    const cities = list.filter((c): c is string => typeof c === 'string' && cityKey(c).length > 0).map((c) => c.trim());
+    if (cities.length > 0) out[code] = cities;
+  }
+  return out;
+}
+
+let citiesNow: ServedCities = {};
+
+export function rememberServedCities(value: unknown): ServedCities {
+  citiesNow = servedCitiesOf(value);
+  return citiesNow;
+}
+
+/** Every city some province is limited to — what the address forms offer to pick from. Empty: type any city. */
+export function currentListedCities(): string[] {
+  return currentServedProvinces().flatMap((code) => citiesNow[code] ?? []);
+}
+
+/**
+ * Whether the city written is allowed for this postal code's province: always,
+ * when the province is served whole. The server checks the real place again
+ * on save; this lets the form say so first.
+ */
+export function isCityAllowed(postalCode: string, city: string, cities: ServedCities = citiesNow): boolean {
+  const province = provincesOfPostalCode(postalCode)[0];
+  const list = province ? cities[province] : undefined;
+  if (!list || list.length === 0) return true;
+  const key = cityKey(city);
+  return list.some((listed) => cityKey(listed) === key);
+}

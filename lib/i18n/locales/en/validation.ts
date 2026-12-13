@@ -19,6 +19,7 @@ export const validation: Widen<typeof reference> = {
   city: {
     required: 'City required',
     tooLong: 'City name too long',
+    unserved: 'Sougouba is not available in this city yet. Pick one from the list.',
   },
   address: {
     labelRequired: 'Name required (e.g. Home)',

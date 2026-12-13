@@ -48,7 +48,7 @@ import { pickupPlaceOf } from '../lib/handover';
 import { canCancelAs } from '../api/src/orders/order-status';
 import type { Order, OrderStatus } from '../data/types';
 import { addressSchema } from '../lib/validation/profile';
-import { rememberServedProvinces } from '../data/provinces';
+import { rememberServedCities, rememberServedProvinces } from '../data/provinces';
 import { parseDayMonthYear, shopDocumentsSchema } from '../lib/validation/merchant';
 import { parseTags, productSchema } from '../lib/validation/product';
 
@@ -646,6 +646,21 @@ check('every filter set counts once', activeFilterCount({ sort: 'name', priceBan
     label: 'Bureau', street: '100 King Street West', city: 'Toronto', postalCode: 'M5X 1A9',
   }).success);
   rememberServedProvinces(['QC']);
+
+  // A province limited to some cities (migration 0092): the city has to be one of them.
+  rememberServedCities({ QC: ['Montréal', 'Laval'] });
+  check('a listed city passes, however it is spelled', addressSchema.safeParse({
+    label: 'Domicile', street: '1420 Rue Sainte-Catherine Ouest', city: 'montreal', postalCode: 'H3G 1R8',
+  }).success);
+  const sherbrooke = addressSchema.safeParse({
+    label: 'Domicile', street: '10 Rue King Ouest', city: 'Sherbrooke', postalCode: 'J1H 1A1',
+  });
+  check('a city off the list is refused', !sherbrooke.success
+    && sherbrooke.error.issues.some((i) => i.message === 'validation.city.unserved'));
+  rememberServedCities({});
+  check('…and accepted once the province is whole again', addressSchema.safeParse({
+    label: 'Domicile', street: '10 Rue King Ouest', city: 'Sherbrooke', postalCode: 'J1H 1A1',
+  }).success);
 
   check('a code no Canadian postal code starts with is rejected', !addressSchema.safeParse({
     label: 'Domicile', street: '1420 Rue Sainte-Catherine Ouest', city: 'Montréal', postalCode: 'W1A 1A1',

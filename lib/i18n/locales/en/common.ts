@@ -69,6 +69,7 @@ export const common: Widen<typeof reference> = {
     close: 'Close %{label}',
     choose: 'Choose',
     city: 'City',
+    cityPick: 'Pick your city from those Sougouba delivers to.',
     showPassword: 'Show password',
     hidePassword: 'Hide password',
     labelledValue: '%{label}: %{value}',

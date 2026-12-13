@@ -25,6 +25,7 @@ export const validation = {
   city: {
     required: 'Ville requise',
     tooLong: 'Nom de ville trop long',
+    unserved: 'Sougouba n’est pas encore disponible dans cette ville. Choisissez-en une de la liste.',
   },
   address: {
     labelRequired: 'Nom requis (ex. Domicile)',

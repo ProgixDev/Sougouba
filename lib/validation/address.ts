@@ -1,7 +1,7 @@
 import { z } from 'zod';
 
 import { normalizePostalCode, POSTAL_CODE_PATTERN } from '@/data/cities';
-import { isPostalCodeServed, provincesOfPostalCode } from '@/data/provinces';
+import { isCityAllowed, isPostalCodeServed, provincesOfPostalCode } from '@/data/provinces';
 
 /**
  * The city and postal code rules, written once — for the customer's address
@@ -31,9 +31,18 @@ export const postalCodeSchema = z
   // two different places.
   .transform(normalizePostalCode);
 
-/** Attach to any object holding a postal code: is it in a province Sougouba serves? */
-export function refinePostalCodeServed<T extends { postalCode: string }>(values: T, ctx: z.RefinementCtx): void {
+/**
+ * Attach to any object holding a postal code and a city: is the province
+ * served, and — when the back office limited it to some cities — is the city
+ * one of them?
+ */
+export function refinePostalCodeServed<T extends { postalCode: string; city?: string }>(values: T, ctx: z.RefinementCtx): void {
   if (provincesOfPostalCode(values.postalCode).length === 0) return; // already said: invalid
-  if (isPostalCodeServed(values.postalCode)) return;
-  ctx.addIssue({ code: 'custom', path: ['postalCode'], message: 'validation.address.provinceUnserved' });
+  if (!isPostalCodeServed(values.postalCode)) {
+    ctx.addIssue({ code: 'custom', path: ['postalCode'], message: 'validation.address.provinceUnserved' });
+    return;
+  }
+  if (values.city !== undefined && values.city.trim() && !isCityAllowed(values.postalCode, values.city)) {
+    ctx.addIssue({ code: 'custom', path: ['city'], message: 'validation.city.unserved' });
+  }
 }
