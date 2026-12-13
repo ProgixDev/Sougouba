@@ -36,7 +36,7 @@ Touchez **Inscrire ma boutique**. Le formulaire compte quatre étapes.
 Terminez avec **Envoyer ma demande**.
 
 > [!NOTE]
-> Sougouba dessert aujourd’hui Montréal, Montréal-Nord, Laval et Longueuil. Le code postal doit correspondre à la ville choisie.
+> Sougouba est offert province par province, en commençant par le Québec. La province est lue dans le code postal : une adresse dans une province pas encore ouverte est refusée avec le message « Sougouba n’est pas encore disponible dans votre province ».
 
 ## Pendant la vérification
 

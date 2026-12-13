@@ -37,7 +37,7 @@ Le formulaire compte trois étapes.
 Terminez avec **Envoyer mon dossier**.
 
 > [!NOTE]
-> Sougouba a des courses aujourd’hui à Montréal, Montréal-Nord, Laval et Longueuil. Votre code postal sert à vous proposer les courses près de chez vous.
+> Sougouba est offert province par province, en commençant par le Québec. Votre code postal sert à vérifier que votre province est ouverte, et à vous proposer les courses près de chez vous.
 
 Vos documents ne sont vus que par l’équipe Sougouba. Rien n’est montré aux clients ni aux commerces.
 
