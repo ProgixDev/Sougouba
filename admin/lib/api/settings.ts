@@ -55,3 +55,26 @@ export interface SubscriptionImpact {
 export async function getSubscriptionImpact(): Promise<SubscriptionImpact> {
   return apiGet<SubscriptionImpact>('/admin/settings/subscription-impact');
 }
+
+/** One city where shops or couriers are registered. */
+export interface ServedAreaCity {
+  city: string;
+  /** Approved shops, offline-for-subscription ones included. */
+  shops: number;
+  /** Shops waiting for a decision or asked to correct their file. */
+  pendingShops: number;
+  couriers: number;
+}
+
+export interface ServedAreaProvince {
+  code: string;
+  cities: ServedAreaCity[];
+}
+
+/**
+ * Where Sougouba actually is, province by province — shown under the provinces
+ * in « Zone desservie ». Read from the addresses stored; nothing to maintain.
+ */
+export async function getServedArea(): Promise<ServedAreaProvince[]> {
+  return apiGet<ServedAreaProvince[]>('/admin/settings/served-area');
+}

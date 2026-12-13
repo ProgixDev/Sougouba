@@ -28,6 +28,11 @@ export const settings = {
     removeBody:
       'Plus aucune nouvelle adresse ne sera acceptée en : {provinces}. Les adresses, commerces et livreurs déjà inscrits ne sont pas touchés.',
     unavailable: 'Le serveur ne propose pas encore ce réglage.',
+    /** Under each province: the cities where shops and couriers are registered. */
+    shops: { one: '{count} commerce', other: '{count} commerces' },
+    pendingShops: { one: '{count} en attente', other: '{count} en attente' },
+    couriers: { one: '{count} livreur', other: '{count} livreurs' },
+    notOpen: 'Province non ouverte : aucune nouvelle adresse n’y est acceptée.',
     names: {
       NL: 'Terre-Neuve-et-Labrador',
       NS: 'Nouvelle-Écosse',

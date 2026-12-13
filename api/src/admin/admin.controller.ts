@@ -873,6 +873,17 @@ export class AdminController {
   }
 
   /**
+   * Where Sougouba actually is: under each province, the cities where shops
+   * and couriers are registered. Shown in « Zone desservie » beside the
+   * provinces ticked; nothing here decides what is accepted.
+   */
+  @RequirePermission('settings.view')
+  @Get('settings/served-area')
+  servedArea() {
+    return this.platformSettings.servedArea();
+  }
+
+  /**
    * What requiring the subscription would do today: how many shops are live,
    * and how many of them have no subscription in order. Read by the settings
    * form before it lets an administrator switch the rule on.

@@ -4,7 +4,7 @@ import { MapPinned, Save } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
 import { ConfirmDialog } from '@/components/ConfirmDialog';
 import { useToast } from '@/components/Toast';
-import { updateSettings } from '@/lib/api/settings';
+import { getServedArea, updateSettings, type ServedAreaCity } from '@/lib/api/settings';
 import { t, tMaybe } from '@/lib/i18n';
 import type { PlatformSettings } from '@/lib/types';
 import { SettingsSection } from './SettingsUi';
@@ -15,7 +15,17 @@ const PROVINCES = ['NL', 'NS', 'PE', 'NB', 'QC', 'ON', 'MB', 'SK', 'AB', 'BC', '
 /** A province's name in the interface language; its code if the name is missing. */
 const provinceName = (code: string) => tMaybe(`settings.servedProvinces.names.${code}`, code);
 
-const sameList =(a: readonly string[], b: readonly string[]) => a.length === b.length && a.every((code) => b.includes(code));
+/** « Montréal — 2 commerces · 1 en attente · 1 livreur ». */
+function cityLine(c: ServedAreaCity): string {
+  const parts = [
+    c.shops > 0 ? t('settings.servedProvinces.shops', { count: c.shops }) : null,
+    c.pendingShops > 0 ? t('settings.servedProvinces.pendingShops', { count: c.pendingShops }) : null,
+    c.couriers > 0 ? t('settings.servedProvinces.couriers', { count: c.couriers }) : null,
+  ].filter(Boolean);
+  return `${c.city} — ${parts.join(' · ')}`;
+}
+
+const sameList = (a: readonly string[], b: readonly string[]) => a.length === b.length && a.every((code) => b.includes(code));
 
 /**
  * Where Sougouba delivers (migration 0091): the provinces where a customer,
@@ -43,6 +53,21 @@ export function ServedProvincesCard({
   useEffect(() => {
     setChosen(settings.servedProvinces ?? ['QC']);
   }, [settings.servedProvinces]);
+
+  // Where shops and couriers already are. Shown only: a server that cannot
+  // answer leaves the provinces without their cities, nothing else.
+  const [area, setArea] = useState<Record<string, ServedAreaCity[]>>({});
+  useEffect(() => {
+    let alive = true;
+    getServedArea()
+      .then((provinces) => {
+        if (alive) setArea(Object.fromEntries(provinces.map((p) => [p.code, p.cities])));
+      })
+      .catch(() => undefined);
+    return () => {
+      alive = false;
+    };
+  }, []);
 
   const all = PROVINCES.every((code) => chosen.includes(code));
   const dirty = !sameList(chosen, stored);
@@ -95,6 +120,19 @@ export function ServedProvincesCard({
                   />
                   {provinceName(code)}
                 </label>
+                {area[code]?.length ? (
+                  <ul className="mt-1 flex flex-col gap-0.5 pl-7">
+                    {area[code].map((c) => (
+                      <li key={c.city} className="text-[0.8125rem] text-muted-foreground">
+                        {cityLine(c)}
+                      </li>
+                    ))}
+                  </ul>
+                ) : null}
+                {/* Shops or couriers are there, but nobody new can sign up yet. */}
+                {area[code]?.length && !chosen.includes(code) ? (
+                  <p className="mt-0.5 pl-7 text-[0.75rem] font-semibold text-terracotta-700">{t('settings.servedProvinces.notOpen')}</p>
+                ) : null}
               </li>
             ))}
           </ul>

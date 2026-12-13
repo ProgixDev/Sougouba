@@ -12,6 +12,7 @@ import { DEFAULT_LOYALTY_RATES, type LoyaltyRates } from './loyalty-rules.js';
 import { both } from '../common/i18n/bilingual.js';
 import { absentWaitMinutes, DEFAULT_CUSTOMER_ABSENT_WAIT_MIN } from '../courier/courier-issue-thread.js';
 import { servedProvincesOf, type ProvinceCode } from '../geo/provinces.js';
+import { servedArea, type PlaceRow, type ServedAreaProvince } from '../geo/served-area.js';
 
 /** The camelCase shape `camelize` produces from a `platform_settings` row. */
 type SettingsRow = Record<string, any>;
@@ -168,6 +169,27 @@ export class SettingsService {
     } catch {
       return servedProvincesOf(null);
     }
+  }
+
+  /**
+   * The cities where shops and couriers are registered, under each province —
+   * what the back office shows in « Zone desservie ». Shown, not enforced.
+   */
+  async servedArea(): Promise<ServedAreaProvince[]> {
+    const shops = (statuses: string[]) =>
+      unwrap<PlaceRow[]>(
+        this.db
+          .from('vendors')
+          .select('city, postalCode:address_postal_code')
+          .in('status', statuses as never)
+      );
+    const [live, pending, couriers] = await Promise.all([
+      // Offline for its subscription still counts: the shop is there, and back as soon as it pays.
+      shops(['approved', 'subscription_hold']),
+      shops(['pending', 'changes_requested']),
+      unwrap<PlaceRow[]>(this.db.from('couriers').select('city, postalCode:postal_code').eq('status', 'approved')),
+    ]);
+    return servedArea({ shops: live, pendingShops: pending, couriers });
   }
 
   /** The whole settings row, for the back office. Includes the monetization figures `loyaltyRates` leaves out. */

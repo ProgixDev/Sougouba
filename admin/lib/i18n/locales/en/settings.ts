@@ -27,6 +27,10 @@ export const settings: Shape<typeof fr> = {
     removeTitle: 'Remove provinces?',
     removeBody: 'No new address will be accepted in: {provinces}. Addresses, shops and couriers already registered are not affected.',
     unavailable: 'The server does not offer this setting yet.',
+    shops: { one: '{count} shop', other: '{count} shops' },
+    pendingShops: { one: '{count} pending', other: '{count} pending' },
+    couriers: { one: '{count} courier', other: '{count} couriers' },
+    notOpen: 'Province not open: no new address is accepted there.',
     names: {
       NL: 'Newfoundland and Labrador',
       NS: 'Nova Scotia',
