@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { isTimeZone } from '../../billing/payout-schedule.js';
 import { paginationSchema } from '../../catalog/dto/query.dto.js';
 import { mediaImageUploadSchema, type MediaImageUploadInput } from '../../catalog/media-paths.js';
+import { PROVINCE_CODES } from '../../geo/provinces.js';
 import { PERMISSIONS, type Permission } from '../permissions.js';
 import { bothText } from '../../common/i18n/bilingual.js';
 
@@ -390,6 +391,16 @@ export const updateSettingsSchema = z
       .refine((tiers) => tiers.every((t, i) => i === 0 || t.maxKm === null || t.maxKm > (tiers[i - 1].maxKm ?? Infinity)), {
         message: bothText('Les distances doivent aller en croissant', 'Distances must go up'),
       })
+      .optional(),
+    /**
+     * Where an address is accepted (migration 0091): Canada Post's codes, at
+     * least one. Replaced whole, like the bands.
+     */
+    servedProvinces: z
+      .array(z.enum(PROVINCE_CODES, { message: bothText('Province inconnue', 'Unknown province') }))
+      .min(1, bothText('Au moins une province', 'At least one province'))
+      .max(PROVINCE_CODES.length)
+      .transform((codes) => PROVINCE_CODES.filter((code) => codes.includes(code)))
       .optional(),
     /**
      * How the delivery fee is worked out (migration 0078): the bands above, or

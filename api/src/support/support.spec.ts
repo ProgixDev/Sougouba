@@ -34,10 +34,24 @@ describe('supportInstructions', () => {
   });
 
   it('carries the live rules rather than a frozen FAQ', () => {
-    expect(text).toContain('Longueuil');
+    // Québec until the back office opens more (migration 0091).
+    expect(text).toContain('accepte les adresses au Québec');
     expect(text).toContain('100 points = 1 $');
     expect(text).toContain('20 % du sous-total');
     expect(text).toContain('9,975 %');
+  });
+
+  it('says where Sougouba delivers as the back office set it', () => {
+    const with2 = supportInstructions({ firstName: 'Awa', rates: DEFAULT_LOYALTY_RATES, servedProvinces: ['ON', 'QC'], orders: [], now: new Date() });
+    expect(with2).toContain('accepte les adresses au Québec et en Ontario');
+    const all = supportInstructions({
+      firstName: 'Awa',
+      rates: DEFAULT_LOYALTY_RATES,
+      servedProvinces: ['NL', 'NS', 'PE', 'NB', 'QC', 'ON', 'MB', 'SK', 'AB', 'BC', 'NT', 'NU', 'YT'],
+      orders: [],
+      now: new Date(),
+    });
+    expect(all).toContain('accepte les adresses partout au Canada');
   });
 
   it('tells the model it cannot act, and where a person is', () => {

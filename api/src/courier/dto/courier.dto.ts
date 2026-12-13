@@ -1,7 +1,7 @@
 import { z } from 'zod';
 
 import { REGISTRATION_DOCUMENT_TYPES } from '../../catalog/dto/vendor.dto.js';
-import { citySchema, postalCodeSchema, refinePostalCodeCity } from '../../geo/address-validation.js';
+import { citySchema, postalCodeSchema } from '../../geo/address-validation.js';
 import { isInsuranceExpired } from '../insurance.js';
 import { bothText } from '../../common/i18n/bilingual.js';
 
@@ -108,7 +108,6 @@ export const applyCourierSchema = z
     photoUrl: documentPathSchema.optional(),
   })
   .superRefine((values, ctx) => {
-    refinePostalCodeCity(values, ctx);
     // A motorised courier without a plate, a licence or live insurance is a
     // file an administrator would send straight back, so it is refused here
     // rather than sitting in the queue for a day first.

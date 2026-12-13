@@ -1,8 +1,11 @@
-import { BadGatewayException, Injectable, Logger, ServiceUnavailableException } from '@nestjs/common';
+import { BadGatewayException, BadRequestException, Inject, Injectable, Logger, ServiceUnavailableException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 
 import type { Env } from '../config/env.js';
+import type { Db } from '../db/client.js';
+import { DB } from '../db/db.module.js';
 import { estimatedRoute, RouteCache, type DeliveryRoute } from './route.js';
+import { isPostalCodeServed, servedAreaEn, servedAreaFr, servedProvincesOf, type ProvinceCode } from './provinces.js';
 import { both } from '../common/i18n/bilingual.js';
 
 export interface LatLng {
@@ -52,7 +55,44 @@ export class GeoService {
   private readonly logger = new Logger(GeoService.name);
   private readonly routes = new RouteCache();
 
-  constructor(private readonly config: ConfigService<Env, true>) {}
+  constructor(
+    private readonly config: ConfigService<Env, true>,
+    @Inject(DB) private readonly db: Db
+  ) {}
+
+  /**
+   * The provinces where an address is accepted, as the back office set them
+   * (migration 0091). Québec when the row or the column cannot be read: an
+   * address refused for a settings hiccup is worse than one judged on the
+   * launch rule.
+   */
+  async servedProvinces(): Promise<ProvinceCode[]> {
+    try {
+      const { data, error } = await this.db.from('platform_settings').select('served_provinces').eq('id', 1).maybeSingle();
+      if (error) throw error;
+      return servedProvincesOf((data as { served_provinces?: unknown } | null)?.served_provinces);
+    } catch (error) {
+      this.logger.warn(`Served provinces unreadable, Québec assumed: ${error instanceof Error ? error.message : String(error)}`);
+      return servedProvincesOf(null);
+    }
+  }
+
+  /**
+   * Refuses an address where Sougouba does not deliver yet. Every saved
+   * address — a customer's, a shop's, a courier's — is geocoded through
+   * `coordinatesFor`, which calls this first, so no Mapbox request is spent on
+   * an address that is going to be refused.
+   */
+  async assertServed(postalCode: string): Promise<void> {
+    const served = await this.servedProvinces();
+    if (isPostalCodeServed(postalCode, served)) return;
+    throw new BadRequestException(
+      both(
+        `Sougouba n’est pas encore disponible dans votre province. Nous livrons ${servedAreaFr(served)}.`,
+        `Sougouba is not available in your province yet. We deliver ${servedAreaEn(served)}.`
+      )
+    );
+  }
 
   /**
    * The road route from the shop to the shopper — kilometres and minutes —
@@ -149,6 +189,7 @@ export class GeoService {
   }
 
   async coordinatesFor(postalCode: string, city: string): Promise<LatLng> {
+    await this.assertServed(postalCode);
     const token = this.config.get('MAPBOX_SECRET_TOKEN', { infer: true });
     if (!token) {
       throw new ServiceUnavailableException(

@@ -1940,6 +1940,7 @@ export type Database = {
       }
       platform_settings: {
         Row: {
+          served_provinces: string[]
           delivery_late_alert_min: number
           delivery_late_remind_min: number
           customer_absent_wait_min: number
@@ -1980,6 +1981,7 @@ export type Database = {
           updated_at: string
         }
         Insert: {
+          served_provinces?: string[]
           delivery_late_alert_min?: number
           delivery_late_remind_min?: number
           customer_absent_wait_min?: number
@@ -2020,6 +2022,7 @@ export type Database = {
           updated_at?: string
         }
         Update: {
+          served_provinces?: string[]
           delivery_late_alert_min?: number
           delivery_late_remind_min?: number
           customer_absent_wait_min?: number

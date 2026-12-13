@@ -11,6 +11,7 @@ import { DEFAULT_DELIVERY_PRICING, deliveryPricingOf, deliveryTiersJson, deliver
 import { DEFAULT_LOYALTY_RATES, type LoyaltyRates } from './loyalty-rules.js';
 import { both } from '../common/i18n/bilingual.js';
 import { absentWaitMinutes, DEFAULT_CUSTOMER_ABSENT_WAIT_MIN } from '../courier/courier-issue-thread.js';
+import { servedProvincesOf, type ProvinceCode } from '../geo/provinces.js';
 
 /** The camelCase shape `camelize` produces from a `platform_settings` row. */
 type SettingsRow = Record<string, any>;
@@ -99,6 +100,10 @@ export class SettingsService {
       ...(row.deliveryLateRemindMin === undefined
         ? {}
         : { deliveryLateRemindMin: Number(row.deliveryLateRemindMin), deliveryLateAlertMin: Number(row.deliveryLateAlertMin) }),
+      // Where an address is accepted (migration 0091). Left out against a
+      // database without it: the back office hides the card, and addresses are
+      // judged on Québec.
+      ...(row.servedProvinces === undefined ? {} : { servedProvinces: servedProvincesOf(row.servedProvinces) }),
     };
   }
 
@@ -150,6 +155,18 @@ export class SettingsService {
       return deliveryPricingOf(await this.readRow());
     } catch {
       return DEFAULT_DELIVERY_PRICING;
+    }
+  }
+
+  /**
+   * Where Sougouba delivers (migration 0091). Québec when the row or the
+   * column cannot be read, like `GeoService.servedProvinces`.
+   */
+  async servedProvinces(): Promise<ProvinceCode[]> {
+    try {
+      return servedProvincesOf((await this.readRow())?.servedProvinces);
+    } catch {
+      return servedProvincesOf(null);
     }
   }
 

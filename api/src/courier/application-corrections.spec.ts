@@ -160,9 +160,12 @@ describe('a merchant corrects their application', () => {
     expect(parsed.success && 'vendorType' in parsed.data).toBe(false);
   });
 
-  it('still refuses an expired permit and a postal code from another city', () => {
+  it('still refuses an expired permit and a postal code that is not Canadian', () => {
     expect(reapplyVendorSchema.safeParse({ ...SHOP, mapaqExpiresOn: '2020-01-01' }).success).toBe(false);
-    expect(reapplyVendorSchema.safeParse({ ...SHOP, postalCode: 'H7V 3Z1' }).success).toBe(false);
+    // The city is no longer compared with the postal code (migration 0091):
+    // the province is checked when the address is geocoded.
+    expect(reapplyVendorSchema.safeParse({ ...SHOP, postalCode: 'H7V 3Z1' }).success).toBe(true);
+    expect(reapplyVendorSchema.safeParse({ ...SHOP, postalCode: 'W1A 1A1' }).success).toBe(false);
   });
 
   it('sends the application to `vendor_reapply` with the specialty resolved against the shop’s own type', async () => {

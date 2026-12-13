@@ -1,6 +1,6 @@
 import { z } from 'zod';
 
-import { citySchema, postalCodeSchema, refinePostalCodeCity } from '../../geo/address-validation.js';
+import { citySchema, postalCodeSchema } from '../../geo/address-validation.js';
 import { paginationSchema, queryBool } from './query.dto.js';
 import { bothText } from '../../common/i18n/bilingual.js';
 
@@ -113,7 +113,6 @@ const vendorApplicationObject = z.object({
 });
 
 export const applyVendorSchema = vendorApplicationObject.superRefine((values, ctx) => {
-  refinePostalCodeCity(values, ctx);
   if (!values.neq && !values.businessNumberDocumentPath) {
     ctx.addIssue({
       code: 'custom',
@@ -158,7 +157,6 @@ export const reapplyVendorSchema = vendorApplicationObject
     mapaqDocumentPath: z.string().min(1).optional(),
   })
   .superRefine((values, ctx) => {
-    refinePostalCodeCity(values, ctx);
     if (values.mapaqExpiresOn <= new Date().toISOString().slice(0, 10)) {
       ctx.addIssue({ code: 'custom', path: ['mapaqExpiresOn'], message: bothText('Le permis MAPAQ est expiré', 'The MAPAQ permit has expired') });
     }

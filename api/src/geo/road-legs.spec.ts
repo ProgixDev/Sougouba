@@ -2,6 +2,7 @@ import type { ConfigService } from '@nestjs/config';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import type { Env } from '../config/env.js';
+import type { Db } from '../db/client.js';
 import { GeoService } from './geo.service.js';
 
 /**
@@ -15,7 +16,8 @@ const COURIERS = [
 ];
 
 function service(token: string | null = 'sk.test') {
-  return new GeoService({ get: () => token } as unknown as ConfigService<Env, true>);
+  // No database: the matrix never reads the served provinces.
+  return new GeoService({ get: () => token } as unknown as ConfigService<Env, true>, {} as Db);
 }
 
 function mapboxAnswers(body: unknown, ok = true) {

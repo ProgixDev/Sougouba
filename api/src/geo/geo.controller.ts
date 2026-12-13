@@ -1,4 +1,4 @@
-import { Body, Controller, HttpCode, HttpStatus, Post, UsePipes } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, HttpStatus, Post, UsePipes } from '@nestjs/common';
 import { ApiTags } from '@nestjs/swagger';
 
 import { ZodValidationPipe } from '../common/pipes/zod-validation.pipe.js';
@@ -14,6 +14,17 @@ import { GeoService, type LatLng } from './geo.service.js';
 @Controller('geo')
 export class GeoController {
   constructor(private readonly geo: GeoService) {}
+
+  /**
+   * Where Sougouba delivers: the provinces ticked in the back office
+   * (migration 0091), as Canada Post codes. Read by the address forms, so a
+   * customer is told before typing a whole address that the province is not
+   * served yet — and by sign-up, before an account exists.
+   */
+  @Get('served-provinces')
+  async servedProvinces(): Promise<{ provinces: string[] }> {
+    return { provinces: await this.geo.servedProvinces() };
+  }
 
   /**
    * POST because the postal code and city are a body, not because anything is

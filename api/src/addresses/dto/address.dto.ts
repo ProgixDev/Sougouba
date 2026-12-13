@@ -1,6 +1,6 @@
 import { z } from 'zod';
 
-import { citySchema, postalCodeSchema, refinePostalCodeCity } from '../../geo/address-validation.js';
+import { citySchema, postalCodeSchema } from '../../geo/address-validation.js';
 import { bothText } from '../../common/i18n/bilingual.js';
 
 /**
@@ -34,8 +34,7 @@ export const createAddressSchema = z
     city: citySchema,
     postalCode: postalCodeSchema,
   })
-  .extend(deliveryDetailsSchema.shape)
-  .superRefine(refinePostalCodeCity);
+  .extend(deliveryDetailsSchema.shape);
 
 export type CreateAddressInput = z.infer<typeof createAddressSchema>;
 
@@ -53,11 +52,6 @@ export const updateAddressSchema = z
     postalCode: postalCodeSchema.optional(),
     isDefault: z.boolean().optional(),
   })
-  .extend(deliveryDetailsSchema.shape)
-  .superRefine((values, ctx) => {
-    if (values.city !== undefined && values.postalCode !== undefined) {
-      refinePostalCodeCity({ city: values.city, postalCode: values.postalCode }, ctx);
-    }
-  });
+  .extend(deliveryDetailsSchema.shape);
 
 export type UpdateAddressInput = z.infer<typeof updateAddressSchema>;
