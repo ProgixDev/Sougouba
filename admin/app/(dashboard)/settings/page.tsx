@@ -1,6 +1,6 @@
 'use client';
 import { useCallback, useEffect, useState } from 'react';
-import { BadgePercent, Clock, DoorClosed, Gift, Hourglass, Save, Settings, Store, type LucideIcon } from 'lucide-react';
+import { BadgePercent, Clock, DoorClosed, Gift, Hourglass, MapPinned, Save, Settings, Store, type LucideIcon } from 'lucide-react';
 import { Card } from '@/components/ui/Card';
 import { Text } from '@/components/ui/Text';
 import { Button } from '@/components/ui/Button';
@@ -15,6 +15,7 @@ import { CourierRatesCard } from './CourierRatesCard';
 import { DeliveryFeesCard } from './DeliveryFeesCard';
 import { PayoutRuleCard } from './PayoutRuleCard';
 import { PayoutScheduleCard } from './PayoutScheduleCard';
+import { ServedProvincesCard } from './ServedProvincesCard';
 import { SubscriptionRuleCard } from './SubscriptionRuleCard';
 import { DelayTimeline, NumberField, SettingRow, SettingsSection, Switch } from './SettingsUi';
 import { cn } from '@/lib/cn';
@@ -100,12 +101,14 @@ function toPatch(f: FieldState, doublePointsActive: boolean): PlatformSettings {
   };
 }
 
-type SectionKey = 'monetization' | 'selling' | 'loyalty' | 'delays';
+type SectionKey = 'monetization' | 'selling' | 'area' | 'loyalty' | 'delays';
 
 const SECTIONS: { key: SectionKey; icon: LucideIcon; fields: (keyof FieldState)[] }[] = [
   { key: 'monetization', icon: BadgePercent, fields: ['commissionPct', 'monthlySubscriptionCad'] },
   // Its two rules save themselves, behind their own confirmations: nothing here for the form's bar.
   { key: 'selling', icon: Store, fields: [] },
+  // The provinces save themselves too.
+  { key: 'area', icon: MapPinned, fields: [] },
   {
     key: 'loyalty',
     icon: Gift,
@@ -332,6 +335,17 @@ export default function SettingsPage() {
               )}
             </>
           )}
+
+          {section === 'area' &&
+            (settings.servedProvinces !== undefined ? (
+              <ServedProvincesCard settings={settings} canManage={canManage} onSaved={setSettings} />
+            ) : (
+              <Card className="p-6">
+                <Text variant="body" tone="muted">
+                  {t('settings.servedProvinces.unavailable')}
+                </Text>
+              </Card>
+            ))}
 
           {section === 'loyalty' && (
             <SettingsSection icon={Gift} title={t('settings.loyalty.title')} subtitle={t('settings.loyalty.intro')}>

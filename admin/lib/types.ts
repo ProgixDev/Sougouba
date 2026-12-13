@@ -735,4 +735,6 @@ export interface PlatformSettings {
   /** How late a delivery in progress may be before the courier is reminded, and before the team is told. 0 = that step is off. Absent from an older API. */
   deliveryLateRemindMin?: number;
   deliveryLateAlertMin?: number;
+  /** Where an address is accepted: Canada Post province codes (`QC`, `ON`…), at least one. Absent from an older API. */
+  servedProvinces?: string[];
 }

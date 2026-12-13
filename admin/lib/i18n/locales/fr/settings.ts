@@ -11,8 +11,38 @@ export const settings = {
     label: 'Sections des paramètres',
     monetization: 'Monétisation',
     selling: 'Conditions de vente',
+    area: 'Zone desservie',
     loyalty: 'Fidélité',
     delays: 'Délais automatiques',
+  },
+  /** Where Sougouba delivers: the provinces where an address is accepted (migration 0091). */
+  servedProvinces: {
+    title: 'Provinces desservies',
+    intro:
+      'Les provinces où un client, un commerce ou un livreur peut enregistrer une adresse — lue dans le code postal. Cocher une province l’ouvre aussitôt, sans nouvelle version de l’application. Ailleurs, l’adresse est refusée avec le message « Sougouba n’est pas encore disponible dans votre province ».',
+    allCanada: 'Tout le Canada',
+    atLeastOne: 'Cochez au moins une province.',
+    save: 'Enregistrer',
+    saved: 'Provinces desservies enregistrées.',
+    removeTitle: 'Retirer des provinces ?',
+    removeBody:
+      'Plus aucune nouvelle adresse ne sera acceptée en : {provinces}. Les adresses, commerces et livreurs déjà inscrits ne sont pas touchés.',
+    unavailable: 'Le serveur ne propose pas encore ce réglage.',
+    names: {
+      NL: 'Terre-Neuve-et-Labrador',
+      NS: 'Nouvelle-Écosse',
+      PE: 'Île-du-Prince-Édouard',
+      NB: 'Nouveau-Brunswick',
+      QC: 'Québec',
+      ON: 'Ontario',
+      MB: 'Manitoba',
+      SK: 'Saskatchewan',
+      AB: 'Alberta',
+      BC: 'Colombie-Britannique',
+      NT: 'Territoires du Nord-Ouest',
+      NU: 'Nunavut',
+      YT: 'Yukon',
+    },
   },
   /** Beside each number. */
   units: {
