@@ -35,9 +35,9 @@ export const site = {
   support: 'soutien@sougouba.ca',
   builtBy: 'Progix Inc.',
   builtByNeq: 'NEQ 1181317117',
-  title: 'Sougouba — Les épiceries africaines et maghrébines du Grand Montréal',
+  title: 'Sougouba — Les épiceries africaines et maghrébines du Canada',
   description:
-    "Commerces africains et maghrébins de Montréal, Montréal-Nord, Laval et Longueuil, réunis dans une seule application. Commandez auprès du commerce, suivez la préparation, recevez à la maison.",
+    "Commerces africains et maghrébins près de chez vous, au Canada, réunis dans une seule application. Commandez auprès du commerce, suivez la préparation, recevez à la maison.",
 };
 
 export const nav = {
@@ -204,7 +204,7 @@ export const threeApps = {
 
 export const merchant = {
   eyebrow: 'Devenir partenaire',
-  title: 'Vendez partout dans le Grand Montréal',
+  title: 'Vendez partout où Sougouba livre',
   body: "Catalogue, commandes, ventes et versements, dans un seul tableau de bord. Vous êtes payé automatiquement par Stripe Connect.",
   terms: [
     { value: '12 %', label: 'de commission sur chaque vente' },

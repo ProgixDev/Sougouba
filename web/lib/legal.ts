@@ -116,7 +116,7 @@ export const privacy: LegalDoc = {
   metaTitle: 'Politique de confidentialité — Sougouba',
   metaDescription:
     "Les renseignements personnels que Sougouba recueille, pourquoi, avec qui ils sont partagés, combien de temps ils sont conservés et les droits que vous pouvez exercer.",
-  lede: "Sougouba met en relation des commerces d'alimentation africains et maghrébins du Grand Montréal, leurs clients et des livreurs. Pour que cela fonctionne, l'application recueille des renseignements personnels. Cette politique dit lesquels, pourquoi, qui y a accès, combien de temps ils sont conservés et ce que vous pouvez exiger.",
+  lede: "Sougouba met en relation des commerces d'alimentation africains et maghrébins du Canada, leurs clients et des livreurs. Pour que cela fonctionne, l'application recueille des renseignements personnels. Cette politique dit lesquels, pourquoi, qui y a accès, combien de temps ils sont conservés et ce que vous pouvez exiger.",
   sections: [
     {
       id: 'exploitant',
@@ -376,7 +376,7 @@ export const terms: LegalDoc = {
       id: 'zone',
       title: '3. La zone desservie',
       blocks: [
-        p("Sougouba dessert Montréal, Montréal-Nord, Laval et Longueuil. La liste des villes et des codes postaux admissibles est celle que l'application applique au moment où vous commandez ; elle peut s'étendre."),
+        p("Sougouba est offert au Canada, province par province, en commençant par le Québec. La province d'une adresse est lue dans son code postal ; les provinces ouvertes sont celles que l'application applique au moment où vous commandez, et la liste peut s'étendre. Une commande n'est possible que si un commerce inscrit se trouve près de l'adresse de livraison."),
         p("Une adresse hors zone est refusée à la saisie, pas après le paiement."),
       ],
     },

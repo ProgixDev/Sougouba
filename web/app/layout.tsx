@@ -94,9 +94,8 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
                   description: site.description,
                   email: site.support,
                   url: SITE_URL,
-                  areaServed: ['Montréal', 'Montréal-Nord', 'Laval', 'Longueuil'].map((n) => ({
-                    '@type': 'City', name: n, address: { '@type': 'PostalAddress', addressRegion: 'QC', addressCountry: 'CA' },
-                  })),
+                  // The provinces open are chosen in the back office (migration 0091); the country is what does not change.
+                  areaServed: { '@type': 'Country', name: 'Canada' },
                   currenciesAccepted: 'CAD',
                 },
                 {
