@@ -11,7 +11,7 @@ import { DEFAULT_DELIVERY_PRICING, deliveryPricingOf, deliveryTiersJson, deliver
 import { DEFAULT_LOYALTY_RATES, type LoyaltyRates } from './loyalty-rules.js';
 import { both } from '../common/i18n/bilingual.js';
 import { absentWaitMinutes, DEFAULT_CUSTOMER_ABSENT_WAIT_MIN } from '../courier/courier-issue-thread.js';
-import { servedProvincesOf, type ProvinceCode } from '../geo/provinces.js';
+import { servedCitiesOf, servedProvincesOf, type ProvinceCode, type ServedCities } from '../geo/provinces.js';
 import { servedArea, type PlaceRow, type ServedAreaProvince } from '../geo/served-area.js';
 
 /** The camelCase shape `camelize` produces from a `platform_settings` row. */
@@ -105,6 +105,9 @@ export class SettingsService {
       // database without it: the back office hides the card, and addresses are
       // judged on Québec.
       ...(row.servedProvinces === undefined ? {} : { servedProvinces: servedProvincesOf(row.servedProvinces) }),
+      // Per province, the cities it is limited to (migration 0092). Left out
+      // against a database without it: the back office hides the city lists.
+      ...(row.servedCities === undefined ? {} : { servedCities: servedCitiesOf(row.servedCities) }),
     };
   }
 
@@ -168,6 +171,15 @@ export class SettingsService {
       return servedProvincesOf((await this.readRow())?.servedProvinces);
     } catch {
       return servedProvincesOf(null);
+    }
+  }
+
+  /** Per province, the cities it is limited to (migration 0092). None when unreadable. */
+  async servedCities(): Promise<ServedCities> {
+    try {
+      return servedCitiesOf((await this.readRow())?.servedCities);
+    } catch {
+      return {};
     }
   }
 

@@ -22,8 +22,11 @@ export class GeoController {
    * served yet — and by sign-up, before an account exists.
    */
   @Get('served-provinces')
-  async servedProvinces(): Promise<{ provinces: string[] }> {
-    return { provinces: await this.geo.servedProvinces() };
+  async servedProvinces(): Promise<{ provinces: string[]; cities: Record<string, string[]> }> {
+    // `cities` (migration 0092): per province, the cities it is limited to —
+    // what the address forms offer to pick from. Absent: the whole province.
+    const { provinces, cities } = await this.geo.servedArea();
+    return { provinces, cities };
   }
 
   /**

@@ -1,4 +1,4 @@
-import { PROVINCE_CODES, provincesOfPostalCode, type ProvinceCode } from './provinces.js';
+import { cityKey, PROVINCE_CODES, provincesOfPostalCode, type ProvinceCode } from './provinces.js';
 
 /**
  * Where Sougouba actually is, for the back office's « Zone desservie »: under
@@ -32,15 +32,7 @@ export interface PlaceRow {
   postalCode: string | null;
 }
 
-/** "Montréal", "montreal " and "MONTRÉAL" are one city. */
-export function cityKey(city: string): string {
-  return city
-    .normalize('NFD')
-    .replace(/[̀-ͯ]/g, '')
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, ' ')
-    .trim();
-}
+export { cityKey };
 
 type Tally = { names: Map<string, number>; shops: number; pendingShops: number; couriers: number };
 

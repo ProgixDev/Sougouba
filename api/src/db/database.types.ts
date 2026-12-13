@@ -1940,6 +1940,7 @@ export type Database = {
       }
       platform_settings: {
         Row: {
+          served_cities: Json
           served_provinces: string[]
           delivery_late_alert_min: number
           delivery_late_remind_min: number
@@ -1981,6 +1982,7 @@ export type Database = {
           updated_at: string
         }
         Insert: {
+          served_cities?: Json
           served_provinces?: string[]
           delivery_late_alert_min?: number
           delivery_late_remind_min?: number
@@ -2022,6 +2024,7 @@ export type Database = {
           updated_at?: string
         }
         Update: {
+          served_cities?: Json
           served_provinces?: string[]
           delivery_late_alert_min?: number
           delivery_late_remind_min?: number

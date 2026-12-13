@@ -3,7 +3,7 @@ import { z } from 'zod';
 import { isTimeZone } from '../../billing/payout-schedule.js';
 import { paginationSchema } from '../../catalog/dto/query.dto.js';
 import { mediaImageUploadSchema, type MediaImageUploadInput } from '../../catalog/media-paths.js';
-import { PROVINCE_CODES } from '../../geo/provinces.js';
+import { MAX_CITIES_PER_PROVINCE, PROVINCE_CODES, servedCitiesOf } from '../../geo/provinces.js';
 import { PERMISSIONS, type Permission } from '../permissions.js';
 import { bothText } from '../../common/i18n/bilingual.js';
 
@@ -401,6 +401,19 @@ export const updateSettingsSchema = z
       .min(1, bothText('Au moins une province', 'At least one province'))
       .max(PROVINCE_CODES.length)
       .transform((codes) => PROVINCE_CODES.filter((code) => codes.includes(code)))
+      .optional(),
+    /**
+     * Per province, the cities it is limited to (migration 0092); a province
+     * left out or with no cities is served whole. Replaced whole.
+     */
+    servedCities: z
+      .record(
+        z.enum(PROVINCE_CODES, { message: bothText('Province inconnue', 'Unknown province') }),
+        z
+          .array(z.string().trim().min(1, bothText('Ville vide', 'Empty city')).max(80, bothText('Nom de ville trop long', 'City name too long')))
+          .max(MAX_CITIES_PER_PROVINCE, bothText(`${MAX_CITIES_PER_PROVINCE} villes au plus par province`, `At most ${MAX_CITIES_PER_PROVINCE} cities per province`))
+      )
+      .transform((cities) => servedCitiesOf(cities))
       .optional(),
     /**
      * How the delivery fee is worked out (migration 0078): the bands above, or

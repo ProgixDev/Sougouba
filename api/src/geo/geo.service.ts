@@ -5,7 +5,20 @@ import type { Env } from '../config/env.js';
 import type { Db } from '../db/client.js';
 import { DB } from '../db/db.module.js';
 import { estimatedRoute, RouteCache, type DeliveryRoute } from './route.js';
-import { isPostalCodeServed, servedAreaEn, servedAreaFr, servedProvincesOf, type ProvinceCode } from './provinces.js';
+import {
+  cityKey,
+  citiesLimitFor,
+  isCityListed,
+  isPostalCodeServed,
+  PROVINCE_NAMES,
+  provincesOfPostalCode,
+  servedAreaEn,
+  servedAreaFr,
+  servedCitiesOf,
+  servedProvincesOf,
+  type ProvinceCode,
+  type ServedCities,
+} from './provinces.js';
 import { both } from '../common/i18n/bilingual.js';
 
 export interface LatLng {
@@ -14,7 +27,11 @@ export interface LatLng {
 }
 
 interface MapboxForwardResponse {
-  features: { geometry: { coordinates: [number, number] } }[];
+  features: {
+    geometry: { coordinates: [number, number] };
+    /** `context.place.name`: the city Mapbox puts the address in — « Montréal-Nord » for a borough. */
+    properties?: { context?: { place?: { name?: string } } };
+  }[];
 }
 
 interface MapboxDirectionsResponse {
@@ -54,6 +71,8 @@ const MATRIX_MAX_ORIGINS = 24;
 export class GeoService {
   private readonly logger = new Logger(GeoService.name);
   private readonly routes = new RouteCache();
+  /** City centres already looked up, by province and name; null for one Mapbox could not find. */
+  private readonly cityCentres = new Map<string, LatLng | null>();
 
   constructor(
     private readonly config: ConfigService<Env, true>,
@@ -67,31 +86,102 @@ export class GeoService {
    * launch rule.
    */
   async servedProvinces(): Promise<ProvinceCode[]> {
+    return (await this.servedArea()).provinces;
+  }
+
+  /**
+   * The provinces and, inside them, the cities a province is limited to
+   * (migrations 0091, 0092). Québec whole when the row cannot be read.
+   */
+  async servedArea(): Promise<{ provinces: ProvinceCode[]; cities: ServedCities }> {
     try {
-      const { data, error } = await this.db.from('platform_settings').select('served_provinces').eq('id', 1).maybeSingle();
+      const { data, error } = await this.db
+        .from('platform_settings')
+        .select('*')
+        .eq('id', 1)
+        .maybeSingle();
       if (error) throw error;
-      return servedProvincesOf((data as { served_provinces?: unknown } | null)?.served_provinces);
+      const row = data as { served_provinces?: unknown; served_cities?: unknown } | null;
+      return { provinces: servedProvincesOf(row?.served_provinces), cities: servedCitiesOf(row?.served_cities) };
     } catch (error) {
-      this.logger.warn(`Served provinces unreadable, Québec assumed: ${error instanceof Error ? error.message : String(error)}`);
-      return servedProvincesOf(null);
+      this.logger.warn(`Served area unreadable, Québec assumed: ${error instanceof Error ? error.message : String(error)}`);
+      return { provinces: servedProvincesOf(null), cities: {} };
     }
   }
 
   /**
-   * Refuses an address where Sougouba does not deliver yet. Every saved
-   * address — a customer's, a shop's, a courier's — is geocoded through
+   * Refuses an address in a province Sougouba does not deliver to yet. Every
+   * saved address — a customer's, a shop's, a courier's — is geocoded through
    * `coordinatesFor`, which calls this first, so no Mapbox request is spent on
    * an address that is going to be refused.
    */
   async assertServed(postalCode: string): Promise<void> {
-    const served = await this.servedProvinces();
-    if (isPostalCodeServed(postalCode, served)) return;
+    const { provinces, cities } = await this.servedArea();
+    if (isPostalCodeServed(postalCode, provinces)) return;
     throw new BadRequestException(
       both(
-        `Sougouba n’est pas encore disponible dans votre province. Nous livrons ${servedAreaFr(served)}.`,
-        `Sougouba is not available in your province yet. We deliver ${servedAreaEn(served)}.`
+        `Sougouba n’est pas encore disponible dans votre province. Nous livrons ${servedAreaFr(provinces, cities)}.`,
+        `Sougouba is not available in your province yet. We deliver ${servedAreaEn(provinces, cities)}.`
       )
     );
+  }
+
+  /**
+   * Refuses a geocoded address outside the cities its province is limited to
+   * (migration 0092). Accepted when Mapbox's own city is on the list, or when
+   * the city picked is and the address lies within `CITY_RADIUS_KM` of its
+   * centre — Mapbox calls a borough such as Montréal-Nord its own city, and a
+   * shopper there who picked « Montréal » is in Montréal.
+   */
+  private async assertCityServed(input: {
+    postalCode: string;
+    city: string;
+    placeName: string | null;
+    at: LatLng;
+    token: string;
+  }): Promise<void> {
+    const province = provincesOfPostalCode(input.postalCode)[0];
+    if (!province) return;
+    const { provinces, cities } = await this.servedArea();
+    const limit = citiesLimitFor(province, cities);
+    if (!limit) return;
+    if (isCityListed(input.placeName, limit)) return;
+    if (isCityListed(input.city, limit)) {
+      const centre = await this.cityCentre(input.city, province, input.token);
+      // No centre found: the city is on the list and Mapbox placed the
+      // address — refusing it would be the server's failure, not the shopper's.
+      if (!centre || distanceKm(centre, input.at) <= CITY_RADIUS_KM) return;
+    }
+    throw new BadRequestException(
+      both(
+        `Sougouba n’est pas encore disponible dans votre ville. Nous livrons ${servedAreaFr(provinces, cities)}.`,
+        `Sougouba is not available in your city yet. We deliver ${servedAreaEn(provinces, cities)}.`
+      )
+    );
+  }
+
+  /** Where a city is, by name, for the radius check. Kept: cities do not move. */
+  private async cityCentre(city: string, province: ProvinceCode, token: string): Promise<LatLng | null> {
+    const key = `${province}:${cityKey(city)}`;
+    if (this.cityCentres.has(key)) return this.cityCentres.get(key) ?? null;
+    try {
+      const url = new URL('https://api.mapbox.com/search/geocode/v6/forward');
+      url.searchParams.set('q', `${city}, ${PROVINCE_NAMES[province].en}`);
+      url.searchParams.set('types', 'place');
+      url.searchParams.set('country', 'ca');
+      url.searchParams.set('limit', '1');
+      url.searchParams.set('access_token', token);
+      const response = await fetch(url, { signal: AbortSignal.timeout(ROUTE_TIMEOUT_MS) });
+      if (!response.ok) throw new Error(`HTTP ${response.status}`);
+      const data = (await response.json()) as MapboxForwardResponse;
+      const coordinates = data.features[0]?.geometry.coordinates;
+      const centre = coordinates ? { lat: coordinates[1], lng: coordinates[0] } : null;
+      this.cityCentres.set(key, centre);
+      return centre;
+    } catch (error) {
+      this.logger.warn(`City centre not found for ${city}: ${error instanceof Error ? error.message : String(error)}`);
+      return null;
+    }
   }
 
   /**
@@ -224,6 +314,25 @@ export class GeoService {
     // GeoJSON order is [lng, lat] — the one place in this codebase that
     // ordering is easy to get backwards, so it's confined to this line.
     const [lng, lat] = coordinates;
+    await this.assertCityServed({
+      postalCode,
+      city,
+      placeName: data.features[0]?.properties?.context?.place?.name ?? null,
+      at: { lat, lng },
+      token,
+    });
     return { lat, lng };
   }
+}
+
+/** How far from the centre of the city picked an address may be, for a city that Mapbox names otherwise (a borough). */
+export const CITY_RADIUS_KM = 30;
+
+/** The straight line between two points, in kilometres. */
+function distanceKm(a: LatLng, b: LatLng): number {
+  const toRad = (d: number) => (d * Math.PI) / 180;
+  const dLat = toRad(b.lat - a.lat);
+  const dLng = toRad(b.lng - a.lng);
+  const h = Math.sin(dLat / 2) ** 2 + Math.sin(dLng / 2) ** 2 * Math.cos(toRad(a.lat)) * Math.cos(toRad(b.lat));
+  return 2 * 6371 * Math.asin(Math.sqrt(h));
 }
