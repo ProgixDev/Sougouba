@@ -33,6 +33,14 @@ export const settings = {
     pendingShops: { one: '{count} en attente', other: '{count} en attente' },
     couriers: { one: '{count} livreur', other: '{count} livreurs' },
     notOpen: 'Province non ouverte : aucune nouvelle adresse n’y est acceptée.',
+    /** Limiting a ticked province to some cities (migration 0092). */
+    wholeProvince: 'Toute la province',
+    someCities: 'Certaines villes seulement',
+    cityPlaceholder: 'Ajouter une ville (ex. Montréal)',
+    addCity: 'Ajouter',
+    removeCity: 'Retirer {city}',
+    suggested: 'Villes où des commerces sont inscrits :',
+    emptyCities: 'Ajoutez au moins une ville, ou choisissez « Toute la province », pour : {provinces}.',
     names: {
       NL: 'Terre-Neuve-et-Labrador',
       NS: 'Nouvelle-Écosse',

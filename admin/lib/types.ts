@@ -737,4 +737,6 @@ export interface PlatformSettings {
   deliveryLateAlertMin?: number;
   /** Where an address is accepted: Canada Post province codes (`QC`, `ON`…), at least one. Absent from an older API. */
   servedProvinces?: string[];
+  /** Per province code, the cities it is limited to; a province absent is served whole. Absent from an older API. */
+  servedCities?: Record<string, string[]>;
 }

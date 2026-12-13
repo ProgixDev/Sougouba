@@ -31,6 +31,13 @@ export const settings: Shape<typeof fr> = {
     pendingShops: { one: '{count} pending', other: '{count} pending' },
     couriers: { one: '{count} courier', other: '{count} couriers' },
     notOpen: 'Province not open: no new address is accepted there.',
+    wholeProvince: 'Whole province',
+    someCities: 'Some cities only',
+    cityPlaceholder: 'Add a city (e.g. Montréal)',
+    addCity: 'Add',
+    removeCity: 'Remove {city}',
+    suggested: 'Cities where shops are registered:',
+    emptyCities: 'Add at least one city, or choose "Whole province", for: {provinces}.',
     names: {
       NL: 'Newfoundland and Labrador',
       NS: 'Nova Scotia',
