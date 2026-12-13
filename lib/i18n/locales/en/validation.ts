@@ -18,14 +18,13 @@ export const validation: Widen<typeof reference> = {
   },
   city: {
     required: 'City required',
-    unserved: 'Sougouba does not deliver to this city yet',
+    tooLong: 'City name too long',
   },
   address: {
     labelRequired: 'Name required (e.g. Home)',
     streetRequired: 'Address required',
     postalCodeInvalid: 'Invalid postal code (e.g. H2S 3K9)',
-    postalCodeWrongCity: 'This postal code is in %{actual}, not %{city}',
-    postalCodeUnserved: 'This postal code is not in a city we deliver to',
+    provinceUnserved: 'Sougouba is not available in your province yet',
   },
   payment: {
     holderRequired: 'Cardholder name required',

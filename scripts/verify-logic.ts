@@ -48,6 +48,7 @@ import { pickupPlaceOf } from '../lib/handover';
 import { canCancelAs } from '../api/src/orders/order-status';
 import type { Order, OrderStatus } from '../data/types';
 import { addressSchema } from '../lib/validation/profile';
+import { rememberServedProvinces } from '../data/provinces';
 import { parseDayMonthYear, shopDocumentsSchema } from '../lib/validation/merchant';
 import { parseTags, productSchema } from '../lib/validation/product';
 
@@ -610,12 +611,8 @@ check('every filter set counts once', activeFilterCount({ sort: 'name', priceBan
   check('the next payout is not behind us', payout.getTime() >= new Date(now).setHours(0, 0, 0, 0));
 }
 
-// ── address: served city + matching postal code ──────────────────────────────
-// The rule the client asked for ("valider la ville, éviter les incohérences").
-// Three copies of a city check used to disagree; these assert the one that
-// replaced them, including the case that used to pass silently — a real postal
-// code under the wrong city, which sent `coordinatesFor` to the centre of the
-// region and made every distance derived from it wrong.
+// ── address: a postal code in a served province ──────────────────────────────
+// One rule for the address book, the shop and the courier (`lib/validation/address.ts`).
 {
   const ok = addressSchema.safeParse({
     label: 'Domicile',
@@ -627,33 +624,31 @@ check('every filter set counts once', activeFilterCount({ sort: 'name', priceBan
   check('postal code is normalised', ok.success && ok.data.postalCode === 'H3G 1R8',
     ok.success ? ok.data.postalCode : '');
 
-  const unserved = addressSchema.safeParse({
+  // Since migration 0091 the rule is the province, read from the postal code,
+  // against the provinces ticked in the back office — Québec until the app has
+  // heard otherwise. The city is free text.
+  check('any city in Québec is accepted', addressSchema.safeParse({
     label: 'Chalet', street: '10 Rue des Forges', city: 'Trois-Rivières', postalCode: 'G8T 1A1',
-  });
-  check('unserved city rejected', !unserved.success);
-
-  const mismatch = addressSchema.safeParse({
-    label: 'Domicile', street: '1420 Rue Sainte-Catherine Ouest', city: 'Montréal',
-    postalCode: 'G8T 1A1',
-  });
-  check('postal code outside the chosen city rejected', !mismatch.success);
-
-  const wrongCity = addressSchema.safeParse({
+  }).success);
+  check('a Laval code under Montréal is no longer refused', addressSchema.safeParse({
     label: 'Domicile', street: '100 Boulevard Cartier', city: 'Montréal', postalCode: 'H7S 1Y7',
-  });
-  check('a Laval code under Montréal is rejected', !wrongCity.success);
-  check('Laval code under Laval is accepted', addressSchema.safeParse({
-    label: 'Domicile', street: '100 Boulevard Cartier', city: 'Laval', postalCode: 'H7S 1Y7',
   }).success);
 
-  // Montréal-Nord is a borough of Montréal, so its codes must pass under both
-  // names. Rejecting someone who wrote the city they live in is a validator
-  // being wrong on principle.
-  check('Montréal-Nord code passes as Montréal', addressSchema.safeParse({
-    label: 'Domicile', street: '4000 Rue de Charleroi', city: 'Montréal', postalCode: 'H1G 2S4',
+  const toronto = addressSchema.safeParse({
+    label: 'Bureau', street: '100 King Street West', city: 'Toronto', postalCode: 'M5X 1A9',
+  });
+  check('an Ontario address is refused while only Québec is served', !toronto.success);
+  check('…with the province message',
+    !toronto.success && toronto.error.issues.some((i) => i.message === 'validation.address.provinceUnserved'));
+
+  rememberServedProvinces(['QC', 'ON']);
+  check('…and accepted once Ontario is ticked', addressSchema.safeParse({
+    label: 'Bureau', street: '100 King Street West', city: 'Toronto', postalCode: 'M5X 1A9',
   }).success);
-  check('Montréal-Nord code passes as Montréal-Nord', addressSchema.safeParse({
-    label: 'Domicile', street: '4000 Rue de Charleroi', city: 'Montréal-Nord', postalCode: 'H1G 2S4',
+  rememberServedProvinces(['QC']);
+
+  check('a code no Canadian postal code starts with is rejected', !addressSchema.safeParse({
+    label: 'Domicile', street: '1420 Rue Sainte-Catherine Ouest', city: 'Montréal', postalCode: 'W1A 1A1',
   }).success);
 
   check('malformed postal code rejected', !addressSchema.safeParse({

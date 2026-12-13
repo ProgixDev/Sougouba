@@ -2,7 +2,7 @@ import { z } from 'zod';
 
 import type { MessageKey } from '@/lib/i18n';
 
-import { citySchema, postalCodeSchema, refinePostalCodeCity } from './address';
+import { citySchema, postalCodeSchema, refinePostalCodeServed } from './address';
 
 /**
  * A shop's registration file, in three steps.
@@ -41,7 +41,7 @@ export const shopAddressSchema = z
     postalCode: postalCodeSchema,
     deliveryEtaMin: deliveryEtaMinSchema,
   })
-  .superRefine(refinePostalCodeCity);
+  .superRefine(refinePostalCodeServed);
 export type ShopAddressInput = z.input<typeof shopAddressSchema>;
 
 /** `HH:MM`, 24-hour — what `vendor_hours` stores and `setHoursSchema` accepts. */

@@ -6,7 +6,6 @@ import { KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, View } fr
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Button, CitySelect, Input, Text } from '@/components/ui';
-import { cityForPostalCode } from '@/data/cities';
 import type { DeliveryDetails } from '@/data/api/addresses';
 import type { Address } from '@/data/types';
 import { useT } from '@/lib/i18n/useT';
@@ -90,8 +89,6 @@ export function AddressForm({ address, initial, saving, onCancel, onSave }: Addr
   const {
     control,
     handleSubmit,
-    setValue,
-    getValues,
     formState: { errors },
   } = useForm<AddressInput, unknown, AddressValues>({
     resolver: i18nResolver(t, addressSchema),
@@ -152,13 +149,7 @@ export function AddressForm({ address, initial, saving, onCancel, onSave }: Addr
             <Input
               label={t('customer.account.addresses.fieldPostalCode')}
               value={value}
-              onChangeText={(text) => {
-                onChange(text);
-                // Only once the FSA is complete, and only to a served city —
-                // a half-typed code must not flick the chips around.
-                const city = cityForPostalCode(text);
-                if (city && city !== getValues('city')) setValue('city', city, { shouldValidate: true });
-              }}
+              onChangeText={onChange}
               onBlur={onBlur}
               error={errors.postalCode?.message}
               autoCapitalize="characters"

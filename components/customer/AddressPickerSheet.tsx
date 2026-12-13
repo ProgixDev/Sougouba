@@ -5,7 +5,9 @@ import { ActivityIndicator, Linking, Pressable, ScrollView, View } from 'react-n
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Text } from '@/components/ui';
-import { cityForPostalCode, cityNames, normalizePostalCode } from '@/data/cities';
+import { geoApi } from '@/data/api';
+import { normalizePostalCode } from '@/data/cities';
+import { isPostalCodeServed } from '@/data/provinces';
 import type { Address } from '@/data/types';
 import { useAddressBook } from '@/hooks/useAddressBook';
 import { useThemeColors } from '@/hooks/useColorScheme';
@@ -84,16 +86,17 @@ export function AddressPickerSheet({ visible, onClose }: { visible: boolean; onC
         return;
       }
 
-      // The postal code decides the city — it can only belong to one, while the
-      // geocoder's `city` may say "Montreal" without the accent, or name a
-      // borough. The name is the fallback for a place that returned no code.
+      // The postal code decides whether Sougouba delivers there: its province,
+      // against the ones ticked in the back office (asked fresh — one may have
+      // opened since the app started). The city is the phone's; the form lets
+      // the shopper correct it, and the server geocodes both on save.
       const postalCode = place.postalCode ? normalizePostalCode(place.postalCode) : '';
-      const city =
-        cityForPostalCode(postalCode) ?? cityNames.find((name) => sameCity(name, place.city));
-      if (!city || (place.isoCountryCode && place.isoCountryCode !== 'CA')) {
+      const served = await geoApi.getServedProvinces();
+      if ((place.isoCountryCode && place.isoCountryCode !== 'CA') || !isPostalCodeServed(postalCode, served)) {
         setNotice('notServed');
         return;
       }
+      const city = place.city ?? place.subregion ?? '';
 
       const street = [place.streetNumber, place.street].filter(Boolean).join(' ');
       setForm({ initial: { label: nextLabel, street, city, postalCode } });
@@ -158,9 +161,7 @@ export function AddressPickerSheet({ visible, onClose }: { visible: boolean; onC
           {notice ? (
             <View className="rounded-[16px] bg-muted p-3.5 gap-2">
               <Text variant="caption" className="text-[13px]">
-                {notice === 'notServed'
-                  ? t('customer.addressPicker.notServed', { cities: cityNames.join(', ') })
-                  : t(`customer.addressPicker.${notice}`)}
+                {t(`customer.addressPicker.${notice}`)}
               </Text>
               {notice === 'permissionDenied' ? (
                 <Pressable hitSlop={6} accessibilityRole="button" onPress={() => void Linking.openSettings()}>
@@ -216,11 +217,4 @@ export function AddressPickerSheet({ visible, onClose }: { visible: boolean; onC
       )}
     </SheetModal>
   );
-}
-
-/** "Montreal" from the geocoder and "Montréal" in the table are the same city. */
-function sameCity(a: string, b: string | null): boolean {
-  if (!b) return false;
-  const fold = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim();
-  return fold(a) === fold(b);
 }

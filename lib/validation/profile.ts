@@ -1,6 +1,6 @@
 import { z } from 'zod';
 
-import { citySchema, postalCodeSchema, refinePostalCodeCity } from './address';
+import { citySchema, postalCodeSchema, refinePostalCodeServed } from './address';
 
 export const profileSchema = z.object({
   fullName: z.string().trim().min(2, 'validation.fullName.required'),
@@ -15,7 +15,7 @@ export const addressSchema = z
     city: citySchema,
     postalCode: postalCodeSchema,
   })
-  .superRefine(refinePostalCodeCity);
+  .superRefine(refinePostalCodeServed);
 export type AddressInput = z.input<typeof addressSchema>;
 export type AddressValues = z.output<typeof addressSchema>;
 

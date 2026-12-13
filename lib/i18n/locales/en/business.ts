@@ -485,9 +485,9 @@ export const business: Widen<typeof reference> = {
   shopForm: {
     name: 'Shop name',
     address: 'Address',
-    cityHint: 'The cities Sougouba serves today.',
+    cityHint: 'The shop’s city, as on its address.',
     postalCode: 'Postal code',
-    postalHint: 'Must match the city you chose. Used to work out the distance to your customers.',
+    postalHint: 'Used to work out the distance to your customers.',
     eta: 'Quoted lead time (minutes)',
     sectionCompany: 'Business',
     sectionMapaq: 'Food permit',

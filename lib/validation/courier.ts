@@ -3,7 +3,7 @@ import { z } from 'zod';
 import type { PickedImage } from '@/hooks/useImagePicker';
 import type { MessageKey } from '@/lib/i18n';
 
-import { citySchema, postalCodeSchema, refinePostalCodeCity } from './address';
+import { citySchema, postalCodeSchema, refinePostalCodeServed } from './address';
 import { pickedDocumentSchema } from './merchant';
 
 /**
@@ -46,7 +46,7 @@ export const courierIdentitySchema = z
     city: citySchema,
     postalCode: postalCodeSchema,
   })
-  .superRefine(refinePostalCodeCity);
+  .superRefine(refinePostalCodeServed);
 export type CourierIdentityInput = z.input<typeof courierIdentitySchema>;
 export type CourierIdentityValues = z.output<typeof courierIdentitySchema>;
 

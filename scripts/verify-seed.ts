@@ -7,7 +7,7 @@ import { orders } from './fixtures/orders';
 import { vendors } from './fixtures/vendors';
 import { products } from './fixtures/products';
 import { users } from './fixtures/users';
-import { isPostalCodeInCity, isServedCity } from '../data/cities';
+import { isPostalCodeServed } from '../data/provinces';
 import { distanceKm } from '../data/utils/geo';
 
 let bad = 0;
@@ -157,9 +157,10 @@ for (const v of vendors) {
     ...couriers.map((c) => ({ where: c.id, city: c.city, postalCode: '' })),
   ];
   for (const a of seeded) {
-    if (!isServedCity(a.city)) fail(`${a.where}: ${a.city} is not a served city`);
-    if (a.postalCode && !isPostalCodeInCity(a.postalCode, a.city)) {
-      fail(`${a.where}: ${a.postalCode} is not in ${a.city}`);
+    if (!a.city.trim()) fail(`${a.where}: no city`);
+    // Québec, the launch rule (migration 0091): the fixtures are Montréal-area shops.
+    if (a.postalCode && !isPostalCodeServed(a.postalCode, ['QC'])) {
+      fail(`${a.where}: ${a.postalCode} is not in a served province`);
     }
   }
 }

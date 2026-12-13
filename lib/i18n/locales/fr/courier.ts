@@ -158,9 +158,8 @@ export const courier = {
     payoutLater:
       'Vos versements se configurent avec Stripe une fois votre dossier approuvé — vos coordonnées bancaires ne passent jamais par Sougouba.',
     phone: 'Téléphone',
-    cityHint: 'Les villes où Sougouba a des courses aujourd’hui.',
-    postalHint:
-      'Doit correspondre à la ville choisie. Sert à vous proposer les courses près de chez vous.',
+    cityHint: 'La ville où vous habitez.',
+    postalHint: 'Sert à vous proposer les courses près de chez vous.',
     howDoYouDeliver: 'Comment livrez-vous ?',
     plate: 'Plaque d’immatriculation',
     licence: 'Numéro de permis de conduire',

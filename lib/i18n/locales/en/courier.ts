@@ -150,8 +150,8 @@ export const courier: Widen<typeof reference> = {
     payoutLater:
       'You’ll set up payouts with Stripe once your file is approved — your banking details never pass through Sougouba.',
     phone: 'Phone',
-    cityHint: 'The cities where Sougouba has runs today.',
-    postalHint: 'Must match the city you chose. Used to offer you runs near where you live.',
+    cityHint: 'The city where you live.',
+    postalHint: 'Used to offer you runs near where you live.',
     howDoYouDeliver: 'How do you deliver?',
     plate: 'Licence plate',
     licence: 'Driving licence number',

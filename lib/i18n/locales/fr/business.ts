@@ -516,10 +516,9 @@ export const business = {
   shopForm: {
     name: 'Nom de la boutique',
     address: 'Adresse',
-    cityHint: 'Les villes que Sougouba dessert aujourd’hui.',
+    cityHint: 'La ville de la boutique, comme sur son adresse.',
     postalCode: 'Code postal',
-    postalHint:
-      'Doit correspondre à la ville choisie. Sert à calculer la distance jusqu’à vos clients.',
+    postalHint: 'Sert à calculer la distance jusqu’à vos clients.',
     eta: 'Délai annoncé (minutes)',
     sectionCompany: 'Entreprise',
     sectionMapaq: 'Permis alimentaire',

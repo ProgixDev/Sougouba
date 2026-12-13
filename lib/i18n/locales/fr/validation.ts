@@ -24,14 +24,13 @@ export const validation = {
   },
   city: {
     required: 'Ville requise',
-    unserved: 'Sougouba ne dessert pas encore cette ville',
+    tooLong: 'Nom de ville trop long',
   },
   address: {
     labelRequired: 'Nom requis (ex. Domicile)',
     streetRequired: 'Adresse requise',
     postalCodeInvalid: 'Code postal invalide (ex. H2S 3K9)',
-    postalCodeWrongCity: 'Ce code postal est à %{actual}, pas à %{city}',
-    postalCodeUnserved: 'Ce code postal n’est pas dans une ville desservie',
+    provinceUnserved: 'Sougouba n’est pas encore disponible dans votre province',
   },
   payment: {
     holderRequired: 'Nom du titulaire requis',
