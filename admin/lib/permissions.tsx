@@ -22,6 +22,8 @@ export const SECTION_PERMISSIONS: { prefix: string; permission: string }[] = [
   { prefix: '/support', permission: 'support.view' },
   { prefix: '/moderation', permission: 'moderation.view' },
   { prefix: '/users', permission: 'users.view' },
+  // Email addresses, like the accounts: the same permission.
+  { prefix: '/waitlist', permission: 'users.view' },
   { prefix: '/specialties', permission: 'specialties.view' },
   { prefix: '/payouts', permission: 'payouts.view' },
   { prefix: '/audit', permission: 'audit.view' },

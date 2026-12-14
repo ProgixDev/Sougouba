@@ -13,15 +13,19 @@ import { finalCta } from '@/lib/content';
  * blur, the error stating cause and fix, and a success state that REPLACES the
  * field instead of a toast that vanishes.
  *
- * The endpoint is configured with NEXT_PUBLIC_WAITLIST_ENDPOINT. If it is unset
- * the form says so plainly and refuses to pretend it worked — an input that posts
- * nowhere is the single worst thing this page could ship.
+ * The addresses are kept by Sougouba (migration 0093), through the site's own
+ * route `/api/waitlist`, and listed in the back office. NEXT_PUBLIC_WAITLIST_ENDPOINT
+ * can still point the form elsewhere. A form that fails says so plainly and
+ * refuses to pretend it worked — an input that posts nowhere is the single
+ * worst thing this page could ship.
  */
-const ENDPOINT = process.env.NEXT_PUBLIC_WAITLIST_ENDPOINT;
+const ENDPOINT = process.env.NEXT_PUBLIC_WAITLIST_ENDPOINT || '/api/waitlist';
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 
 export function FinalCta() {
   const [email, setEmail] = useState('');
+  // A field people never see: a robot that fills every field fills this one too.
+  const [website, setWebsite] = useState('');
   const [error, setError] = useState<string | undefined>();
   const [state, setState] = useState<'idle' | 'sending' | 'done'>('idle');
 
@@ -45,7 +49,7 @@ export function FinalCta() {
       const res = await fetch(ENDPOINT, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email: email.trim(), source: 'landing' }),
+        body: JSON.stringify({ email: email.trim(), source: 'landing', ...(website ? { website } : {}) }),
       });
       if (!res.ok) throw new Error(String(res.status));
       setState('done');
@@ -113,6 +117,16 @@ export function FinalCta() {
                 </div>
               ) : (
                 <form onSubmit={onSubmit} noValidate className="flex flex-col gap-3 sm:flex-row sm:items-start">
+                  <input
+                    type="text"
+                    name="website"
+                    value={website}
+                    onChange={(e) => setWebsite(e.target.value)}
+                    tabIndex={-1}
+                    autoComplete="off"
+                    aria-hidden="true"
+                    className="absolute -left-[9999px] h-px w-px opacity-0"
+                  />
                   <Input
                     label={finalCta.emailLabel}
                     type="email"

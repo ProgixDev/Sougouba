@@ -15,6 +15,7 @@ export const nav: Shape<typeof fr> = {
     merchants: 'Merchants',
     couriers: 'Couriers',
     users: 'Users',
+    waitlist: 'Waiting list',
     payouts: 'Payouts',
     disputes: 'Disputes',
     courierIssues: 'Courier incidents',

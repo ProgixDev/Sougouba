@@ -13,6 +13,7 @@ export const nav = {
     merchants: 'Commerçants',
     couriers: 'Livreurs',
     users: 'Utilisateurs',
+    waitlist: 'Liste d’attente',
     payouts: 'Virements',
     disputes: 'Litiges',
     courierIssues: 'Incidents livreurs',
