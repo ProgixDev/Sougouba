@@ -68,8 +68,8 @@ export const neighbourhoods = [
 export const hero = {
   headline: ["Les épiceries d'ici,", 'enfin', 'réunies'],
   sub: "Commerces africains et maghrébins, livrés chez vous. Commandez auprès du commerce, suivez la préparation, recevez à la maison.",
-  // The apps are not live, so the page cannot ask for a download.
-  ctaPrimary: 'Être prévenu du lancement',
+  // Leads to the download section: the App Store link, and the Android waitlist.
+  ctaPrimary: "Télécharger l'application",
   ctaSecondary: 'Je suis commerçant',
   trust: ['Paiement sécurisé Stripe', 'Apple Pay et Google Pay', 'Suivi GPS en direct'],
 };
@@ -80,7 +80,7 @@ export const hero = {
  * referral invitation, which offers the stores once there are stores to offer.
  */
 export const stores: { ios: string | null; android: string | null } = {
-  ios: null,
+  ios: 'https://apps.apple.com/ca/app/sougouba/id6841190528',
   android: null,
 };
 
@@ -263,15 +263,15 @@ export const receipt = {
 
 export const finalCta = {
   title: 'Le grand marché, dans votre poche',
-  body: "Les applications iOS et Android arrivent. Laissez-nous votre courriel et vous serez prévenu le jour de l'ouverture.",
-  storeIos: "Bientôt sur l'App Store",
+  body: "L'application iOS est disponible sur l'App Store. La version Android arrive : laissez-nous votre courriel et vous serez prévenu le jour de sa sortie.",
+  storeIos: "Télécharger sur l'App Store",
   storeAndroid: 'Bientôt sur Google Play',
   emailLabel: 'Adresse courriel',
-  emailHelper: "Une seule lettre, le jour de l'ouverture. Rien d'autre.",
+  emailHelper: "Une seule lettre, le jour de la sortie sur Android. Rien d'autre.",
   submit: 'Me prévenir',
   success: {
     title: "C'est noté",
-    body: "Vous recevrez un courriel le jour de l'ouverture. D'ici là, nous ne vous écrirons pas.",
+    body: "Vous recevrez un courriel le jour de la sortie sur Android. D'ici là, nous ne vous écrirons pas.",
   },
   errors: {
     empty: 'Entrez votre adresse courriel.',

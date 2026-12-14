@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { Apple, Check, Play } from 'lucide-react';
 import { Button, Input, Reveal } from '@/components/ui';
 import { BrandBasket } from '@/components/site/BrandBasket';
-import { finalCta } from '@/lib/content';
+import { finalCta, stores } from '@/lib/content';
 
 /**
  * The film's last frame: the basket full, the signal arc firing.
@@ -84,20 +84,33 @@ export function FinalCta() {
           </Reveal>
 
           <Reveal index={1}>
-            {/* Inert. The apps are not live, so these are not buttons and have no href. */}
+            {/* A store with a listing is a link; one without stays inert, with no href. */}
             <div className="mt-9 flex flex-wrap gap-3">
               {[
-                { Icon: Apple, label: finalCta.storeIos },
-                { Icon: Play, label: finalCta.storeAndroid },
-              ].map(({ Icon, label }) => (
-                <span
-                  key={label}
-                  className="inline-flex h-12 items-center gap-2.5 rounded-full border border-border-strong/60 bg-foreground/[0.04] px-5 font-sans text-[0.875rem] font-semibold text-muted-foreground"
-                >
-                  <Icon size={17} strokeWidth={2} aria-hidden />
-                  {label}
-                </span>
-              ))}
+                { Icon: Apple, label: finalCta.storeIos, href: stores.ios },
+                { Icon: Play, label: finalCta.storeAndroid, href: stores.android },
+              ].map(({ Icon, label, href }) =>
+                href ? (
+                  <a
+                    key={label}
+                    href={href}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex h-12 items-center gap-2.5 rounded-full bg-foreground px-5 font-sans text-[0.875rem] font-semibold text-background transition-opacity hover:opacity-90"
+                  >
+                    <Icon size={17} strokeWidth={2} aria-hidden />
+                    {label}
+                  </a>
+                ) : (
+                  <span
+                    key={label}
+                    className="inline-flex h-12 items-center gap-2.5 rounded-full border border-border-strong/60 bg-foreground/[0.04] px-5 font-sans text-[0.875rem] font-semibold text-muted-foreground"
+                  >
+                    <Icon size={17} strokeWidth={2} aria-hidden />
+                    {label}
+                  </span>
+                ),
+              )}
             </div>
           </Reveal>
 
