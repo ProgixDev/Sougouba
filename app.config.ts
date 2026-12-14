@@ -46,7 +46,7 @@ const googleServiceInfoPlist = process.env.GOOGLE_SERVICE_INFO_PLIST || './fireb
 const config = {
   name: 'Sougouba',
   slug: 'sougouba',
-  version: '1.0.0',
+  version: '1.0.1',
   scheme: 'sougouba',
   orientation: 'portrait',
   icon: './assets/icon.png',
@@ -71,7 +71,7 @@ const config = {
   },
   ios: {
     supportsTablet: false,
-    buildNumber: '5',
+    buildNumber: '7',
     // The client's own id, on the client's Apple Developer account
     // (2026-11-30; `pro.progix.sougouba` before, on Progix's). An id is fixed
     // at the first upload, on both stores.
