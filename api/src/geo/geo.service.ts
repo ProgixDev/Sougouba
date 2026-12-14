@@ -29,8 +29,15 @@ export interface LatLng {
 interface MapboxForwardResponse {
   features: {
     geometry: { coordinates: [number, number] };
-    /** `context.place.name`: the city Mapbox puts the address in — « Montréal-Nord » for a borough. */
-    properties?: { context?: { place?: { name?: string } } };
+    /**
+     * `name`: the feature's own name (a city, for `types=place`).
+     * `context.place.name`: the city Mapbox puts an address in — « Montréal-Nord » for a borough.
+     * `context.region.region_code`: the province, as Canada Post writes it (`QC`, `AB`).
+     */
+    properties?: {
+      name?: string;
+      context?: { place?: { name?: string }; region?: { region_code?: string } };
+    };
   }[];
 }
 
@@ -158,6 +165,78 @@ export class GeoService {
         `Sougouba is not available in your city yet. We deliver ${servedAreaEn(provinces, cities)}.`
       )
     );
+  }
+
+  /**
+   * Real cities of a province whose name starts like `query`, from Mapbox —
+   * what the back office offers when an administrator adds a city to a
+   * province's list (migration 0092), so only a city that exists can go in,
+   * spelled as Mapbox spells it. Empty without a token or when Mapbox fails.
+   */
+  async searchCities(province: ProvinceCode, query: string): Promise<string[]> {
+    const q = query.trim();
+    const token = this.config.get('MAPBOX_SECRET_TOKEN', { infer: true });
+    if (!token || q.length < 2) return [];
+    try {
+      const url = new URL('https://api.mapbox.com/search/geocode/v6/forward');
+      url.searchParams.set('q', q);
+      url.searchParams.set('types', 'place');
+      url.searchParams.set('country', 'ca');
+      url.searchParams.set('autocomplete', 'true');
+      url.searchParams.set('limit', '10');
+      url.searchParams.set('access_token', token);
+      const response = await fetch(url, { signal: AbortSignal.timeout(ROUTE_TIMEOUT_MS) });
+      if (!response.ok) throw new Error(`HTTP ${response.status}`);
+      const data = (await response.json()) as MapboxForwardResponse;
+      const seen = new Set<string>();
+      const names: string[] = [];
+      for (const feature of data.features) {
+        const name = feature.properties?.name?.trim();
+        if (!name || feature.properties?.context?.region?.region_code !== province) continue;
+        const key = cityKey(name);
+        if (seen.has(key)) continue;
+        seen.add(key);
+        names.push(name);
+      }
+      return names.slice(0, 8);
+    } catch (error) {
+      this.logger.warn(`City search failed for ${q}: ${error instanceof Error ? error.message : String(error)}`);
+      return [];
+    }
+  }
+
+  /**
+   * A province's city lists as the back office sends them, checked against
+   * Mapbox before they are saved: every city must exist in its province, and
+   * is written as Mapbox spells it (« montreal » → « Montréal ») — the name an
+   * address's city is compared with. A city already on the saved list is kept
+   * as it is, so a save does not ask Mapbox about cities it checked before.
+   * Refused, naming them, when some cannot be found. Without a token, nothing
+   * can be checked and the lists are kept as sent.
+   */
+  async officialCities(cities: ServedCities, saved: ServedCities): Promise<ServedCities> {
+    if (!this.config.get('MAPBOX_SECRET_TOKEN', { infer: true })) return cities;
+    const out: ServedCities = {};
+    const unknown: string[] = [];
+    for (const [code, list] of Object.entries(cities) as [ProvinceCode, string[]][]) {
+      const kept: string[] = [];
+      for (const city of list) {
+        if (isCityListed(city, saved[code] ?? [])) {
+          kept.push((saved[code] ?? []).find((s) => cityKey(s) === cityKey(city)) ?? city);
+          continue;
+        }
+        const official = (await this.searchCities(code, city)).find((name) => cityKey(name) === cityKey(city));
+        if (official) kept.push(official);
+        else unknown.push(`${city} (${PROVINCE_NAMES[code].fr})`);
+      }
+      if (kept.length > 0) out[code] = servedCitiesOf({ [code]: kept })[code] ?? kept;
+    }
+    if (unknown.length > 0) {
+      throw new BadRequestException(
+        both(`Ville introuvable : ${unknown.join(', ')}. Choisissez une ville proposée dans la liste.`, `City not found: ${unknown.join(', ')}. Pick a city offered in the list.`)
+      );
+    }
+    return out;
   }
 
   /** Where a city is, by name, for the radius check. Kept: cities do not move. */

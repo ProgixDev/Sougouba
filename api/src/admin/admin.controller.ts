@@ -106,6 +106,8 @@ import { SupportAdminService } from './support-admin.service.js';
 import { ModerationService } from './moderation.service.js';
 import { AdminAccountsService } from './admin-accounts.service.js';
 import { both } from '../common/i18n/bilingual.js';
+import { GeoService } from '../geo/geo.service.js';
+import { isProvinceCode, servedCitiesOf } from '../geo/provinces.js';
 
 /**
  * A rejection or suspension without a stated reason is refused.
@@ -157,7 +159,8 @@ export class AdminController {
     private readonly handover: HandoverService,
     private readonly stalledOrders: StalledOrdersService,
     private readonly subscriptionEnforcement: SubscriptionEnforcementService,
-    private readonly connect: ConnectService
+    private readonly connect: ConnectService,
+    private readonly geo: GeoService
   ) {}
 
   @RequirePermission('dashboard.view')
@@ -850,6 +853,10 @@ export class AdminController {
     @Body(new ZodValidationPipe(updateSettingsSchema)) body: UpdateSettingsInput
   ) {
     const before = await this.platformSettings.all();
+    // Only real cities, spelled as Mapbox spells them, go on a province's list (migration 0092).
+    if (body.servedCities) {
+      body.servedCities = await this.geo.officialCities(body.servedCities, servedCitiesOf(before.servedCities));
+    }
     const updated = await this.platformSettings.update(adminId, body);
     // The rule on the subscription just changed, or the fee it rests on: every
     // shop is settled now, so the form's answer is true the moment it is saved
@@ -881,6 +888,18 @@ export class AdminController {
   @Get('settings/served-area')
   servedArea() {
     return this.platformSettings.servedArea();
+  }
+
+  /**
+   * Real cities of a province whose name starts like `q`, from Mapbox: what
+   * « Zone desservie » offers when a city is added to a province's list. Only
+   * these can be saved (`updateSettings` checks again).
+   */
+  @RequirePermission('settings.manage')
+  @Get('settings/cities')
+  async searchCities(@Query('province') province: string, @Query('q') q: string) {
+    if (!isProvinceCode(province)) throw new BadRequestException(both('Province inconnue', 'Unknown province'));
+    return { cities: await this.geo.searchCities(province, String(q ?? '').slice(0, 80)) };
   }
 
   /**
