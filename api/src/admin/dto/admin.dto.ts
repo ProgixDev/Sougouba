@@ -406,8 +406,10 @@ export const updateSettingsSchema = z
      * Per province, the cities it is limited to (migration 0092); a province
      * left out or with no cities is served whole. Replaced whole.
      */
+    // `partialRecord`, not `record`: with an enum for keys, zod 4's `record`
+    // demands every province, and the back office sends only the limited ones.
     servedCities: z
-      .record(
+      .partialRecord(
         z.enum(PROVINCE_CODES, { message: bothText('Province inconnue', 'Unknown province') }),
         z
           .array(z.string().trim().min(1, bothText('Ville vide', 'Empty city')).max(80, bothText('Nom de ville trop long', 'City name too long')))
