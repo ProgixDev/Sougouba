@@ -89,6 +89,7 @@ export function AddressForm({ address, initial, saving, onCancel, onSave }: Addr
   const {
     control,
     handleSubmit,
+    watch,
     formState: { errors },
   } = useForm<AddressInput, unknown, AddressValues>({
     resolver: i18nResolver(t, addressSchema),
@@ -162,7 +163,7 @@ export function AddressForm({ address, initial, saving, onCancel, onSave }: Addr
           control={control}
           name="city"
           render={({ field: { onChange, value } }) => (
-            <CitySelect value={value} onChange={onChange} error={errors.city?.message} />
+            <CitySelect value={value} onChange={onChange} error={errors.city?.message} postalCode={watch('postalCode')} />
           )}
         />
 

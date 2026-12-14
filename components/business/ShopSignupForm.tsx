@@ -336,6 +336,7 @@ export function ShopSignupForm({ correction, onSubmit }: ShopSignupFormProps) {
                   onChange={onChange}
                   error={addressForm.formState.errors.city?.message}
                   helperText={t('business.shopForm.cityHint')}
+                  postalCode={addressForm.watch('postalCode')}
                 />
               )}
             />

@@ -218,6 +218,7 @@ export function CourierSignupForm({ defaultFullName, correction, onSubmit }: Cou
                   onChange={onChange}
                   error={identityForm.formState.errors.city?.message}
                   helperText={t('courier.signupForm.cityHint')}
+                  postalCode={identityForm.watch('postalCode')}
                 />
               )}
             />

@@ -116,6 +116,12 @@ export function currentListedCities(): string[] {
   return currentServedProvinces().flatMap((code) => citiesNow[code] ?? []);
 }
 
+/** The cities this postal code's province is limited to; empty when it is served whole or unknown yet. */
+export function listedCitiesFor(postalCode: string | undefined): string[] {
+  const province = postalCode ? provincesOfPostalCode(postalCode)[0] : undefined;
+  return province ? (citiesNow[province] ?? []) : [];
+}
+
 /**
  * Whether the city written is allowed for this postal code's province: always,
  * when the province is served whole. The server checks the real place again
