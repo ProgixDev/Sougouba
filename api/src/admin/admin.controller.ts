@@ -107,6 +107,7 @@ import { ModerationService } from './moderation.service.js';
 import { AdminAccountsService } from './admin-accounts.service.js';
 import { both } from '../common/i18n/bilingual.js';
 import { GeoService } from '../geo/geo.service.js';
+import { WaitlistService } from '../waitlist/waitlist.service.js';
 import { isProvinceCode, servedCitiesOf } from '../geo/provinces.js';
 
 /**
@@ -160,7 +161,8 @@ export class AdminController {
     private readonly stalledOrders: StalledOrdersService,
     private readonly subscriptionEnforcement: SubscriptionEnforcementService,
     private readonly connect: ConnectService,
-    private readonly geo: GeoService
+    private readonly geo: GeoService,
+    private readonly waitlist: WaitlistService
   ) {}
 
   @RequirePermission('dashboard.view')
@@ -884,6 +886,16 @@ export class AdminController {
    * and couriers are registered. Shown in « Zone desservie » beside the
    * provinces ticked; nothing here decides what is accepted.
    */
+  /**
+   * The web site's « Me prévenir » list (migration 0093): who wants to be told
+   * when the apps open. Email addresses, so behind the accounts permission.
+   */
+  @RequirePermission('users.view')
+  @Get('waitlist')
+  waitlistEntries() {
+    return this.waitlist.list();
+  }
+
   @RequirePermission('settings.view')
   @Get('settings/served-area')
   servedArea() {

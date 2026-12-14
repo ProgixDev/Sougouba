@@ -12,6 +12,7 @@ import { CourierModule } from './courier/courier.module.js';
 import { CronModule } from './cron/cron.module.js';
 import { DbModule } from './db/db.module.js';
 import { FavoritesModule } from './favorites/favorites.module.js';
+import { WaitlistModule } from './waitlist/waitlist.module.js';
 import { GeoModule } from './geo/geo.module.js';
 import { HealthModule } from './health/health.module.js';
 import { LoyaltyModule } from './loyalty/loyalty.module.js';
@@ -43,6 +44,7 @@ import { SupportModule } from './support/support.module.js';
     MeModule,
     AddressesModule,
     FavoritesModule,
+    WaitlistModule,
     CatalogModule,
     LoyaltyModule,
     OrdersModule,

@@ -3,6 +3,7 @@ import { Module } from '@nestjs/common';
 import { BillingModule } from '../billing/billing.module.js';
 import { CourierModule } from '../courier/courier.module.js';
 import { GeoModule } from '../geo/geo.module.js';
+import { WaitlistModule } from '../waitlist/waitlist.module.js';
 import { LoyaltyModule } from '../loyalty/loyalty.module.js';
 import { OrdersModule } from '../orders/orders.module.js';
 import { AdminController } from './admin.controller.js';
@@ -32,7 +33,7 @@ import { AdminAccountsService } from './admin-accounts.service.js';
   // changing the subscription rule both decide whether shops are live.
   // `CourierModule` for `CourierChangesService`: a courier asks for a change to their file there, and it is decided here.
   // `GeoModule`: the city search and check of « Zone desservie » (migration 0092).
-  imports: [OrdersModule, LoyaltyModule, AuditModule, BillingModule, CourierModule, GeoModule],
+  imports: [OrdersModule, LoyaltyModule, AuditModule, BillingModule, CourierModule, GeoModule, WaitlistModule],
   controllers: [AdminController],
   providers: [
     AdminService,

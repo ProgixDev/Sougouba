@@ -90,6 +90,14 @@ const BUDGETS: { prefix: string; max: number; windowMs: number; why: string }[] 
     why: 'renders a PDF per call',
   },
   {
+    // The site's « Me prévenir » form: one address, once. Keyed by the address
+    // the site's server passes on; a script filling the list is refused here.
+    prefix: '/waitlist',
+    max: 10,
+    windowMs: 60_000,
+    why: 'a public form, no account behind it',
+  },
+  {
     // The back office is a handful of people. A thousand requests a minute from
     // an admin session is not an admin.
     prefix: '/admin',
