@@ -78,3 +78,14 @@ export interface ServedAreaProvince {
 export async function getServedArea(): Promise<ServedAreaProvince[]> {
   return apiGet<ServedAreaProvince[]>('/admin/settings/served-area');
 }
+
+/**
+ * Real cities of a province whose name starts like `query`, from Mapbox —
+ * the only cities « Zone desservie » lets an administrator add.
+ */
+export async function searchCities(province: string, query: string): Promise<string[]> {
+  const { cities } = await apiGet<{ cities: string[] }>(
+    `/admin/settings/cities?province=${encodeURIComponent(province)}&q=${encodeURIComponent(query)}`
+  );
+  return cities;
+}

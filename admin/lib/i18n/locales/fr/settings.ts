@@ -36,7 +36,9 @@ export const settings = {
     /** Limiting a ticked province to some cities (migration 0092). */
     wholeProvince: 'Toute la province',
     someCities: 'Certaines villes seulement',
-    cityPlaceholder: 'Ajouter une ville (ex. Montréal)',
+    cityPlaceholder: 'Rechercher une ville à ajouter (ex. Montréal)',
+    searching: 'Recherche…',
+    noCityFound: 'Aucune ville trouvée dans cette province.',
     addCity: 'Ajouter',
     removeCity: 'Retirer {city}',
     suggested: 'Villes où des commerces sont inscrits :',

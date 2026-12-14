@@ -4,7 +4,7 @@ import { MapPinned, Plus, Save, X } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
 import { ConfirmDialog } from '@/components/ConfirmDialog';
 import { useToast } from '@/components/Toast';
-import { getServedArea, updateSettings, type ServedAreaCity } from '@/lib/api/settings';
+import { getServedArea, searchCities, updateSettings, type ServedAreaCity } from '@/lib/api/settings';
 import { t, tMaybe } from '@/lib/i18n';
 import type { PlatformSettings } from '@/lib/types';
 import { SettingsSection } from './SettingsUi';
@@ -254,6 +254,35 @@ function ProvinceCities({
 }) {
   const [draft, setDraft] = useState('');
   const offered = suggestions.filter((s) => !cities.some((c) => fold(c) === fold(s)));
+
+  // Mapbox's cities of this province for what is typed, a moment after the last key.
+  const [found, setFound] = useState<string[]>([]);
+  const [searching, setSearching] = useState(false);
+  useEffect(() => {
+    const query = draft.trim();
+    if (query.length < 2) {
+      setFound([]);
+      return;
+    }
+    let alive = true;
+    setSearching(true);
+    const timer = setTimeout(() => {
+      searchCities(code, query)
+        .then((names) => {
+          if (alive) setFound(names.filter((n) => !cities.some((c) => fold(c) === fold(n))));
+        })
+        .catch(() => {
+          if (alive) setFound([]);
+        })
+        .finally(() => {
+          if (alive) setSearching(false);
+        });
+    }, 300);
+    return () => {
+      alive = false;
+      clearTimeout(timer);
+    };
+  }, [draft, code, cities]);
   const radio = 'h-3.5 w-3.5 accent-forest-600';
 
   return (
@@ -288,27 +317,42 @@ function ProvinceCities({
               ))}
             </ul>
           )}
-          <form
-            className="flex gap-2"
-            onSubmit={(e) => {
-              e.preventDefault();
-              onAdd(draft);
-              setDraft('');
-            }}
-          >
+          {/* Only a city Mapbox knows in this province can be added: typed, then picked. */}
+          <div className="flex flex-col gap-1.5">
             <input
               value={draft}
               onChange={(e) => setDraft(e.target.value)}
               disabled={disabled}
               maxLength={80}
               placeholder={t('settings.servedProvinces.cityPlaceholder')}
-              className="h-9 min-w-0 flex-1 rounded-xl border border-border bg-card px-3 text-[0.875rem] text-foreground outline-none focus:border-forest-600 focus:ring-2 focus:ring-forest-600/15 disabled:opacity-60"
+              className="h-9 min-w-0 rounded-xl border border-border bg-card px-3 text-[0.875rem] text-foreground outline-none focus:border-forest-600 focus:ring-2 focus:ring-forest-600/15 disabled:opacity-60"
             />
-            <Button type="submit" variant="outline" size="sm" disabled={disabled || !draft.trim()}>
-              <Plus size={14} />
-              {t('settings.servedProvinces.addCity')}
-            </Button>
-          </form>
+            {draft.trim().length >= 2 && (
+              <div className="flex flex-wrap items-center gap-1.5 text-[0.75rem] text-muted-foreground">
+                {searching ? (
+                  t('settings.servedProvinces.searching')
+                ) : found.length === 0 ? (
+                  t('settings.servedProvinces.noCityFound')
+                ) : (
+                  found.map((city) => (
+                    <button
+                      key={city}
+                      type="button"
+                      disabled={disabled}
+                      onClick={() => {
+                        onAdd(city);
+                        setDraft('');
+                      }}
+                      className="flex items-center gap-1 rounded-full border border-forest-600 px-2.5 py-1 text-[0.8125rem] font-semibold text-forest-700 hover:bg-forest-600/10 disabled:opacity-60"
+                    >
+                      <Plus size={12} />
+                      {city}
+                    </button>
+                  ))
+                )}
+              </div>
+            )}
+          </div>
           {offered.length > 0 && (
             <div className="flex flex-wrap items-center gap-1.5 text-[0.75rem] text-muted-foreground">
               {t('settings.servedProvinces.suggested')}
