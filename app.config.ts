@@ -94,7 +94,7 @@ const config = {
     package: 'ca.sougouba.android',
     // Kept here so a prebuild does not write `android/` back to 1: Play refuses
     // a code it has already seen.
-    versionCode: 3,
+    versionCode: 4,
     googleServicesFile,
     adaptiveIcon: {
       backgroundColor: '#1C5439',
